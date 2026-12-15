@@ -1,6 +1,6 @@
 package com.codeWithSrb.bookyourslot.repository;
 
-import com.codeWithSrb.bookyourslot.model.BookingInfo;
+import com.codeWithSrb.bookyourslot.model.Booking;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,31 +10,20 @@ import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface BookingRepository extends JpaRepository<BookingInfo, Integer> {
+public interface BookingRepository extends JpaRepository<Booking, Long> {
 
-    @Query("select bi from BookingInfo bi where bi.date= :localDate")
-    List<BookingInfo> findBookingInfoByDate(
-            @Param("localDate") LocalDate localDate
-    );
+    /** The user's bookings, newest first, with showtime, movie and screen loaded. */
+    @Query("select b from Booking b join fetch b.showtime s join fetch s.movie join fetch s.screen " +
+            "where b.user.id = :userId order by b.createdAt desc, b.id desc")
+    List<Booking> findAllByUserIdNewestFirst(@Param("userId") int userId);
 
-
+    /** The booking, locked until the transaction ends, so two cancellations of it cannot interleave. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT bi FROM BookingInfo bi WHERE bi.id = :bookingId AND bi.date = :localDate AND bi.startTime = :startTime")
-    @QueryHints({
-            @QueryHint(name = "javax.persistence.lock.timeout", value = "5000")
-    })
-    Optional<BookingInfo> findBookingInfoByIdDateAndStartTime(
-            @Param("bookingId") int bookingId,
-            @Param("localDate") LocalDate localDate,
-            @Param("startTime") LocalTime startTime
-    );
-
-    @Query("select bi from BookingInfo bi where bi.userInfo.id= :id")
-    List<BookingInfo> getBookingInfoById(@Param("id") int id);
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
+    @Query("select b from Booking b where b.id = :id")
+    Optional<Booking> findByIdForUpdate(@Param("id") Long id);
 }

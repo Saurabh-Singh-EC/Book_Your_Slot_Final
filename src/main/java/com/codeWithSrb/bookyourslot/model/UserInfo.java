@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -38,9 +37,6 @@ public class UserInfo {
 
     @OneToOne(mappedBy = "userInfo")
     private UserRole userRole;
-
-    @OneToMany(mappedBy = "userInfo")
-    private List<BookingInfo> bookingInfos;
 
     public UserInfo(String firstName, String lastName, String email, String password, String address) {
         this.firstName = firstName;
