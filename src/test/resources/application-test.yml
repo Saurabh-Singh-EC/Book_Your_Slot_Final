@@ -1,0 +1,15 @@
+# Used by integration tests (@ActiveProfiles("test")). The datasource comes from the Testcontainers MySQL.
+jwt:
+  # Test-only value. Never use outside tests.
+  secret: test-only-jwt-secret-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJKLMNOPQRSTUVWXYZ
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: create
+    show-sql: false
+
+logging:
+  level:
+    root: WARN
+    org.testcontainers: INFO
