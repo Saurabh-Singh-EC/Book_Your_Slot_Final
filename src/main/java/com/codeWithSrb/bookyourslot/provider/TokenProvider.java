@@ -18,6 +18,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -39,9 +40,22 @@ public class TokenProvider {
 
     private final UserDetailsServiceImpl userDetailsService;
 
-    public TokenProvider(UserDetailsServiceImpl userDetailsService, @Value("&{jwt.secret}") String secret) {
+    // HS512 needs a key of at least 512 bits (RFC 7518 §3.2).
+    private static final int MIN_SECRET_BYTES = 64;
+
+    public TokenProvider(UserDetailsServiceImpl userDetailsService, @Value("${jwt.secret}") String secret) {
+        validateSecret(secret);
         this.secret = secret;
         this.userDetailsService = userDetailsService;
+    }
+
+    private static void validateSecret(String secret) {
+        if (StringUtils.isBlank(secret)) {
+            throw new IllegalStateException("jwt.secret is not set. Provide it through the JWT_SECRET environment variable.");
+        }
+        if (secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException("jwt.secret must be at least " + MIN_SECRET_BYTES + " bytes long for HS512.");
+        }
     }
 
     public String createAccessToken(UserDetailsImpl userDetailsImpl) {
@@ -53,7 +67,7 @@ public class TokenProvider {
                 .withSubject(userDetailsImpl.getUsername())
                 .withArrayClaim(AUTHORITIES, claims)
                 .withExpiresAt(new Date(currentTimeMillis() + ACCESS_TOKEN_EXPIRATION_TIME))
-                .sign(HMAC512(secret.getBytes()));
+                .sign(HMAC512(secret));
     }
 
     public String createRefreshToken(UserDetailsImpl userDetailsImpl) {
@@ -63,7 +77,7 @@ public class TokenProvider {
                 .withIssuedAt(new Date())
                 .withSubject(userDetailsImpl.getUsername())
                 .withExpiresAt(new Date(currentTimeMillis() + REFRESH_TOKEN_EXPIRATION_TIME))
-                .sign(HMAC512(secret.getBytes()));
+                .sign(HMAC512(secret));
     }
 
     private static String[] getClaimsFromUser(UserDetailsImpl userDetailsImpl) {
@@ -77,7 +91,12 @@ public class TokenProvider {
 
     private String[] getClaimsFromToken(String token) {
         JWTVerifier verifier = getJwtVerifier();
-        return verifier.verify(token).getClaim(AUTHORITIES).asArray(String.class);
+        String[] authorities = verifier.verify(token).getClaim(AUTHORITIES).asArray(String.class);
+        if (authorities == null) {
+            // e.g. a refresh token sent where an access token is expected.
+            throw new InvalidClaimException("The token has no authorities. Use an access token.");
+        }
+        return authorities;
     }
     public Authentication getAuthentication(String email, List<GrantedAuthority> grantedAuthorities, HttpServletRequest request) {
         UsernamePasswordAuthenticationToken userPasswordAuthToken = new UsernamePasswordAuthenticationToken(userDetailsService.loadUserByUsername(email), null, grantedAuthorities);

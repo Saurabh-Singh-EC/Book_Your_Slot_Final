@@ -14,6 +14,7 @@ import java.io.OutputStream;
 import static java.time.LocalDateTime.now;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
+import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 @Slf4j
@@ -33,6 +34,15 @@ public class ExceptionUtils {
         writeResponse(response, httpResponse);
         exception.printStackTrace();
         log.error(exception.getMessage());
+    }
+
+    /**
+     * 401 for a request whose token is missing or invalid, so clients know to send the user to log in again.
+     * The WWW-Authenticate header tells the client which scheme is expected (RFC 6750).
+     */
+    public static void writeUnauthorized(HttpServletResponse response, String message) {
+        response.setHeader("WWW-Authenticate", "Bearer");
+        writeResponse(response, getHttpResponse(response, message, UNAUTHORIZED));
     }
 
     private static HttpResponse getHttpResponse(HttpServletResponse response, String message, HttpStatus httpStatus) {

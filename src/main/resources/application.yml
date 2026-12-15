@@ -4,6 +4,10 @@ spring:
   profiles:
     active: @spring.profiles.active@
 
+jwt:
+  # Required. At least 64 bytes; generate with: openssl rand -base64 64
+  secret: ${JWT_SECRET}
+
 server:
   error:
     path: api/v1/booking/error

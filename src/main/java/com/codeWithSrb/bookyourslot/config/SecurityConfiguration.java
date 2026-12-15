@@ -31,12 +31,6 @@ public class SecurityConfiguration {
     private final AuthenticationEntryPointImpl authenticationEntryPoint;
     private final UserDetailsServiceImpl userDetailsService;
 
-    private static final String[] PUBLIC_URLS = {"/api/v1/booking/register",
-            "/api/v1/booking/login",
-            "/api/v1/booking/reset-password",
-            "/api/v1/booking/verify/password/**",
-            "api/v1/booking/reset-password/key"};
-
     public SecurityConfiguration(CustomizeAuthorizationFilter customizeAuthorizationFilter,
                                  PasswordEncoder passwordEncoder,
                                  AccessDeniedHandlerImpl accessDeniedHandler,
@@ -57,18 +51,19 @@ public class SecurityConfiguration {
     SecurityFilterChain securityFilterChain(HttpSecurity security) throws Exception {
         return security.csrf(AbstractHttpConfigurer::disable)
                 .cors(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(configurer -> configurer
-                        .requestMatchers(PUBLIC_URLS).permitAll()
+                .authorizeHttpRequests(configurer -> {
+                    PublicRoutes.ROUTES.forEach(route -> configurer.requestMatchers(route.method(), route.pattern()).permitAll());
 
-                        .requestMatchers(GET, "/api/v1/booking/user/profile").hasAnyAuthority("USER:READ","ADMIN:READ")
-                        .requestMatchers(POST, "/api/v1/booking/user/reset-password").hasAnyAuthority("USER:WRITE","ADMIN:WRITE")
-                        .requestMatchers(GET, "/api/v1/booking/slots/**").hasAnyAuthority("USER:READ","ADMIN:READ")
-                        .requestMatchers(POST, "/api/v1/booking/book").hasAnyAuthority("USER:CREATE","ADMIN:CREATE")
-                        .requestMatchers(POST, "/api/v1/booking/cancel").hasAnyAuthority("USER:DELETE","ADMIN:DELETE")
-                        .requestMatchers(GET, "/api/v1/booking").hasAnyAuthority("USER:READ","ADMIN:READ")
+                    configurer
+                            .requestMatchers(GET, "/api/v1/booking/user/profile").hasAnyAuthority("USER:READ","ADMIN:READ")
+                            .requestMatchers(POST, "/api/v1/booking/user/reset-password").hasAnyAuthority("USER:WRITE","ADMIN:WRITE")
+                            .requestMatchers(POST, "/api/v1/booking/book").hasAnyAuthority("USER:CREATE","ADMIN:CREATE")
+                            .requestMatchers(POST, "/api/v1/booking/cancel").hasAnyAuthority("USER:DELETE","ADMIN:DELETE")
+                            .requestMatchers(GET, "/api/v1/booking").hasAnyAuthority("USER:READ","ADMIN:READ")
 
-                        .anyRequest()
-                        .authenticated())
+                            .anyRequest()
+                            .authenticated();
+                })
 
                 .exceptionHandling(customizer -> customizer.accessDeniedHandler(accessDeniedHandler).authenticationEntryPoint(authenticationEntryPoint))
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

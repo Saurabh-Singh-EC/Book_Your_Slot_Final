@@ -1,6 +1,3 @@
-jwt:
-  secret:
-
 spring:
   datasource:
     url: jdbc:mysql://localhost:3306/BookYourSlot

@@ -119,14 +119,23 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler impl
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Object> apiException(ApiException exception) {
-        log.error("apiException: " + exception.getMessage());
+        HttpStatus status = exception.getStatus();
+        if (exception.isClientError()) {
+            log.warn("apiException ({}): {}", status.value(), exception.getMessage());
+        } else {
+            log.error("apiException ({}): {}", status.value(), exception.getMessage());
+        }
+
+        // Client errors carry a user-friendly message; internal errors stay generic so nothing leaks.
+        String reason = exception.isClientError() ? exception.getMessage() : "Something went wrong. Please try again.";
+
         return new ResponseEntity<>(HttpResponse.builder()
                 .timeStamp(now().toString())
-                .httpStatus(INTERNAL_SERVER_ERROR)
-                .statusCode(INTERNAL_SERVER_ERROR.value())
-                .reason("Something went wrong. Please try again.")
+                .httpStatus(status)
+                .statusCode(status.value())
+                .reason(reason)
                 .developerMessage(exception.getMessage())
-                .build(), INTERNAL_SERVER_ERROR);
+                .build(), status);
     }
 
     @ExceptionHandler(Exception.class)

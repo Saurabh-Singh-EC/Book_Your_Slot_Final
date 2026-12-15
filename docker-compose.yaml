@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   mysql:
     image: mysql:latest
@@ -15,18 +13,27 @@ services:
       - mysql_data:/var/lib/mysql
     networks:
       - bookyourslot-network
+
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
   app:
     build: .
     container_name: bookyourslot-app
     ports:
       - "9080:8080"
     environment:
-      MYSQL_HOST: mysql_db
-      MYSQL_USER: CodeWithSrb
-      MYSQL_PASSWORD: srb-secret
-      MYSQL_PORT: 3306
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BookYourSlot
+      SPRING_DATASOURCE_USERNAME: CodeWithSrb
+      SPRING_DATASOURCE_PASSWORD: srb-secret
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your shell or in a .env file}
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
     networks:
       - bookyourslot-network
 

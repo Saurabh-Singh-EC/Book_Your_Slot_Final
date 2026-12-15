@@ -15,12 +15,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.Optional;
-import java.util.UUID;
 
 import static com.codeWithSrb.bookyourslot.enumeration.RoleName.USER;
-import static com.codeWithSrb.bookyourslot.enumeration.VerificationType.PASSWORD;
 import static com.codeWithSrb.bookyourslot.dtomapper.UserDTOMapper.fromUserInfo;
 import static com.codeWithSrb.bookyourslot.dtomapper.UserDTOMapper.fromUserInfoRegisterDTO;
 
@@ -33,8 +30,6 @@ public class UserInfoService {
     private final UserRoleService userRoleService;
     private final ResetPasswordService resetPasswordService;
 
-    private static final String DATE_TIME_FORMAT = "yyy-MM-dd HH:mm:ss";
-    private static final Long PASSWORD_RESET_URL_VALIDITY = 30L;
     private static final String PASSWORD_RESET_LINK_EXPIRED_MESSAGE = "Password reset link is expired. Please reset your password again.";
     private static final String GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
     private static final String NEW_PASSWORD_MISMATCH_ERROR_MESSAGE = "The new password and confirmation password do not match. Please try again.";
@@ -76,7 +71,7 @@ public class UserInfoService {
 
     private void validateEmailAvailability(String email) {
         if (findUserByEmail(email).isPresent()) {
-            throw new ApiException(EMAIL_ALREADY_USED_ERROR_MESSAGE);
+            throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);
         }
     }
 
@@ -92,16 +87,9 @@ public class UserInfoService {
 
     @Transactional
     public void generateResetPasswordLink(UserInfo userInfo) {
-
-        resetPasswordService.deleteExistingResetPasswordLink(userInfo.getEmail());
-
-        String verificationUrl = resetPasswordService.getVerificationUrl(UUID.randomUUID().toString(), PASSWORD.getType());
+        String verificationUrl = resetPasswordService.createResetLink(userInfo.getEmail());
+        // No email is sent yet, so the link is only available in the log.
         log.info(verificationUrl);
-        LocalDateTime expiryDate = LocalDateTime.now().plusMinutes(PASSWORD_RESET_URL_VALIDITY);
-
-        ResetPassword resetPassword = new ResetPassword(userInfo.getEmail(), verificationUrl, expiryDate);
-
-        resetPasswordService.saveNewResetPasswordLink(resetPassword);
     }
 
     @Transactional
@@ -109,7 +97,10 @@ public class UserInfoService {
         validateNewPassword(resetNotLoggedInUserPasswordDTO.getNewPassword(), resetNotLoggedInUserPasswordDTO.getConfirmNewPassword());
 
         Optional<ResetPassword> resetPasswordInfoOptional = resetPasswordService.getUserInfoByResetPasswordUrl(resetNotLoggedInUserPasswordDTO.getKey());
-        ResetPassword resetPassword = resetPasswordInfoOptional.orElseThrow(() -> new ApiException(UNABLE_TO_RESET_PASSWORD));
+        ResetPassword resetPassword = resetPasswordInfoOptional.orElseThrow(() -> ApiException.badRequest(UNABLE_TO_RESET_PASSWORD));
+
+        // Same expiry rule as the verify endpoint: the link must still be valid when the new password is submitted.
+        if (isLinkExpired(resetNotLoggedInUserPasswordDTO.getKey())) throw ApiException.badRequest(PASSWORD_RESET_LINK_EXPIRED_MESSAGE);
 
         UserInfo userInfo = findUserByEmail(resetPassword.getEmail()).orElseThrow(() -> new ApiException(GENERIC_ERROR_MESSAGE));
         updateUserPassword(userInfo, resetNotLoggedInUserPasswordDTO.getNewPassword());
@@ -119,7 +110,7 @@ public class UserInfoService {
 
     @Transactional
     public UserInfo verifyPasswordKey(String key) {
-        if(isLinkExpired(key)) throw new ApiException(PASSWORD_RESET_LINK_EXPIRED_MESSAGE);
+        if(isLinkExpired(key)) throw ApiException.badRequest(PASSWORD_RESET_LINK_EXPIRED_MESSAGE);
         Optional<ResetPassword> resetPasswordInfoOptional = resetPasswordService.getUserInfoByResetPasswordUrl(key);
         ResetPassword resetPassword = resetPasswordInfoOptional.orElseThrow(() -> new ApiException(GENERIC_ERROR_MESSAGE));
 
@@ -145,12 +136,12 @@ public class UserInfoService {
 
     private void validateOldPassword(String oldPasswordFromUser, String oldPasswordFromUserProfile) {
         if (!passwordEncoder.matches(oldPasswordFromUser, oldPasswordFromUserProfile))
-            throw new ApiException(OLD_PASSWORD_MISMATCH_ERROR_MESSAGE);
+            throw ApiException.badRequest(OLD_PASSWORD_MISMATCH_ERROR_MESSAGE);
     }
 
     private void validateNewPassword(String newPassword, String confirmNewPassword) {
         if (!newPassword.equals(confirmNewPassword))
-            throw new ApiException(NEW_PASSWORD_MISMATCH_ERROR_MESSAGE);
+            throw ApiException.badRequest(NEW_PASSWORD_MISMATCH_ERROR_MESSAGE);
     }
 
     public void updateUserPassword(UserInfo userInfo, String newPassword) {
