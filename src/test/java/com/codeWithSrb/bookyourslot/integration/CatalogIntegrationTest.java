@@ -1,6 +1,7 @@
 package com.codeWithSrb.bookyourslot.integration;
 
 import com.codeWithSrb.bookyourslot.bootstrap.SampleDataLoader;
+import com.codeWithSrb.bookyourslot.model.Showtime;
 import com.codeWithSrb.bookyourslot.dto.CreateMovieRequestDTO;
 import com.codeWithSrb.bookyourslot.dto.CreateScreenRequestDTO;
 import com.codeWithSrb.bookyourslot.dto.CreateShowtimeRequestDTO;
@@ -38,6 +39,7 @@ class CatalogIntegrationTest extends AbstractIntegrationTest {
     @Autowired private ScreenRepository screenRepository;
     @Autowired private SeatRepository seatRepository;
     @Autowired private ShowtimeRepository showtimeRepository;
+    @Autowired private ShowSeatRepository showSeatRepository;
     @Autowired private Clock clock;
 
     @Test
@@ -78,6 +80,16 @@ class CatalogIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void schedulingAShowCreatesOneAvailableSeatPerScreenSeat() {
+        Screen screen = newScreen(3, 5);
+        Showtime showtime = showtimeService.scheduleShowtime(showtime(newMovie(90), screen, tomorrowAt(10)));
+
+        assertThat(showSeatRepository.countByShowtimeId(showtime.getId())).isEqualTo(15);
+        assertThat(jdbcTemplate.queryForList("select distinct status from show_seat where fk_showtime_id = ?",
+                String.class, showtime.getId())).containsExactly("AVAILABLE");
+    }
+
+    @Test
     void sampleDataLoaderIsSafeToRunAgain() {
         SampleDataLoader loader = new SampleDataLoader(movieService, screenService, showtimeService,
                 movieRepository, screenRepository, showtimeRepository, clock);
@@ -109,6 +121,12 @@ class CatalogIntegrationTest extends AbstractIntegrationTest {
                 select count(*) from showtime a join showtime b
                   on a.fk_screen_id = b.fk_screen_id and a.id < b.id
                  and a.start_time < b.end_time and a.end_time > b.start_time""", Long.class)).isZero();
+        // Every sample show has a seat row for each seat of its screen.
+        assertThat(jdbcTemplate.queryForObject("""
+                select count(*) from showtime s where s.fk_screen_id in (?, ?)
+                and (select count(*) from show_seat ss where ss.fk_showtime_id = s.id)
+                 <> (select count(*) from seat where seat.fk_screen_id = s.fk_screen_id)""",
+                Long.class, screen1.getId(), screen2.getId())).isZero();
     }
 
     private Screen newScreen(int rows, int seatsPerRow) {

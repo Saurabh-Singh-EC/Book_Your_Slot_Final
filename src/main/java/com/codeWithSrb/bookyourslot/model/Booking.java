@@ -7,7 +7,6 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -15,8 +14,8 @@ import java.util.stream.Collectors;
 /**
  * A user's booking of one or more seats for a showtime.
  *
- * <p>While CONFIRMED, its seats are held as {@link BookedSeat} rows. Cancelling deletes those rows, which
- * frees the seats, and keeps the booking itself (with its seat labels and price) as history.
+ * <p>While CONFIRMED, its seats are the {@link ShowSeat} rows that point to it. Cancelling releases those
+ * seats and keeps the booking itself (with its seat labels and price) as history.
  */
 @Getter
 @NoArgsConstructor
@@ -49,7 +48,7 @@ public class Booking {
     @Column(name = "total_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalPrice;
 
-    /** Labels of the booked seats, e.g. "C7,C8". Kept after cancelling, when the seat rows are gone. */
+    /** Labels of the booked seats, e.g. "C7,C8". Kept after cancelling, when the seats have been released. */
     @Column(name = "seat_labels", nullable = false, length = 200)
     private String seatLabels;
 
@@ -58,9 +57,6 @@ public class Booking {
 
     @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
-
-    @OneToMany(mappedBy = "booking", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<BookedSeat> seats = new ArrayList<>();
 
     /** A confirmed booking of the given seats, which must all belong to the showtime's screen. */
     public Booking(UserInfo user, Showtime showtime, List<Seat> seats, LocalDateTime now) {
@@ -73,7 +69,6 @@ public class Booking {
                 .map(Seat::getLabel)
                 .collect(Collectors.joining(SEAT_LABEL_SEPARATOR));
         this.createdAt = now;
-        seats.forEach(seat -> this.seats.add(new BookedSeat(this, showtime, seat)));
     }
 
     public boolean isCancelled() {
@@ -84,10 +79,9 @@ public class Booking {
         return List.of(seatLabels.split(SEAT_LABEL_SEPARATOR));
     }
 
-    /** Marks the booking cancelled and releases its seats. */
+    /** Marks the booking cancelled. Its seats are released separately, under their row locks. */
     public void cancel(LocalDateTime now) {
         this.status = BookingStatus.CANCELLED;
         this.cancelledAt = now;
-        this.seats.clear();
     }
 }

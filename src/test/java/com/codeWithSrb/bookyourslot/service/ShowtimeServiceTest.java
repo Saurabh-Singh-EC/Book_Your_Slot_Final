@@ -5,6 +5,7 @@ import com.codeWithSrb.bookyourslot.exception.ApiException;
 import com.codeWithSrb.bookyourslot.model.Movie;
 import com.codeWithSrb.bookyourslot.model.Screen;
 import com.codeWithSrb.bookyourslot.model.Showtime;
+import com.codeWithSrb.bookyourslot.repository.ShowSeatRepository;
 import com.codeWithSrb.bookyourslot.repository.ShowtimeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ class ShowtimeServiceTest {
     private static final LocalDateTime TOMORROW_TEN = NOW.plusDays(1).withHour(10);
 
     @Mock private ShowtimeRepository showtimeRepository;
+    @Mock private ShowSeatRepository showSeatRepository;
     @Mock private MovieService movieService;
     @Mock private ScreenService screenService;
 
@@ -38,7 +40,7 @@ class ShowtimeServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        service = new ShowtimeService(showtimeRepository, movieService, screenService, clock);
+        service = new ShowtimeService(showtimeRepository, showSeatRepository, movieService, screenService, clock);
 
         movie = new Movie();
         movie.setId(1L);
@@ -61,6 +63,8 @@ class ShowtimeServiceTest {
         assertThat(showtime.getMovie()).isSameAs(movie);
         assertThat(showtime.getScreen()).isSameAs(screen);
         verify(showtimeRepository).existsOverlapping(2L, TOMORROW_TEN, TOMORROW_TEN.plusMinutes(110));
+        // Every scheduled show gets its own seat rows, which bookings lock.
+        verify(showSeatRepository).createForShowtime(showtime.getId());
     }
 
     @Test
@@ -70,6 +74,7 @@ class ShowtimeServiceTest {
 
         assertApiError(() -> service.scheduleShowtime(request(TOMORROW_TEN)), HttpStatus.BAD_REQUEST);
         verify(showtimeRepository, never()).save(any());
+        verifyNoInteractions(showSeatRepository);
     }
 
     @Test

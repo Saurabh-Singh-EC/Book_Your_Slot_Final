@@ -11,9 +11,9 @@ import com.codeWithSrb.bookyourslot.exception.ApiException;
 import com.codeWithSrb.bookyourslot.model.Movie;
 import com.codeWithSrb.bookyourslot.model.Seat;
 import com.codeWithSrb.bookyourslot.model.Showtime;
-import com.codeWithSrb.bookyourslot.repository.BookedSeatRepository;
 import com.codeWithSrb.bookyourslot.repository.MovieRepository;
 import com.codeWithSrb.bookyourslot.repository.SeatRepository;
+import com.codeWithSrb.bookyourslot.repository.ShowSeatRepository;
 import com.codeWithSrb.bookyourslot.repository.ShowtimeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,18 +42,18 @@ public class BrowseService {
     private final MovieRepository movieRepository;
     private final ShowtimeRepository showtimeRepository;
     private final SeatRepository seatRepository;
-    private final BookedSeatRepository bookedSeatRepository;
+    private final ShowSeatRepository showSeatRepository;
     private final Clock clock;
 
     public BrowseService(MovieRepository movieRepository,
                          ShowtimeRepository showtimeRepository,
                          SeatRepository seatRepository,
-                         BookedSeatRepository bookedSeatRepository,
+                         ShowSeatRepository showSeatRepository,
                          Clock clock) {
         this.movieRepository = movieRepository;
         this.showtimeRepository = showtimeRepository;
         this.seatRepository = seatRepository;
-        this.bookedSeatRepository = bookedSeatRepository;
+        this.showSeatRepository = showSeatRepository;
         this.clock = clock;
     }
 
@@ -81,7 +81,7 @@ public class BrowseService {
                 .orElseThrow(() -> ApiException.notFound(SHOWTIME_NOT_FOUND_MESSAGE));
 
         List<Seat> seats = seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(showtime.getScreen().getId());
-        Set<Long> bookedSeatIds = bookedSeatRepository.findSeatIdsByShowtimeId(showtime.getId());
+        Set<Long> bookedSeatIds = showSeatRepository.findBookedSeatIds(showtime.getId());
 
         // Seats arrive ordered by row then number; LinkedHashMap keeps that order.
         Map<String, List<Seat>> seatsByRow = seats.stream()

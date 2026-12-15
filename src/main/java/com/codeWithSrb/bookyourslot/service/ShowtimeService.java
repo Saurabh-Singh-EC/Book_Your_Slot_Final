@@ -5,6 +5,7 @@ import com.codeWithSrb.bookyourslot.exception.ApiException;
 import com.codeWithSrb.bookyourslot.model.Movie;
 import com.codeWithSrb.bookyourslot.model.Screen;
 import com.codeWithSrb.bookyourslot.model.Showtime;
+import com.codeWithSrb.bookyourslot.repository.ShowSeatRepository;
 import com.codeWithSrb.bookyourslot.repository.ShowtimeRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -18,15 +19,18 @@ import java.time.LocalDateTime;
 public class ShowtimeService {
 
     private final ShowtimeRepository showtimeRepository;
+    private final ShowSeatRepository showSeatRepository;
     private final MovieService movieService;
     private final ScreenService screenService;
     private final Clock clock;
 
     public ShowtimeService(ShowtimeRepository showtimeRepository,
+                           ShowSeatRepository showSeatRepository,
                            MovieService movieService,
                            ScreenService screenService,
                            Clock clock) {
         this.showtimeRepository = showtimeRepository;
+        this.showSeatRepository = showSeatRepository;
         this.movieService = movieService;
         this.screenService = screenService;
         this.clock = clock;
@@ -35,6 +39,7 @@ public class ShowtimeService {
     /**
      * Schedules a movie on a screen. Rules: the movie exists and is active, the screen exists,
      * the start time is in the future, and the screen is free for the whole duration of the movie.
+     * Also creates the showtime's seats (one {@code show_seat} row per seat of the screen), which bookings lock.
      */
     @Transactional
     public Showtime scheduleShowtime(CreateShowtimeRequestDTO request) {
@@ -55,7 +60,8 @@ public class ShowtimeService {
         }
 
         Showtime saved = showtimeRepository.save(new Showtime(movie, screen, start, end, request.getPrice()));
-        log.info("Scheduled '{}' on '{}' at {} (showtime id {})", movie.getTitle(), screen.getName(), start, saved.getId());
+        int seats = showSeatRepository.createForShowtime(saved.getId());
+        log.info("Scheduled '{}' on '{}' at {} (showtime id {}, {} seats)", movie.getTitle(), screen.getName(), start, saved.getId(), seats);
         return saved;
     }
 }

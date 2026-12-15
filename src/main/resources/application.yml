@@ -3,6 +3,11 @@ spring:
     name: BookYourSlot
   profiles:
     active: @spring.profiles.active@
+  datasource:
+    hikari:
+      # A transaction waits at most 5 seconds for a row lock (MySQL's default is 50), then gets 409.
+      # Set per connection: MySQL has no per-query lock timeout, so JPA lock-timeout hints cannot apply it.
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 5
 
 jwt:
   # Required. At least 64 bytes; generate with: openssl rand -base64 64

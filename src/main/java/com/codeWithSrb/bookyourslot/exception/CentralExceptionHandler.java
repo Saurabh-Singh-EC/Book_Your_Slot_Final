@@ -3,7 +3,7 @@ package com.codeWithSrb.bookyourslot.exception;
 import com.codeWithSrb.bookyourslot.model.HttpResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.web.servlet.error.ErrorController;
-import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -106,8 +106,10 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler impl
                 .build(), FORBIDDEN);
     }
 
-    @ExceptionHandler(PessimisticLockingFailureException.class)
-    public ResponseEntity<HttpResponse> handleLockTimeout(PessimisticLockingFailureException ex) {
+    /** A lock wait that ran out or a deadlock: the same data was being changed at the same moment. */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<HttpResponse> handleLockTimeout(ConcurrencyFailureException ex) {
+        log.warn("Concurrent change refused: {}", ex.getMessage());
         return new ResponseEntity<>(HttpResponse.builder()
                 .timeStamp(now().toString())
                 .httpStatus(CONFLICT)

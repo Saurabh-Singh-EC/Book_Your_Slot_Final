@@ -104,15 +104,28 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void databaseRejectsTheSameSeatTwiceForOneShowtime() throws Exception {
-        // The last line of defence when two requests pass the "is it free?" check at the same moment.
-        long bookingId = book(registerAndLogin(uniqueEmail()), showtime, seat("A4")).assertStatus(201)
-                .json().at("/data/booking/id").asLong();
-
+    void eachShowHasExactlyOneRowPerSeat() {
+        // Booking locks and updates these rows; the unique key guarantees there is never a second copy of a seat.
+        assertThat(jdbcTemplate.queryForObject("select count(*) from show_seat where fk_showtime_id = ?",
+                Long.class, showtime.getId())).isEqualTo(8);
         assertThatThrownBy(() -> jdbcTemplate.update(
-                "insert into booked_seat (fk_booking_id, fk_showtime_id, fk_seat_id) values (?, ?, ?)",
-                bookingId, showtime.getId(), seat("A4")))
+                "insert into show_seat (fk_showtime_id, fk_seat_id, status) values (?, ?, 'AVAILABLE')",
+                showtime.getId(), seat("A4")))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void bookedSeatsPointToTheirBookingAndAreReleasedOnCancel() throws Exception {
+        String alice = registerAndLogin(uniqueEmail());
+        long bookingId = book(alice, showtime, seat("B1"), seat("B2")).assertStatus(201).json().at("/data/booking/id").asLong();
+
+        assertThat(jdbcTemplate.queryForList("select status from show_seat where fk_booking_id = ?", String.class, bookingId))
+                .containsExactly("BOOKED", "BOOKED");
+
+        cancel(alice, bookingId).assertStatus(200);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from show_seat where fk_booking_id = ?", Long.class, bookingId)).isZero();
+        assertThat(jdbcTemplate.queryForObject("select status from show_seat where fk_showtime_id = ? and fk_seat_id = ?",
+                String.class, showtime.getId(), seat("B1"))).isEqualTo("AVAILABLE");
     }
 
     @Test

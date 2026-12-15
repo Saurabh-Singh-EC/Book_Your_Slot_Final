@@ -9,9 +9,9 @@ import com.codeWithSrb.bookyourslot.model.Movie;
 import com.codeWithSrb.bookyourslot.model.Screen;
 import com.codeWithSrb.bookyourslot.model.Seat;
 import com.codeWithSrb.bookyourslot.model.Showtime;
-import com.codeWithSrb.bookyourslot.repository.BookedSeatRepository;
 import com.codeWithSrb.bookyourslot.repository.MovieRepository;
 import com.codeWithSrb.bookyourslot.repository.SeatRepository;
+import com.codeWithSrb.bookyourslot.repository.ShowSeatRepository;
 import com.codeWithSrb.bookyourslot.repository.ShowtimeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +41,7 @@ class BrowseServiceTest {
     @Mock private MovieRepository movieRepository;
     @Mock private ShowtimeRepository showtimeRepository;
     @Mock private SeatRepository seatRepository;
-    @Mock private BookedSeatRepository bookedSeatRepository;
+    @Mock private ShowSeatRepository showSeatRepository;
 
     private BrowseService service;
     private Movie movie;
@@ -50,7 +50,7 @@ class BrowseServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        service = new BrowseService(movieRepository, showtimeRepository, seatRepository, bookedSeatRepository, clock);
+        service = new BrowseService(movieRepository, showtimeRepository, seatRepository, showSeatRepository, clock);
 
         movie = new Movie();
         movie.setId(1L);
@@ -123,7 +123,7 @@ class BrowseServiceTest {
         givenShowtime(showtime(NOW.plusHours(2)));
         when(seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(2L))
                 .thenReturn(List.of(seat(10L, "A", 1), seat(11L, "A", 2), seat(12L, "A", 3)));
-        when(bookedSeatRepository.findSeatIdsByShowtimeId(7L)).thenReturn(Set.of(11L));
+        when(showSeatRepository.findBookedSeatIds(7L)).thenReturn(Set.of(11L));
 
         SeatMapResponseDTO map = service.getSeatMap(7L);
 

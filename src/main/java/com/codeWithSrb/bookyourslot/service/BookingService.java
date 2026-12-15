@@ -3,18 +3,14 @@ package com.codeWithSrb.bookyourslot.service;
 import com.codeWithSrb.bookyourslot.dto.BookSeatsRequestDTO;
 import com.codeWithSrb.bookyourslot.dto.BookingResponseDTO;
 import com.codeWithSrb.bookyourslot.exception.ApiException;
-import com.codeWithSrb.bookyourslot.model.Booking;
-import com.codeWithSrb.bookyourslot.model.Role;
-import com.codeWithSrb.bookyourslot.model.Seat;
-import com.codeWithSrb.bookyourslot.model.Showtime;
-import com.codeWithSrb.bookyourslot.model.UserInfo;
-import com.codeWithSrb.bookyourslot.repository.BookedSeatRepository;
+import com.codeWithSrb.bookyourslot.model.*;
 import com.codeWithSrb.bookyourslot.repository.BookingRepository;
 import com.codeWithSrb.bookyourslot.repository.SeatRepository;
+import com.codeWithSrb.bookyourslot.repository.ShowSeatRepository;
 import com.codeWithSrb.bookyourslot.repository.ShowtimeRepository;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -33,6 +29,12 @@ import static com.codeWithSrb.bookyourslot.enumeration.RoleName.ADMIN;
  * <p>Rules: up to {@value BookSeatsRequestDTO#MAX_SEATS_PER_BOOKING} seats per booking, all or nothing;
  * booking closes when the show starts; cancelling closes {@link #CANCELLATION_CUTOFF} before it.
  * Only the owner or an admin can cancel.
+ *
+ * <p>Concurrency: both operations take their locks in the same order — the showtime (shared), then the
+ * booking (cancel only), then the seats (exclusive, in seat-id order) — and read the latest committed data
+ * (READ COMMITTED). So requests for different seats run in parallel, requests for the same seat queue,
+ * and no two requests can wait on each other in a circle. A lock wait longer than the database's limit
+ * (5 seconds, see application.yml) ends in 409.
  */
 @Service
 @Slf4j
@@ -43,35 +45,35 @@ public class BookingService {
 
     static final String SHOWTIME_NOT_FOUND_MESSAGE = "Showtime not found.";
     static final String BOOKING_NOT_FOUND_MESSAGE = "Booking not found.";
-    static final String SEATS_JUST_TAKEN_MESSAGE = "One or more of the selected seats were just booked by someone else. Please choose again.";
+    static final String SEATS_NOT_IN_SCREEN_MESSAGE = "Some of the selected seats are not in this showtime's screen.";
 
     private final BookingRepository bookingRepository;
-    private final BookedSeatRepository bookedSeatRepository;
+    private final ShowSeatRepository showSeatRepository;
     private final ShowtimeRepository showtimeRepository;
     private final SeatRepository seatRepository;
     private final Clock clock;
 
     public BookingService(BookingRepository bookingRepository,
-                          BookedSeatRepository bookedSeatRepository,
+                          ShowSeatRepository showSeatRepository,
                           ShowtimeRepository showtimeRepository,
                           SeatRepository seatRepository,
                           Clock clock) {
         this.bookingRepository = bookingRepository;
-        this.bookedSeatRepository = bookedSeatRepository;
+        this.showSeatRepository = showSeatRepository;
         this.showtimeRepository = showtimeRepository;
         this.seatRepository = seatRepository;
         this.clock = clock;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingResponseDTO bookSeats(BookSeatsRequestDTO request, UserInfo user) {
-        // Sorted, so concurrent bookings insert seats in the same order and are less likely to deadlock.
         Set<Long> seatIds = new TreeSet<>(request.getSeatIds());
         if (seatIds.size() != request.getSeatIds().size()) {
             throw ApiException.badRequest("Each seat can only be selected once.");
         }
 
-        Showtime showtime = showtimeRepository.findWithMovieAndScreenById(request.getShowtimeId())
+        // 1. Shared lock on the show: other bookings go ahead, a change to the show itself waits.
+        Showtime showtime = showtimeRepository.findByIdForShare(request.getShowtimeId())
                 .filter(found -> found.getMovie().isActive())
                 .orElseThrow(() -> ApiException.notFound(SHOWTIME_NOT_FOUND_MESSAGE));
         LocalDateTime now = now();
@@ -81,21 +83,24 @@ public class BookingService {
 
         List<Seat> seats = seatRepository.findByScreenIdAndIdInOrderById(showtime.getScreen().getId(), seatIds);
         if (seats.size() != seatIds.size()) {
-            throw ApiException.badRequest("Some of the selected seats are not in this showtime's screen.");
+            throw ApiException.badRequest(SEATS_NOT_IN_SCREEN_MESSAGE);
         }
 
-        List<Seat> taken = bookedSeatRepository.findTakenSeats(showtime.getId(), seatIds);
+        // 2. Exclusive locks on the chosen seats only. Someone booking one of them makes us wait;
+        //    once we hold them, nobody else can take them until we commit or roll back.
+        List<ShowSeat> showSeats = showSeatRepository.lockSeats(showtime.getId(), seatIds);
+        if (showSeats.size() != seatIds.size()) {
+            throw ApiException.badRequest(SEATS_NOT_IN_SCREEN_MESSAGE);
+        }
+        List<Seat> taken = showSeats.stream().filter(seat -> !seat.isAvailable()).map(ShowSeat::getSeat).toList();
         if (!taken.isEmpty()) {
             throw ApiException.conflict(alreadyBookedMessage(taken));
         }
 
-        Booking booking = new Booking(user, showtime, seats, now);
-        try {
-            // Flush now so a seat taken by a concurrent request fails here, on the unique key, not at commit.
-            bookingRepository.saveAndFlush(booking);
-        } catch (DataIntegrityViolationException e) {
-            throw ApiException.conflict(SEATS_JUST_TAKEN_MESSAGE);
-        }
+        // 3. Write while holding the locks.
+        Booking booking = bookingRepository.save(new Booking(user, showtime, seats, now));
+        showSeats.forEach(seat -> seat.book(booking));
+        showSeatRepository.flush();
 
         log.info("Booking {}: user {} booked {} for showtime {}", booking.getId(), user.getId(), booking.getSeatLabels(), showtime.getId());
         return BookingResponseDTO.from(booking);
@@ -108,8 +113,14 @@ public class BookingService {
                 .toList();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingResponseDTO cancelBooking(Long bookingId, UserInfo requester, Role requesterRole) {
+        // Same lock order as booking: the show (shared), then the booking, then its seats.
+        // The booking is loaded only by the locked read, so it reflects any cancel that committed while we waited.
+        Long showtimeId = bookingRepository.findShowtimeIdById(bookingId)
+                .orElseThrow(() -> ApiException.notFound(BOOKING_NOT_FOUND_MESSAGE));
+        Showtime showtime = showtimeRepository.findByIdForShare(showtimeId)
+                .orElseThrow(() -> ApiException.notFound(BOOKING_NOT_FOUND_MESSAGE));
         // Someone else's booking looks the same as a missing one, so ids cannot be probed.
         Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .filter(found -> canCancel(found, requester, requesterRole))
@@ -119,12 +130,15 @@ public class BookingService {
             throw ApiException.conflict("This booking is already cancelled.");
         }
         LocalDateTime now = now();
-        if (now.isAfter(booking.getShowtime().getStartTime().minus(CANCELLATION_CUTOFF))) {
+        if (now.isAfter(showtime.getStartTime().minus(CANCELLATION_CUTOFF))) {
             throw ApiException.badRequest("Bookings can only be cancelled at least "
                     + CANCELLATION_CUTOFF.toHours() + " hours before the show starts.");
         }
 
+        showSeatRepository.lockSeatsOfBooking(bookingId).forEach(ShowSeat::release);
         booking.cancel(now);
+        bookingRepository.flush();
+
         log.info("Booking {} cancelled by user {}", booking.getId(), requester.getId());
         return BookingResponseDTO.from(booking);
     }
