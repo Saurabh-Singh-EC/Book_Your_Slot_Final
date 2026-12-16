@@ -55,6 +55,8 @@ public class SecurityConfiguration {
                             .requestMatchers(POST, "/api/v1/booking/book").hasAnyAuthority("USER:CREATE","ADMIN:CREATE")
                             .requestMatchers(POST, "/api/v1/booking/cancel").hasAnyAuthority("USER:DELETE","ADMIN:DELETE")
                             .requestMatchers(GET, "/api/v1/booking").hasAnyAuthority("USER:READ","ADMIN:READ")
+                            .requestMatchers(GET, "/api/v1/notifications").hasAnyAuthority("USER:READ","ADMIN:READ")
+                            .requestMatchers(POST, "/api/v1/notifications/*/read").hasAnyAuthority("USER:WRITE","ADMIN:WRITE")
                             // Catalogue management: admins only, whatever the method.
                             .requestMatchers(GET, "/api/v1/admin/**").hasAuthority("ADMIN:READ")
                             .requestMatchers(POST, "/api/v1/admin/**").hasAuthority("ADMIN:CREATE")

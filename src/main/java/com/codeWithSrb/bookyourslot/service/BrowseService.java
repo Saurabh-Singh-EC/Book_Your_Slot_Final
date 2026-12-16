@@ -25,19 +25,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static com.codeWithSrb.bookyourslot.exception.ErrorMessages.SHOWTIME_NOT_FOUND;
+import static com.codeWithSrb.bookyourslot.exception.ErrorMessages.MOVIE_NOT_FOUND;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
 
 /**
  * Read-only queries behind the browsing screens: what's showing, a movie's showtimes, and a showtime's
- * seat map. Inactive movies and their showtimes are hidden (not found), as if they did not exist.
+ * seat map. Inactive movies, their showtimes and cancelled showtimes are hidden (not found), as if they did not exist.
  */
 @Service
 @Transactional(readOnly = true)
 public class BrowseService {
-
-    static final String MOVIE_NOT_FOUND_MESSAGE = "Movie not found.";
-    static final String SHOWTIME_NOT_FOUND_MESSAGE = "Showtime not found.";
 
     private final MovieRepository movieRepository;
     private final ShowtimeRepository showtimeRepository;
@@ -67,7 +66,7 @@ public class BrowseService {
     /** The movie and its showtimes that have not started yet, earliest first. */
     public MovieDetailsResponseDTO getMovieDetails(Long movieId) {
         Movie movie = movieRepository.findByIdAndActiveTrue(movieId)
-                .orElseThrow(() -> ApiException.notFound(MOVIE_NOT_FOUND_MESSAGE));
+                .orElseThrow(() -> ApiException.notFound(MOVIE_NOT_FOUND));
         List<ShowtimeResponseDTO> showtimes = showtimeRepository.findUpcomingByMovieId(movieId, now()).stream()
                 .map(ShowtimeResponseDTO::from)
                 .toList();
@@ -77,8 +76,8 @@ public class BrowseService {
     /** Every seat of the showtime's screen with its status, grouped by row. */
     public SeatMapResponseDTO getSeatMap(Long showtimeId) {
         Showtime showtime = showtimeRepository.findWithMovieAndScreenById(showtimeId)
-                .filter(found -> found.getMovie().isActive())
-                .orElseThrow(() -> ApiException.notFound(SHOWTIME_NOT_FOUND_MESSAGE));
+                .filter(found -> found.getMovie().isActive() && !found.isCancelled())
+                .orElseThrow(() -> ApiException.notFound(SHOWTIME_NOT_FOUND));
 
         List<Seat> seats = seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(showtime.getScreen().getId());
         Set<Long> bookedSeatIds = showSeatRepository.findBookedSeatIds(showtime.getId());

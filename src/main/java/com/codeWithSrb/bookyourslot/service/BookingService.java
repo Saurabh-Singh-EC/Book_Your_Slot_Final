@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import static com.codeWithSrb.bookyourslot.exception.ErrorMessages.SHOWTIME_NOT_FOUND;
 import static com.codeWithSrb.bookyourslot.enumeration.RoleName.ADMIN;
 
 /**
@@ -43,7 +44,6 @@ public class BookingService {
     /** A booking can be cancelled up to this long before the show starts. */
     public static final Duration CANCELLATION_CUTOFF = Duration.ofHours(12);
 
-    static final String SHOWTIME_NOT_FOUND_MESSAGE = "Showtime not found.";
     static final String BOOKING_NOT_FOUND_MESSAGE = "Booking not found.";
     static final String SEATS_NOT_IN_SCREEN_MESSAGE = "Some of the selected seats are not in this showtime's screen.";
 
@@ -75,7 +75,11 @@ public class BookingService {
         // 1. Shared lock on the show: other bookings go ahead, a change to the show itself waits.
         Showtime showtime = showtimeRepository.findByIdForShare(request.getShowtimeId())
                 .filter(found -> found.getMovie().isActive())
-                .orElseThrow(() -> ApiException.notFound(SHOWTIME_NOT_FOUND_MESSAGE));
+                .orElseThrow(() -> ApiException.notFound(SHOWTIME_NOT_FOUND));
+        // Read under the shared lock, so a cancellation that committed while we waited is seen here.
+        if (showtime.isCancelled()) {
+            throw ApiException.badRequest("This show has been cancelled. Booking is closed.");
+        }
         LocalDateTime now = now();
         if (showtime.hasStarted(now)) {
             throw ApiException.badRequest("This show has already started. Booking is closed.");
@@ -136,7 +140,7 @@ public class BookingService {
         }
 
         showSeatRepository.lockSeatsOfBooking(bookingId).forEach(ShowSeat::release);
-        booking.cancel(now);
+        booking.cancelByCustomer(now);
         bookingRepository.flush();
 
         log.info("Booking {} cancelled by user {}", booking.getId(), requester.getId());

@@ -143,7 +143,7 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
     void browsingWorksForLoggedInUsersToo() throws Exception {
         String token = registerAndLogin(uniqueEmail());
 
-        call(get(MOVIES).header("Authorization", "Bearer " + token)).assertStatus(200);
+        getUrl(token, MOVIES).assertStatus(200);
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.codeWithSrb.bookyourslot.dto;
 
 import com.codeWithSrb.bookyourslot.enumeration.BookingStatus;
+import com.codeWithSrb.bookyourslot.enumeration.CancelledBy;
 import com.codeWithSrb.bookyourslot.model.Booking;
 import com.codeWithSrb.bookyourslot.model.Showtime;
 
@@ -20,13 +21,15 @@ public record BookingResponseDTO(
         List<String> seats,
         BigDecimal totalPrice,
         LocalDateTime createdAt,
-        LocalDateTime cancelledAt) {
+        LocalDateTime cancelledAt,
+        CancelledBy cancelledBy,
+        String cancellationReason) {
 
     public static BookingResponseDTO from(Booking booking) {
         Showtime showtime = booking.getShowtime();
         return new BookingResponseDTO(booking.getId(), booking.getStatus(), showtime.getId(),
                 showtime.getMovie().getId(), showtime.getMovie().getTitle(), showtime.getScreen().getName(),
                 showtime.getStartTime(), booking.getSeatLabelList(), booking.getTotalPrice(),
-                booking.getCreatedAt(), booking.getCancelledAt());
+                booking.getCreatedAt(), booking.getCancelledAt(), booking.getCancelledBy(), booking.getCancellationReason());
     }
 }

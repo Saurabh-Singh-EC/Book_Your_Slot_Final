@@ -78,10 +78,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
             for (int i = 0; i < USERS; i++) {
                 TOKENS.add(registerAndLogin(uniqueEmail()));
             }
-            String adminEmail = uniqueEmail();
-            register(adminEmail).assertStatus(201);
-            makeAdmin(adminEmail);
-            adminToken = login(adminEmail, PASSWORD).json().at("/data/access_token").asText();
+            adminToken = registerAdminAndLogin();
         }
         screen = screenService.createScreen(CreateScreenRequestDTO.builder()
                 .name("Race screen " + UUID.randomUUID()).rows(1).seatsPerRow(8).build());
@@ -401,6 +398,142 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
+    // ==== the cinema cancelling the show ==============================================================
+
+    @Nested
+    class ShowCancellation {
+
+        private static final String SHOW_CANCELLED = "This show has been cancelled. Booking is closed.";
+
+        @RepeatedTest(3)
+        void cancellingDuringARushOfBookingsLeavesNothingBookedAndNotifiesEveryCancelledBooking(RepetitionInfo repetition) throws Exception {
+            bookingId(book(TOKENS.get(0), showtime, "A1"));
+            bookingId(book(TOKENS.get(1), showtime, "A2"));
+            List<Callable<ApiResponse>> requests = new ArrayList<>();
+            requests.add(() -> cancelShow(showtime));
+            Random random = new Random(11 + repetition.getCurrentRepetition());
+            for (int i = 2; i < USERS; i++) {
+                String token = TOKENS.get(i);
+                List<String> labels = randomSeats(random, 1 + random.nextInt(2));
+                requests.add(() -> book(token, showtime, labels.toArray(String[]::new)));
+            }
+
+            List<ApiResponse> responses = runAtTheSameTime(requests);
+
+            ApiResponse cancelled = responses.get(0).assertStatus(200);
+            List<ApiResponse> bookings = responses.subList(1, responses.size());
+            // Before the cancellation: booked or already booked. After it: refused because the show is cancelled.
+            assertThat(statuses(bookings)).as("never 500 or a lock timeout").isSubsetOf(201, 400, 409);
+            bookings.stream().filter(r -> r.status() == 400).forEach(r -> assertThat(r.text()).isEqualTo(SHOW_CANCELLED));
+            bookings.stream().filter(r -> r.status() == 409).forEach(r -> assertThat(r.text()).contains(ALREADY_BOOKED));
+
+            int booked = 2 + count(bookings, 201);
+            assertThat(cancelled.json().at("/data/cancellation/cancelledBookings").asInt()).isEqualTo(booked);
+            assertCancelledByTheCinema(showtime, booked);
+            assertConsistent(showtime, responses);
+        }
+
+        @RepeatedTest(3)
+        void aCustomerCancellingWhileTheCinemaCancelsEndsWithExactlyOneOfThem() throws Exception {
+            long booking = bookingId(book(TOKENS.get(0), showtime, "A1", "A2"));
+
+            List<ApiResponse> responses = runAtTheSameTime(List.of(
+                    () -> cancel(TOKENS.get(0), booking),
+                    () -> cancelShow(showtime)));
+
+            responses.get(1).assertStatus(200);
+            String cancelledBy = jdbcTemplate.queryForObject("select cancelled_by from booking where id = ?", String.class, booking);
+            if (responses.get(0).status() == 200) {
+                // The customer was first: the cinema found nothing to cancel and notified nobody.
+                assertThat(cancelledBy).isEqualTo("CUSTOMER");
+                assertThat(responses.get(1).json().at("/data/cancellation/cancelledBookings").asInt()).isZero();
+                assertThat(notificationsFor(showtime)).isZero();
+            } else {
+                assertThat(responses.get(0).status()).isEqualTo(409);
+                assertThat(responses.get(0).text()).isEqualTo("This booking is already cancelled.");
+                assertCancelledByTheCinema(showtime, 1);
+            }
+            assertConsistent(showtime, responses);
+        }
+
+        @Test
+        void theCancellationWaitsForABookingInProgressAndThenCancelsItToo() throws Exception {
+            ExecutorService pool = Executors.newSingleThreadExecutor();
+            try {
+                Future<ApiResponse> waiting;
+                try (HeldLock booking = HeldLock.bookingInProgress(dataSource, showtime, seatId("A1"))) {
+                    waiting = pool.submit(() -> cancelShow(showtime));
+                    Thread.sleep(1500);
+                    assertThat(waiting.isDone()).as("the cancellation must wait for the booking in progress").isFalse();
+                    // The booking completes while the cancellation waits.
+                    booking.execute("""
+                            insert into booking (fk_user_id, fk_showtime_id, status, total_price, seat_labels, created_at)
+                            select ur.fk_user_id, ?, 'CONFIRMED', 200.00, 'A1', now() from user_role ur limit 1""", showtime.getId());
+                    booking.execute("update show_seat set status = 'BOOKED', fk_booking_id = last_insert_id() where fk_showtime_id = ? and fk_seat_id = ?",
+                            showtime.getId(), seatId("A1"));
+                    booking.commitOnClose();
+                }
+                ApiResponse response = waiting.get(10, TimeUnit.SECONDS).assertStatus(200);
+                assertThat(response.json().at("/data/cancellation/cancelledBookings").asInt()).isEqualTo(1);
+                assertCancelledByTheCinema(showtime, 1);
+            } finally {
+                pool.shutdownNow();
+            }
+        }
+
+        @Test
+        void aBookingThatWaitedForTheCancellationIsRefused() throws Exception {
+            ExecutorService pool = Executors.newSingleThreadExecutor();
+            try {
+                Future<ApiResponse> waiting;
+                // A cancellation in progress holds the show's exclusive lock, then commits.
+                try (HeldLock cancellation = HeldLock.of(dataSource, "select id from showtime where id = ? for update", showtime.getId())) {
+                    waiting = pool.submit(() -> book(TOKENS.get(0), showtime, "A1"));
+                    Thread.sleep(1500);
+                    assertThat(waiting.isDone()).as("the booking must wait for the cancellation").isFalse();
+                    cancellation.execute("update showtime set status = 'CANCELLED', cancelled_at = now(), cancellation_reason = 'x' where id = ?",
+                            showtime.getId());
+                    cancellation.commitOnClose();
+                }
+                ApiResponse response = waiting.get(10, TimeUnit.SECONDS);
+                assertThat(response.status()).isEqualTo(400);
+                assertThat(response.text()).isEqualTo(SHOW_CANCELLED);
+                assertThat(confirmedBookings(showtime)).isZero();
+            } finally {
+                pool.shutdownNow();
+            }
+        }
+
+        @Test
+        void cancellingOneShowDoesNotBlockBookingsOfAnotherShow() throws Exception {
+            try (HeldLock ignored = HeldLock.of(dataSource, "select id from showtime where id = ? for update", showtime.getId())) {
+                Timed booked = timed(() -> book(TOKENS.get(0), otherShow, "A1"));
+
+                assertThat(booked.response().status()).isEqualTo(201);
+                assertThat(booked.took()).isLessThan(NOT_BLOCKED);
+            }
+        }
+
+        /** Nothing of the show is booked, and exactly the expected bookings were cancelled by the cinema, one notification each. */
+        private void assertCancelledByTheCinema(Showtime show, int expectedBookings) {
+            assertThat(confirmedBookings(show)).isZero();
+            assertThat(jdbcTemplate.queryForObject("select count(*) from show_seat where fk_showtime_id = ? and status = 'BOOKED'",
+                    Long.class, show.getId())).isZero();
+            assertThat(jdbcTemplate.queryForObject("select count(*) from booking where fk_showtime_id = ? and cancelled_by = 'CINEMA'",
+                    Long.class, show.getId())).isEqualTo(expectedBookings);
+            assertThat(jdbcTemplate.queryForObject("""
+                    select count(*) from booking b where b.fk_showtime_id = ? and b.cancelled_by = 'CINEMA'
+                      and (select count(*) from notification n where n.fk_booking_id = b.id and n.fk_user_id = b.fk_user_id) <> 1""",
+                    Long.class, show.getId())).as("cinema-cancelled bookings without exactly one notification to their owner").isZero();
+            assertThat(notificationsFor(show)).isEqualTo(expectedBookings);
+        }
+
+        private long notificationsFor(Showtime show) {
+            return jdbcTemplate.queryForObject("select count(*) from notification n join booking b on b.id = n.fk_booking_id where b.fk_showtime_id = ?",
+                    Long.class, show.getId());
+        }
+    }
+
     // ==== invariants ================================================================================
 
     /**
@@ -568,6 +701,10 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
     private ApiResponse cancel(String token, long bookingId) throws Exception {
         return postAs(token, "/cancel", Map.of("bookingId", bookingId));
+    }
+
+    private ApiResponse cancelShow(Showtime show) throws Exception {
+        return postUrl(adminToken, "/api/v1/admin/showtimes/" + show.getId() + "/cancel", Map.of("reason", "Power cut"));
     }
 
     private static long bookingId(ApiResponse response) {

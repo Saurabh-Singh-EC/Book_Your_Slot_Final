@@ -119,7 +119,9 @@ class CatalogIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbcTemplate.queryForObject("""
                 select count(*) from showtime a join showtime b
                   on a.fk_screen_id = b.fk_screen_id and a.id < b.id
-                 and a.start_time < b.end_time and a.end_time > b.start_time""", Long.class)).isZero();
+                 and a.start_time < b.end_time and a.end_time > b.start_time
+                where a.status = 'SCHEDULED' and b.status = 'SCHEDULED'""", Long.class))
+                .as("scheduled shows overlapping on a screen (a cancelled show frees its slot)").isZero();
         // Every sample show has a seat row for each seat of its screen.
         assertThat(jdbcTemplate.queryForObject("""
                 select count(*) from showtime s where s.fk_screen_id in (?, ?)

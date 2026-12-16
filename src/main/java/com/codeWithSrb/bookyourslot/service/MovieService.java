@@ -8,11 +8,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.codeWithSrb.bookyourslot.exception.ErrorMessages.MOVIE_NOT_FOUND;
+
 @Service
 @Slf4j
 public class MovieService {
-
-    private static final String MOVIE_NOT_FOUND_MESSAGE = "Movie not found.";
 
     private final MovieRepository movieRepository;
 
@@ -44,6 +44,6 @@ public class MovieService {
     @Transactional(readOnly = true)
     public Movie getMovie(Long movieId) {
         return movieRepository.findById(movieId)
-                .orElseThrow(() -> ApiException.notFound(MOVIE_NOT_FOUND_MESSAGE));
+                .orElseThrow(() -> ApiException.notFound(MOVIE_NOT_FOUND));
     }
 }

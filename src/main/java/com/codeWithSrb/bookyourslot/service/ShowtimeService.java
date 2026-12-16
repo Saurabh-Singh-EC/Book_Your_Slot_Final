@@ -1,6 +1,7 @@
 package com.codeWithSrb.bookyourslot.service;
 
 import com.codeWithSrb.bookyourslot.dto.CreateShowtimeRequestDTO;
+import com.codeWithSrb.bookyourslot.dto.admin.AdminShowtimeResponseDTO;
 import com.codeWithSrb.bookyourslot.exception.ApiException;
 import com.codeWithSrb.bookyourslot.model.Movie;
 import com.codeWithSrb.bookyourslot.model.Screen;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @Slf4j
@@ -63,5 +65,11 @@ public class ShowtimeService {
         int seats = showSeatRepository.createForShowtime(saved.getId());
         log.info("Scheduled '{}' on '{}' at {} (showtime id {}, {} seats)", movie.getTitle(), screen.getName(), start, saved.getId(), seats);
         return saved;
+    }
+
+    /** Showtimes that have not started yet, scheduled or cancelled, with seat counts: the admin's view. */
+    @Transactional(readOnly = true)
+    public List<AdminShowtimeResponseDTO> getUpcomingForAdmin() {
+        return showtimeRepository.findUpcomingWithSeatCounts(LocalDateTime.now(clock));
     }
 }

@@ -30,8 +30,15 @@ public interface ShowSeatRepository extends JpaRepository<ShowSeat, Long> {
 
     /** Ids of the seats booked for the showtime. A plain read: it never waits for locks. */
     @Query("select ss.seat.id from ShowSeat ss where ss.showtime.id = :showtimeId " +
-            "and ss.status = com.codeWithSrb.bookyourslot.enumeration.ShowSeatStatus.BOOKED")
+            "and ss.status = BOOKED")
     Set<Long> findBookedSeatIds(@Param("showtimeId") Long showtimeId);
+
+    /** Frees every booked seat of the showtime. Call only while holding the show's exclusive lock. */
+    @Modifying(flushAutomatically = true)
+    @Query("update ShowSeat ss set ss.status = AVAILABLE, " +
+            "ss.booking = null where ss.showtime.id = :showtimeId " +
+            "and ss.status = BOOKED")
+    int releaseAllOfShowtime(@Param("showtimeId") Long showtimeId);
 
     /** Creates an AVAILABLE row for every seat of the showtime's screen, in one statement. */
     @Modifying

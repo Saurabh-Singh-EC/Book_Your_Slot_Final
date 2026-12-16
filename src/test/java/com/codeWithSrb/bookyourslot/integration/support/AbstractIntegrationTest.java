@@ -64,22 +64,39 @@ public abstract class AbstractIntegrationTest {
         return new ApiResponse(result.getResponse().getStatus(), body.isBlank() ? null : objectMapper.readTree(body));
     }
 
-    protected ApiResponse getAs(String token, String path) throws Exception {
-        return call(withToken(get(BASE + path), token));
+    /** Sends the request with the access token (if not null) and the body as JSON (if not null). */
+    protected ApiResponse send(MockHttpServletRequestBuilder request, String token, Object body) throws Exception {
+        if (token != null) {
+            request.header("Authorization", "Bearer " + token);
+        }
+        if (body != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body));
+        }
+        return call(request);
     }
 
+    /** GET a full path, e.g. /api/v1/admin/screens. */
+    protected ApiResponse getUrl(String token, String path) throws Exception {
+        return send(get(path), token, null);
+    }
+
+    /** POST to a full path, e.g. /api/v1/admin/movies. */
+    protected ApiResponse postUrl(String token, String path, Object body) throws Exception {
+        return send(post(path), token, body);
+    }
+
+    /** GET a path under {@link #BASE}. */
+    protected ApiResponse getAs(String token, String path) throws Exception {
+        return getUrl(token, BASE + path);
+    }
+
+    /** POST to a path under {@link #BASE}. */
     protected ApiResponse postAs(String token, String path, Object body) throws Exception {
-        return call(withToken(post(BASE + path), token)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(body)));
+        return postUrl(token, BASE + path, body);
     }
 
     protected ApiResponse postPublic(String path, Object body) throws Exception {
         return postAs(null, path, body);
-    }
-
-    private static MockHttpServletRequestBuilder withToken(MockHttpServletRequestBuilder request, String token) {
-        return token == null ? request : request.header("Authorization", "Bearer " + token);
     }
 
     // ---- user helpers ----------------------------------------------------------------------
@@ -103,7 +120,15 @@ public abstract class AbstractIntegrationTest {
         return login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asText();
     }
 
-    /** Gives the user the ADMIN role directly in the database (there is no API for it yet). */
+    /** Registers a new user, makes them admin and returns an access token that carries the admin permissions. */
+    protected String registerAdminAndLogin() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+        makeAdmin(email);
+        return login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asText();
+    }
+
+    /** Gives the user the ADMIN role directly in the database (an existing token keeps its old permissions). */
     protected void makeAdmin(String email) {
         jdbcTemplate.update("""
                 update user_role set fk_role_id = (select id from role where name = 'ADMIN')

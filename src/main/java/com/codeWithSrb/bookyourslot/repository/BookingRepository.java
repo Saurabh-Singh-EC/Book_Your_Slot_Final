@@ -22,6 +22,11 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("select b from Booking b where b.id = :id")
     Optional<Booking> findByIdForUpdate(@Param("id") Long id);
 
+    /** The show's confirmed bookings. Call only while holding the show's exclusive lock, so none can change meanwhile. */
+    @Query("select b from Booking b where b.showtime.id = :showtimeId " +
+            "and b.status = CONFIRMED order by b.id")
+    List<Booking> findConfirmedByShowtimeId(@Param("showtimeId") Long showtimeId);
+
     /** The booking's showtime id, read without loading the booking (so a later locked read loads it fresh). */
     @Query("select b.showtime.id from Booking b where b.id = :id")
     Optional<Long> findShowtimeIdById(@Param("id") Long id);

@@ -4,8 +4,6 @@ import com.codeWithSrb.bookyourslot.integration.support.AbstractIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -16,8 +14,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /** Admins adding movies, screens and showtimes through the API, and who may do it. */
@@ -31,20 +27,20 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
     void onlyAdminsCanUseTheAdminEndpoints() throws Exception {
         String user = registerAndLogin(uniqueEmail());
 
-        call(get(ADMIN + "/screens")).assertStatus(401);
-        call(json(post(ADMIN + "/movies"), null, movie(uniqueTitle()))).assertStatus(401);
+        getUrl(null, ADMIN + "/screens").assertStatus(401);
+        postUrl(null, ADMIN + "/movies", movie(uniqueTitle())).assertStatus(401);
 
-        call(json(get(ADMIN + "/screens"), user, null)).assertStatus(403);
-        call(json(post(ADMIN + "/movies"), user, movie(uniqueTitle()))).assertStatus(403);
-        call(json(post(ADMIN + "/screens"), user, screen(uniqueName(), 2, 2))).assertStatus(403);
-        call(json(post(ADMIN + "/showtimes"), user, Map.of("movieId", 1, "screenId", 1))).assertStatus(403);
+        getUrl(user, ADMIN + "/screens").assertStatus(403);
+        postUrl(user, ADMIN + "/movies", movie(uniqueTitle())).assertStatus(403);
+        postUrl(user, ADMIN + "/screens", screen(uniqueName(), 2, 2)).assertStatus(403);
+        postUrl(user, ADMIN + "/showtimes", Map.of("movieId", 1, "screenId", 1)).assertStatus(403);
         // Any other method under /admin is for admins only too.
-        call(json(put(ADMIN + "/movies"), user, movie(uniqueTitle()))).assertStatus(403);
+        send(put(ADMIN + "/movies"), user, movie(uniqueTitle())).assertStatus(403);
     }
 
     @Test
     void scheduledShowCanBeBrowsedAndBookedStraightAway() throws Exception {
-        String admin = adminToken();
+        String admin = registerAdminAndLogin();
 
         JsonNode movie = adminPost(admin, "/movies", movie("Admin Film " + UUID.randomUUID())).assertStatus(201).json().at("/data/movie");
         assertThat(movie.path("durationMinutes").asInt()).isEqualTo(120);
@@ -56,7 +52,7 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
         assertThat(screen.path("seatsPerRow").asInt()).isEqualTo(4);
         assertThat(screen.path("seatCount").asInt()).isEqualTo(12);
 
-        JsonNode listed = findByName(call(json(get(ADMIN + "/screens"), admin, null)).assertStatus(200).json().at("/data/screens"), screenName);
+        JsonNode listed = findByName(getUrl(admin, ADMIN + "/screens").assertStatus(200).json().at("/data/screens"), screenName);
         assertThat(listed.path("id").asLong()).isEqualTo(screen.path("id").asLong());
         assertThat(listed.path("rows").asInt()).isEqualTo(3);
         assertThat(listed.path("seatsPerRow").asInt()).isEqualTo(4);
@@ -70,21 +66,21 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
         assertThat(scheduled.at("/movie/id").asLong()).isEqualTo(movie.path("id").asLong());
 
         // Users see it without logging in...
-        JsonNode showtimes = call(get("/api/v1/movies/" + movie.path("id").asLong())).assertStatus(200).json().at("/data/showtimes");
+        JsonNode showtimes = getUrl(null, "/api/v1/movies/" + movie.path("id").asLong()).assertStatus(200).json().at("/data/showtimes");
         assertThat(showtimes).extracting(s -> s.path("id").asLong()).containsExactly(showtimeId);
-        JsonNode seatMap = call(get("/api/v1/showtimes/" + showtimeId + "/seats")).assertStatus(200).json().at("/data/seatMap");
+        JsonNode seatMap = getUrl(null, "/api/v1/showtimes/" + showtimeId + "/seats").assertStatus(200).json().at("/data/seatMap");
         assertThat(seatMap.path("availableSeats").asInt()).isEqualTo(12);
 
         // ...and can book it.
         long seatId = seatMap.at("/rows/0/seats/0/id").asLong();
         String user = registerAndLogin(uniqueEmail());
         postAs(user, "/book", Map.of("showtimeId", showtimeId, "seatIds", List.of(seatId))).assertStatus(201);
-        assertThat(call(get("/api/v1/showtimes/" + showtimeId + "/seats")).json().at("/data/seatMap/availableSeats").asInt()).isEqualTo(11);
+        assertThat(getUrl(null, "/api/v1/showtimes/" + showtimeId + "/seats").json().at("/data/seatMap/availableSeats").asInt()).isEqualTo(11);
     }
 
     @Test
     void invalidCatalogueRequestsAreRefusedWithAClearReason() throws Exception {
-        String admin = adminToken();
+        String admin = registerAdminAndLogin();
         String title = uniqueTitle();
         long movieId = adminPost(admin, "/movies", movie(title)).assertStatus(201).json().at("/data/movie/id").asLong();
         long screenId = adminPost(admin, "/screens", screen(uniqueName(), 2, 2)).assertStatus(201).json().at("/data/screen/id").asLong();
@@ -108,22 +104,8 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
 
     // ---- helpers -----------------------------------------------------------------------------
 
-    private String adminToken() throws Exception {
-        String email = uniqueEmail();
-        register(email).assertStatus(201);
-        makeAdmin(email);
-        return login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asText();
-    }
-
     private ApiResponse adminPost(String token, String path, Object body) throws Exception {
-        return call(json(post(ADMIN + path), token, body));
-    }
-
-    private MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String token, Object body) throws Exception {
-        if (token != null) {
-            request.header("Authorization", "Bearer " + token);
-        }
-        return body == null ? request : request.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body));
+        return postUrl(token, ADMIN + path, body);
     }
 
     private static Map<String, Object> movie(String title) {

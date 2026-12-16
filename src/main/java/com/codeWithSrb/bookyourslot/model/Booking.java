@@ -1,6 +1,7 @@
 package com.codeWithSrb.bookyourslot.model;
 
 import com.codeWithSrb.bookyourslot.enumeration.BookingStatus;
+import com.codeWithSrb.bookyourslot.enumeration.CancelledBy;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -58,6 +59,15 @@ public class Booking {
     @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
 
+    /** Set when cancelled. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancelled_by", length = 20)
+    private CancelledBy cancelledBy;
+
+    /** The cinema's reason when it cancelled the show; null for a customer's own cancellation. */
+    @Column(name = "cancellation_reason", length = 500)
+    private String cancellationReason;
+
     /** A confirmed booking of the given seats, which must all belong to the showtime's screen. */
     public Booking(UserInfo user, Showtime showtime, List<Seat> seats, LocalDateTime now) {
         this.user = user;
@@ -79,9 +89,20 @@ public class Booking {
         return List.of(seatLabels.split(SEAT_LABEL_SEPARATOR));
     }
 
-    /** Marks the booking cancelled. Its seats are released separately, under their row locks. */
-    public void cancel(LocalDateTime now) {
+    /** Cancelled by the customer (or an admin for them). Its seats are released separately, under their row locks. */
+    public void cancelByCustomer(LocalDateTime now) {
+        markCancelled(now, CancelledBy.CUSTOMER, null);
+    }
+
+    /** Cancelled because the cinema cancelled the show. Its seats are released separately, under the show's lock. */
+    public void cancelByCinema(LocalDateTime now, String reason) {
+        markCancelled(now, CancelledBy.CINEMA, reason);
+    }
+
+    private void markCancelled(LocalDateTime now, CancelledBy by, String reason) {
         this.status = BookingStatus.CANCELLED;
         this.cancelledAt = now;
+        this.cancelledBy = by;
+        this.cancellationReason = reason;
     }
 }

@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /** ADMIN_EMAIL: making the first admin at startup. */
 class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
@@ -28,8 +27,7 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(role(email)).isEqualTo("ADMIN");
         // Existing tokens keep the permissions they were issued with: log in again for admin access.
-        assertThat(call(get("/api/v1/admin/screens")
-                .header("Authorization", "Bearer " + oldToken)).status()).isEqualTo(403);
+        getUrl(oldToken, "/api/v1/admin/screens").assertStatus(403);
         String newToken = login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asText();
         assertThat(getAs(newToken, "/user/profile").json().at("/data/user/roleName").asText()).isEqualTo("ADMIN");
 

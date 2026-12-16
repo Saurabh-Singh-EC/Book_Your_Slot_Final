@@ -3,6 +3,7 @@ package com.codeWithSrb.bookyourslot.service;
 import com.codeWithSrb.bookyourslot.dto.BookSeatsRequestDTO;
 import com.codeWithSrb.bookyourslot.dto.BookingResponseDTO;
 import com.codeWithSrb.bookyourslot.enumeration.BookingStatus;
+import com.codeWithSrb.bookyourslot.enumeration.CancelledBy;
 import com.codeWithSrb.bookyourslot.enumeration.ShowSeatStatus;
 import com.codeWithSrb.bookyourslot.exception.ApiException;
 import com.codeWithSrb.bookyourslot.model.*;
@@ -145,6 +146,17 @@ class BookingServiceTest {
         }
 
         @Test
+        void cancelledShowCannotBeBooked() {
+            showtime.cancel(NOW.minusHours(1), "Projector failure");
+            givenShowtime();
+
+            assertThatThrownBy(() -> service.bookSeats(request(101L), alice))
+                    .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST))
+                    .hasMessage("This show has been cancelled. Booking is closed.");
+            verifyNoInteractions(showSeatRepository, bookingRepository);
+        }
+
+        @Test
         void rejectsSeatsOfAnotherScreenBeforeLockingAnything() {
             givenShowtime();
             givenSeatsInScreen(seat(101L, "A", 1)); // 999 is not in this screen
@@ -241,7 +253,7 @@ class BookingServiceTest {
 
         @Test
         void cancellingTwiceIsAConflict() {
-            givenBookingOf(alice).cancel(NOW.minusHours(1));
+            givenBookingOf(alice).cancelByCustomer(NOW.minusHours(1));
 
             assertApiError(() -> service.cancelBooking(5L, alice, USER_ROLE), HttpStatus.CONFLICT);
             verify(showSeatRepository, never()).lockSeatsOfBooking(anyLong());
@@ -253,6 +265,16 @@ class BookingServiceTest {
             givenBookingOf(alice);
 
             assertThat(service.cancelBooking(5L, alice, USER_ROLE).status()).isEqualTo(BookingStatus.CANCELLED);
+        }
+
+        @Test
+        void customerCancellationIsRecordedAsTheCustomersWithNoReason() {
+            givenBookingOf(alice);
+
+            BookingResponseDTO cancelled = service.cancelBooking(5L, alice, USER_ROLE);
+
+            assertThat(cancelled.cancelledBy()).isEqualTo(CancelledBy.CUSTOMER);
+            assertThat(cancelled.cancellationReason()).isNull();
         }
 
         @Test

@@ -182,10 +182,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     void onlyOwnerOrAdminCanCancel() throws Exception {
         String alice = registerAndLogin(uniqueEmail());
         String bob = registerAndLogin(uniqueEmail());
-        String adminEmail = uniqueEmail();
-        register(adminEmail).assertStatus(201);
-        makeAdmin(adminEmail);
-        String admin = login(adminEmail, PASSWORD).json().at("/data/access_token").asText();
+        String admin = registerAdminAndLogin();
 
         long aliceBooking = book(alice, showtime, seat("B1")).json().at("/data/booking/id").asLong();
         assertThat(cancel(bob, aliceBooking).assertStatus(404).text()).isEqualTo("Booking not found.");
