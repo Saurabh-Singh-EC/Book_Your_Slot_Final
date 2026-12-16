@@ -1,2 +1,258 @@
-# Book_Your_Slot_Final
-This is the main repository which contains all the backend logic for my application BookYourSlot
+# BookYourSlot
+
+A REST API for booking movie tickets at a cinema. Customers browse what's showing, pick their seats and book
+them; admins manage movies, screens and shows, and can cancel a show, which cancels its bookings and notifies
+the customers.
+
+Built with Spring Boot 3.2, Java 17, Spring Security (JWT), JPA/Hibernate and MySQL.
+
+## Contents
+
+- [Features](#features)
+- [Getting started](#getting-started)
+- [First steps: create an admin and a show](#first-steps-create-an-admin-and-a-show)
+- [API](#api)
+- [Business rules](#business-rules)
+- [Tests](#tests)
+- [Configuration](#configuration)
+- [Project structure](#project-structure)
+- [Known limitations](#known-limitations)
+
+## Features
+
+- **Accounts**: register, log in (JWT access and refresh tokens), profile, change password, forgotten-password
+  reset link. Changing a password signs out every existing session.
+- **Browsing** (no login needed): movies now showing, a movie's upcoming shows, a show's seat map.
+- **Booking**: choose up to 10 seats per booking, all or nothing; cancel up to 12 hours before the show.
+  Concurrent bookings are safe: two people can never get the same seat, and booking different seats of the same
+  show never makes anyone wait.
+- **Admin**: create movies, screens (with their seat layout) and shows; list upcoming shows with booked-seat
+  counts; cancel a show.
+- **Notifications**: when the cinema cancels a show, each affected customer gets an in-app notification.
+
+## Getting started
+
+### Prerequisites
+
+- Java 17
+- Docker (for MySQL, for running the whole app in containers, and for the tests)
+
+The Maven wrapper (`./mvnw`) is included, so Maven does not need to be installed.
+
+### 1. Configure secrets
+
+Copy the example file and fill it in. `.env` is git-ignored: never commit it.
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Required | What it is |
+|---|---|---|
+| `JWT_SECRET` | yes | Key that signs login tokens, at least 64 bytes. Generate: `openssl rand -base64 64` |
+| `MYSQL_PASSWORD` | yes | Password of the app's database user. Generate: `openssl rand -hex 24` |
+| `MYSQL_ROOT_PASSWORD` | yes | MySQL root password. Generate: `openssl rand -hex 24` |
+| `ADMIN_EMAIL` | no | A registered account to make admin at startup (see [First steps](#first-steps-create-an-admin-and-a-show)) |
+
+### 2a. Run everything in Docker
+
+```bash
+./mvnw package -DskipTests      # the image copies the jar from target/
+docker compose up -d --build
+```
+
+The API is at **http://localhost:9080** and MySQL at `localhost:3306`. Data is kept in the `mysql_data` volume
+across restarts. Stop with `docker compose down` (add `-v` to also delete the data).
+
+### 2b. Or run the app with Maven, MySQL in Docker
+
+```bash
+docker compose up -d mysql
+set -a; source .env; set +a
+SPRING_DATASOURCE_USERNAME=CodeWithSrb SPRING_DATASOURCE_PASSWORD=$MYSQL_PASSWORD ./mvnw spring-boot:run
+```
+
+The API is at **http://localhost:8080**. If that port is taken, add `SERVER_PORT=8081` (or any free port) in front
+of `./mvnw`.
+
+Both ways use the `dev` profile: the database tables are created and updated automatically.
+
+## First steps: create an admin and a show
+
+The app starts with an empty catalogue: movies, screens and shows are created by an admin. The examples use the
+Docker port 9080; use 8080 if you run with Maven.
+
+**1. Register the account that will be the admin**
+
+```bash
+curl -X POST http://localhost:9080/api/v1/booking/register -H 'Content-Type: application/json' \
+  -d '{"firstName":"Ada","lastName":"Admin","email":"admin@example.com","password":"Choose-a-password1","address":"1 Main Street"}'
+```
+
+**2. Make it admin**: add `ADMIN_EMAIL=admin@example.com` to `.env` and restart the app
+(`docker compose up -d` recreates the app container with the new setting). The log shows
+`admin@example.com is now an admin`.
+
+> Emails are not verified yet. Only set `ADMIN_EMAIL` to an account that **already registered**: otherwise whoever
+> registers that address first would become admin.
+
+**3. Log in** and copy `access_token` from the response:
+
+```bash
+curl -X POST http://localhost:9080/api/v1/booking/login -H 'Content-Type: application/json' \
+  -d '{"email":"admin@example.com","password":"Choose-a-password1"}'
+```
+
+**4. Create a movie, a screen and a show**, using the ids from each response:
+
+```bash
+TOKEN=<access_token>
+
+curl -X POST http://localhost:9080/api/v1/admin/movies -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"title":"Orbit of Echoes","durationMinutes":148,"language":"English","certificate":"UA"}'
+
+curl -X POST http://localhost:9080/api/v1/admin/screens -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"name":"Screen 1","rows":5,"seatsPerRow":8}'
+
+curl -X POST http://localhost:9080/api/v1/admin/showtimes -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"movieId":1,"screenId":1,"startTime":"2030-01-15T18:00:00","price":"250.00"}'
+```
+
+The show is bookable straight away: `GET /api/v1/movies` lists the movie, and `GET /api/v1/showtimes/{id}/seats`
+shows its seat map with the seat ids a customer books with.
+
+## API
+
+All responses use the same JSON envelope. A success has `message` and `data`:
+
+```json
+{
+  "timeStamp": "2030-01-15T10:00:00.000",
+  "statusCode": 200,
+  "httpStatus": "OK",
+  "message": "Movies retrieved",
+  "data": { "movies": [] }
+}
+```
+
+An error has `reason` instead, a message meant for the user:
+
+```json
+{
+  "timeStamp": "2030-01-15T10:00:00.000",
+  "statusCode": 409,
+  "httpStatus": "CONFLICT",
+  "reason": "Seat A2 is already booked. Please choose other seats."
+}
+```
+
+Errors never contain stack traces or database details.
+
+**Authentication**: send `Authorization: Bearer <access_token>`. An access token is valid for 30 minutes; get a new
+one with the refresh token from login (valid 5 days). After a password change, all earlier tokens are refused
+with 401.
+
+### Accounts: `/api/v1/booking`
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| POST | `/register` | public | Create an account (201) |
+| POST | `/login` | public | Returns `access_token`, `refresh_token` and the user |
+| POST | `/refresh-token` | public | Body `{"refresh_token": "..."}`; returns a new `access_token` |
+| GET | `/user/profile` | logged in | The current user |
+| POST | `/user/reset-password` | logged in | Change password: `oldPassword`, `newPassword`, `confirmNewPassword` |
+| POST | `/reset-password` | public | Forgotten password: body `{"email": "..."}`. Same answer whether or not the email exists |
+| GET | `/verify/password/{key}` | public | Check a reset link (valid 30 minutes) |
+| POST | `/reset-password/key` | public | Set the new password: `key`, `newPassword`, `confirmNewPassword` |
+
+### Browsing (no login)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/v1/movies` | Movies with at least one upcoming show |
+| GET | `/api/v1/movies/{movieId}` | A movie and its upcoming shows |
+| GET | `/api/v1/showtimes/{showtimeId}/seats` | Seat map: every seat, row by row, with `AVAILABLE` or `BOOKED` |
+
+### Bookings: `/api/v1/booking` (logged in)
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/book` | Body `{"showtimeId": 3, "seatIds": [17, 18]}` (201) |
+| GET | *(base path)* | My bookings, newest first |
+| POST | `/cancel` | Body `{"bookingId": 5}` |
+
+### Notifications: `/api/v1/notifications` (logged in)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | *(base path)* | My notifications, newest first, with `unreadCount` |
+| POST | `/{notificationId}/read` | Mark one as read |
+
+### Admin: `/api/v1/admin` (admins only)
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/movies` | `title`, `durationMinutes`, optional `description`, `language`, `certificate`, `posterUrl` (201) |
+| POST | `/screens` | `name`, `rows` (1–26), `seatsPerRow` (1–50); seats A1, A2, … are created (201) |
+| GET | `/screens` | Screens with their layout |
+| POST | `/showtimes` | `movieId`, `screenId`, `startTime`, `price` (201) |
+| GET | `/showtimes` | Upcoming shows, scheduled or cancelled, with booked-seat counts |
+| POST | `/showtimes/{showtimeId}/cancel` | Body `{"reason": "Projector failure"}` |
+
+## Business rules
+
+- A booking has 1 to 10 seats of one show, and is all or nothing: if any seat is taken, nothing is booked.
+- Booking closes when the show starts. Customers can cancel until 12 hours before the start.
+- A show cannot be edited: it either runs as scheduled or the cinema cancels it.
+- Cancelling a show (any time before it starts) cancels all its bookings (`cancelledBy: CINEMA`, with the reason),
+  frees the seats, notifies each customer, hides the show from browsing and frees its time slot on the screen.
+- Two shows on the same screen cannot overlap; a show ends after the movie's duration.
+- Times are the cinema's local time, without a time zone (the server's time zone; containers default to UTC).
+
+## Tests
+
+```bash
+./mvnw test
+```
+
+Runs about 200 unit and integration tests. Docker must be running: the integration tests start a real MySQL 8.4
+in a container (Testcontainers) and call the API through the full security and web stack. They include
+concurrency tests that fire many bookings and cancellations at the same moment and check that the data stays
+consistent.
+
+## Configuration
+
+| Profile | When | Database settings | Schema |
+|---|---|---|---|
+| `dev` (default) | local and Docker | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | created and updated automatically |
+| `prod` | build with `./mvnw package -Pprod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | validated only, never changed |
+| `test` | integration tests | provided by Testcontainers | recreated for each test run |
+
+`JWT_SECRET` is required in every profile except `test`. `ADMIN_EMAIL` is optional everywhere.
+
+## Project structure
+
+```
+src/main/java/com/tdd/bookyourslot
+├── bootstrap/     startup tasks (making the ADMIN_EMAIL account an admin)
+├── config/        general beans (clock, password encoder)
+├── controller/    REST endpoints
+├── dto/           request and response objects (admin/, browse/)
+├── enumeration/   statuses and roles
+├── exception/     error types and the central error handler
+├── model/         JPA entities
+├── repository/    Spring Data repositories
+├── security/      security rules, JWT filter and tokens, login
+├── service/       business logic
+└── util/          response helpers
+```
+
+Tests mirror this layout; `integration/` holds the tests that run against MySQL.
+
+## Known limitations
+
+- No email is sent yet: a password-reset link is written to the application log.
+- No payments: a booking is confirmed straight away.
+- The `prod` profile does not create the database schema; database migrations (Flyway) are planned.
+- Lists are not paginated yet.
+- No CORS configuration yet, so a browser frontend on another address cannot call the API.
