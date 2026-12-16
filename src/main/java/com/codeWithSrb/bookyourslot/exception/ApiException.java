@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 /**
  * Business error raised by the service layer, carrying the HTTP status the client should receive.
  *
- * <p>Use the factory methods ({@link #badRequest}, {@link #notFound}, {@link #conflict}) for errors caused by
+ * <p>Use the factory methods ({@link #badRequest}, {@link #unauthorized}, {@link #notFound}, {@link #conflict}) for errors caused by
  * the request: their message is shown to the client as-is, so it must be user-friendly.
  * The plain constructors mean an internal error (500): the client sees only a generic message.
  */
@@ -41,6 +41,11 @@ public class ApiException extends RuntimeException {
     /** The request is invalid (e.g. passwords do not match). */
     public static ApiException badRequest(String message) {
         return new ApiException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    /** The caller is not (or no longer) authenticated, e.g. an expired session. */
+    public static ApiException unauthorized(String message) {
+        return new ApiException(HttpStatus.UNAUTHORIZED, message);
     }
 
     /** The requested resource does not exist, or the caller may not see it. */

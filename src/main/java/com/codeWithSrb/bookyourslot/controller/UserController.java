@@ -2,6 +2,7 @@ package com.codeWithSrb.bookyourslot.controller;
 
 import com.codeWithSrb.bookyourslot.config.UserDetailsImpl;
 import com.codeWithSrb.bookyourslot.dto.LoginRequestDTO;
+import com.codeWithSrb.bookyourslot.dto.RefreshTokenRequestDTO;
 import com.codeWithSrb.bookyourslot.dto.ResetLoggedInUserPasswordRequestDTO;
 import com.codeWithSrb.bookyourslot.dto.ResetNotLoggedInUserPasswordDTO;
 import com.codeWithSrb.bookyourslot.dto.ResetPasswordRequestDTO;
@@ -53,6 +54,16 @@ public class UserController {
                 "user", fromUserInfo(user.getUserInfo(), user.getRole()),
                 "access_token", tokenProvider.createAccessToken(user),
                 "refresh_token", tokenProvider.createRefreshToken(user)));
+    }
+
+    /**
+     * Exchanges a refresh token from login for a new access token, so the user stays logged in without
+     * entering their password again. The refresh token itself is not renewed: after it expires, log in again.
+     */
+    @PostMapping("/refresh-token")
+    public ResponseEntity<HttpResponse> refreshToken(@RequestBody @Valid RefreshTokenRequestDTO request) {
+        UserDetailsImpl user = tokenProvider.verifyRefreshToken(request.getRefreshToken());
+        return ok("Token refreshed", Map.of("access_token", tokenProvider.createAccessToken(user)));
     }
 
     @GetMapping("/user/profile")

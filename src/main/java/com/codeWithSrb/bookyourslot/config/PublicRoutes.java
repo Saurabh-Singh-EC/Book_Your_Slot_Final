@@ -31,6 +31,7 @@ public final class PublicRoutes {
             // Account
             new Route(null, "/api/v1/booking/register"),
             new Route(null, "/api/v1/booking/login"),
+            new Route(HttpMethod.POST, "/api/v1/booking/refresh-token"),
             new Route(null, "/api/v1/booking/reset-password"),
             new Route(null, "/api/v1/booking/verify/password/**"),
             new Route(null, "/api/v1/booking/reset-password/key"),

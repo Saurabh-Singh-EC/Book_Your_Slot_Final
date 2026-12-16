@@ -13,6 +13,8 @@ class PublicRoutesTest {
             // Account routes: any method, unchanged
             "POST, /api/v1/booking/register,              true",
             "POST, /api/v1/booking/login,                 true",
+            "POST, /api/v1/booking/refresh-token,         true",
+            "GET,  /api/v1/booking/refresh-token,         false",
             "POST, /api/v1/booking/reset-password,        true",
             "GET,  /api/v1/booking/verify/password/abc,   true",
             "POST, /api/v1/booking/reset-password/key,    true",

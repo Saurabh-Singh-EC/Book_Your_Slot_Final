@@ -6,6 +6,7 @@ import com.auth0.jwt.interfaces.DecodedJWT;
 import com.auth0.jwt.exceptions.InvalidClaimException;
 import com.auth0.jwt.exceptions.SignatureVerificationException;
 import com.codeWithSrb.bookyourslot.config.UserDetailsImpl;
+import com.codeWithSrb.bookyourslot.exception.ApiException;
 import com.codeWithSrb.bookyourslot.model.Role;
 import com.codeWithSrb.bookyourslot.model.UserInfo;
 import com.codeWithSrb.bookyourslot.service.UserDetailsServiceImpl;
@@ -15,9 +16,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+
+import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -116,6 +121,68 @@ class TokenProviderTest {
             alice.setTokenVersion(1);
             assertThatThrownBy(() -> provider.getAuthentication(provider.verify(legacy), new MockHttpServletRequest()))
                     .isInstanceOf(CredentialsExpiredException.class);
+        }
+    }
+
+    @Nested
+    class RefreshToken {
+
+        private final UserInfo alice = new UserInfo("Alice", "T", "alice@test.com", "hash", "address");
+        private final UserDetailsImpl aliceDetails = new UserDetailsImpl(alice, new Role("USER", "USER:READ"));
+        private final UserDetailsServiceImpl users = mock(UserDetailsServiceImpl.class);
+        private final TokenProvider provider = new TokenProvider(users, SECRET);
+
+        @BeforeEach
+        void aliceExists() {
+            when(users.loadUserByUsername("alice@test.com")).thenReturn(aliceDetails);
+        }
+
+        @Test
+        void validRefreshTokenGivesTheCurrentUser() {
+            assertThat(provider.verifyRefreshToken(provider.createRefreshToken(aliceDetails))).isSameAs(aliceDetails);
+        }
+
+        @Test
+        void accessTokenCannotBeUsedAsARefreshToken() {
+            assertUnauthorized(provider.createAccessToken(aliceDetails), "Your session has expired or is not valid. Please log in again.");
+        }
+
+        @Test
+        void refreshTokenIssuedBeforeAPasswordChangeIsRefused() {
+            String token = provider.createRefreshToken(aliceDetails);
+            alice.setTokenVersion(alice.getTokenVersion() + 1);
+
+            assertUnauthorized(token, "Your password was changed. Please log in again.");
+        }
+
+        @Test
+        void refreshTokenOfADeletedUserIsRefused() {
+            String token = provider.createRefreshToken(aliceDetails);
+            when(users.loadUserByUsername("alice@test.com")).thenThrow(new UsernameNotFoundException("gone"));
+
+            assertUnauthorized(token, "Your session has expired or is not valid. Please log in again.");
+        }
+
+        @Test
+        void expiredForgedMalformedOrUnmarkedTokensAreRefused() {
+            String expired = JWT.create().withIssuer("CODE_WITH_SRB_LLC").withSubject("alice@test.com")
+                    .withClaim("token_use", "refresh").withExpiresAt(new Date(System.currentTimeMillis() - 1000))
+                    .sign(Algorithm.HMAC512(SECRET));
+            String forged = JWT.create().withIssuer("CODE_WITH_SRB_LLC").withSubject("alice@test.com")
+                    .withClaim("token_use", "refresh").sign(Algorithm.HMAC512("x".repeat(64)));
+            // Refresh tokens issued before this endpoint existed carry no "token_use": log in again once.
+            String unmarked = JWT.create().withIssuer("CODE_WITH_SRB_LLC").withSubject("alice@test.com")
+                    .sign(Algorithm.HMAC512(SECRET));
+
+            for (String token : new String[]{expired, forged, "not-a-jwt", unmarked}) {
+                assertUnauthorized(token, "Your session has expired or is not valid. Please log in again.");
+            }
+        }
+
+        private void assertUnauthorized(String token, String message) {
+            assertThatThrownBy(() -> provider.verifyRefreshToken(token))
+                    .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED))
+                    .hasMessage(message);
         }
     }
 

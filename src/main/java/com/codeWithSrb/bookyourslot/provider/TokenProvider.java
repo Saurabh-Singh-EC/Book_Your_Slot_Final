@@ -5,6 +5,7 @@ import com.auth0.jwt.exceptions.InvalidClaimException;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.codeWithSrb.bookyourslot.config.UserDetailsImpl;
+import com.codeWithSrb.bookyourslot.exception.ApiException;
 import com.codeWithSrb.bookyourslot.service.UserDetailsServiceImpl;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
@@ -14,6 +15,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 
@@ -31,6 +33,9 @@ public class TokenProvider {
 
     private static final String AUTHORITIES = "authorities";
     private static final String TOKEN_VERSION = "ver";
+    // Marks refresh tokens, so an access token cannot be exchanged for new access tokens.
+    private static final String TOKEN_USE = "token_use";
+    private static final String REFRESH_USE = "refresh";
     private static final String ISSUER = "CODE_WITH_SRB_LLC";
     private static final String AUDIENCE = "BOOKING_MANAGEMENT_SERVICE";
     private static final long ACCESS_TOKEN_EXPIRATION_TIME = 1_800_000;    // 30 minutes
@@ -38,6 +43,7 @@ public class TokenProvider {
     // HS512 needs a key of at least 512 bits (RFC 7518 §3.2).
     private static final int MIN_SECRET_BYTES = 64;
     static final String PASSWORD_CHANGED_MESSAGE = "Your password was changed. Please log in again.";
+    static final String INVALID_REFRESH_TOKEN_MESSAGE = "Your session has expired or is not valid. Please log in again.";
 
     private final String secret;
     private final UserDetailsServiceImpl userDetailsService;
@@ -77,6 +83,7 @@ public class TokenProvider {
                 .withIssuedAt(new Date())
                 .withSubject(user.getUsername())
                 .withClaim(TOKEN_VERSION, user.getUserInfo().getTokenVersion())
+                .withClaim(TOKEN_USE, REFRESH_USE)
                 .withExpiresAt(new Date(currentTimeMillis() + REFRESH_TOKEN_EXPIRATION_TIME))
                 .sign(HMAC512(secret));
     }
@@ -111,13 +118,39 @@ public class TokenProvider {
      */
     public Authentication getAuthentication(DecodedJWT token, HttpServletRequest request) {
         List<GrantedAuthority> authorities = getGrantedAuthorities(token);
+        UserDetailsImpl user = currentUser(token);
+        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(user, null, authorities);
+        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+        return authentication;
+    }
+
+    /**
+     * The user a refresh token belongs to, loaded fresh so a new access token carries their current role.
+     *
+     * @throws ApiException 401 if the token is not a valid, unexpired refresh token of an existing user,
+     *                      or if the password changed after it was issued
+     */
+    public UserDetailsImpl verifyRefreshToken(String refreshToken) {
+        try {
+            DecodedJWT token = verify(refreshToken);
+            if (!REFRESH_USE.equals(token.getClaim(TOKEN_USE).asString())) {
+                throw new InvalidClaimException("Not a refresh token.");
+            }
+            return currentUser(token);
+        } catch (JWTVerificationException | UsernameNotFoundException e) {
+            throw ApiException.unauthorized(INVALID_REFRESH_TOKEN_MESSAGE);
+        } catch (CredentialsExpiredException e) {
+            throw ApiException.unauthorized(PASSWORD_CHANGED_MESSAGE);
+        }
+    }
+
+    /** The token's user, as long as their password has not changed since the token was issued. */
+    private UserDetailsImpl currentUser(DecodedJWT token) {
         UserDetailsImpl user = (UserDetailsImpl) userDetailsService.loadUserByUsername(token.getSubject());
         if (tokenVersionOf(token) != user.getUserInfo().getTokenVersion()) {
             throw new CredentialsExpiredException(PASSWORD_CHANGED_MESSAGE);
         }
-        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(user, null, authorities);
-        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-        return authentication;
+        return user;
     }
 
     /** Tokens issued before token versions existed carry none: they count as version 0. */
