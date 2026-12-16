@@ -1,0 +1,199 @@
+package com.tdd.bookyourslot.integration;
+
+import com.auth0.jwt.JWT;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.*;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Registration, login, JWT filter and which routes are public. */
+class AuthIntegrationTest extends AbstractIntegrationTest {
+
+    @Value("${jwt.secret}")
+    private String jwtSecret;
+
+    @Test
+    void registeredUserCanLogInAndSeeTheirProfile() throws Exception {
+        String email = uniqueEmail();
+        String token = registerAndLogin(email);
+
+        ApiResponse profile = getAs(token, "/user/profile").assertStatus(200);
+
+        assertThat(profile.json().at("/data/user/email").asText()).isEqualTo(email);
+        assertThat(profile.json().at("/data/user/roleName").asText()).isEqualTo("USER");
+    }
+
+    @Test
+    void loginReturnsAccessAndRefreshTokens() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+
+        ApiResponse login = login(email, PASSWORD).assertStatus(200);
+
+        assertThat(login.json().at("/data/access_token").asText()).isNotBlank();
+        assertThat(login.json().at("/data/refresh_token").asText()).isNotBlank();
+    }
+
+    @Test
+    void registeringTheSameEmailTwiceIsAConflict() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+
+        ApiResponse second = register(email).assertStatus(409);
+
+        assertThat(second.text()).contains("Email already used");
+    }
+
+    @Test
+    void registrationValidatesTheBody() throws Exception {
+        ApiResponse response = postPublic("/register", Map.of(
+                "firstName", "", "lastName", "User", "email", "not-an-email", "password", "x", "address", "x")).assertStatus(400);
+
+        assertThat(response.text()).contains("First name cannot be empty").contains("Invalid email");
+    }
+
+    @Test
+    void registerAnswers201WithTheNewUserAndNoPassword() throws Exception {
+        String email = uniqueEmail();
+
+        ApiResponse response = register(email).assertStatus(201);
+
+        assertThat(response.json().path("statusCode").asInt()).isEqualTo(201);
+        assertThat(response.json().at("/data/user/email").asText()).isEqualTo(email);
+        assertThat(response.json().at("/data/user").has("password")).isFalse();
+    }
+
+    @Test
+    void sameEmailRegisteredAtTheSameMomentHasOneWinnerAndNoServerError() throws Exception {
+        String email = uniqueEmail();
+        int attempts = 10;
+        ExecutorService pool = Executors.newFixedThreadPool(attempts);
+        try {
+            CountDownLatch go = new CountDownLatch(1);
+            List<Future<ApiResponse>> futures = new ArrayList<>();
+            for (int i = 0; i < attempts; i++) {
+                futures.add(pool.submit(() -> { go.await(); return register(email); }));
+            }
+            go.countDown();
+            List<ApiResponse> responses = new ArrayList<>();
+            for (Future<ApiResponse> future : futures) {
+                responses.add(future.get(60, TimeUnit.SECONDS));
+            }
+
+            assertThat(responses).filteredOn(r -> r.status() == 201).hasSize(1);
+            assertThat(responses).filteredOn(r -> r.status() != 201).hasSize(attempts - 1)
+                    .allSatisfy(r -> {
+                        assertThat(r.status()).isEqualTo(409);
+                        assertThat(r.text()).contains("Email already used");
+                    });
+            assertThat(jdbcTemplate.queryForObject("select count(*) from user_info where email = ?", Long.class, email)).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void wrongPasswordAndUnknownEmailGetTheSameAnswer() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+
+        ApiResponse wrongPassword = login(email, "WrongPassword1!").assertStatus(400);
+        ApiResponse unknownEmail = login(uniqueEmail(), PASSWORD).assertStatus(400);
+
+        assertThat(wrongPassword.text()).isEqualTo("Incorrect email or password.");
+        assertThat(unknownEmail.text()).isEqualTo("Incorrect email or password.");
+    }
+
+    @Nested
+    class RejectedTokensGet401 {
+
+        @Test
+        void missingToken() throws Exception {
+            ApiResponse response = getAs(null, "/user/profile").assertStatus(401);
+
+            assertThat(response.text()).contains("Invalid or missing authorization token");
+        }
+
+        @Test
+        void headerWithoutBearerPrefix() throws Exception {
+            String token = registerAndLogin(uniqueEmail());
+
+            call(get(BASE + "/user/profile").header("Authorization", token)).assertStatus(401);
+        }
+
+        @Test
+        void malformedToken() throws Exception {
+            getAs("not-a-jwt", "/user/profile").assertStatus(401);
+        }
+
+        @Test
+        void tokenSignedWithAnotherSecret() throws Exception {
+            String email = uniqueEmail();
+            register(email).assertStatus(201);
+            // Signed with the literal value the app used by mistake before the @Value fix.
+            String forged = accessToken(email, Instant.now().plusSeconds(600), "&{jwt.secret}");
+
+            getAs(forged, "/user/profile").assertStatus(401);
+        }
+
+        @Test
+        void expiredToken() throws Exception {
+            String email = uniqueEmail();
+            register(email).assertStatus(201);
+
+            getAs(accessToken(email, Instant.now().minusSeconds(60), jwtSecret), "/user/profile").assertStatus(401);
+        }
+
+        @Test
+        void refreshTokenUsedAsAccessToken() throws Exception {
+            String email = uniqueEmail();
+            register(email).assertStatus(201);
+            String refreshToken = login(email, PASSWORD).json().at("/data/refresh_token").asText();
+
+            assertThat(getAs(refreshToken, "/user/profile").assertStatus(401).text()).contains("Use an access token");
+        }
+
+        @Test
+        void validTokenForAUserThatDoesNotExist() throws Exception {
+            getAs(accessToken(uniqueEmail(), Instant.now().plusSeconds(600), jwtSecret), "/user/profile").assertStatus(401);
+        }
+
+        @Test
+        void responseTellsTheClientToUseBearerAuth() throws Exception {
+            mockMvc.perform(get(BASE + "/user/profile"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(header().string("WWW-Authenticate", "Bearer"));
+        }
+
+        private String accessToken(String email, Instant expiresAt, String secret) {
+            return JWT.create()
+                    .withIssuer("CODE_WITH_SRB_LLC")
+                    .withSubject(email)
+                    .withArrayClaim("authorities", new String[]{"USER:READ"})
+                    .withExpiresAt(expiresAt)
+                    .sign(Algorithm.HMAC512(secret));
+        }
+    }
+
+    @Test
+    void passwordResetRoutesArePublic() throws Exception {
+        // Reaching the service (400 "Unable to reset password") proves security let the request through without a token.
+        ApiResponse response = postPublic("/reset-password/key",
+                Map.of("key", "unknown-key", "newPassword", "New1!", "confirmNewPassword", "New1!")).assertStatus(400);
+        assertThat(response.text()).contains("Unable to reset password");
+
+        postPublic("/reset-password", Map.of("email", uniqueEmail())).assertStatus(200);
+    }
+}
