@@ -3,13 +3,12 @@ package com.codeWithSrb.bookyourslot.util;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.codeWithSrb.bookyourslot.model.HttpResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.AuthenticationException;
 
-import java.io.OutputStream;
+import java.io.IOException;
 
 import static java.time.LocalDateTime.now;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -17,23 +16,29 @@ import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
+/**
+ * Writes error responses from places that run outside Spring MVC (security filters and handlers), where
+ * {@code CentralExceptionHandler} cannot help. The body has the same shape as every other error.
+ */
 @Slf4j
-public class ExceptionUtils {
+public final class ExceptionUtils {
 
     private static final String CUSTOM_ERROR_MESSAGE = "An error occurred. Please try again.";
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    public static void processError(HttpServletRequest request, HttpServletResponse response, Exception exception) {
-        HttpResponse httpResponse;
-        if(exception instanceof IllegalArgumentException
+    private ExceptionUtils() {
+    }
+
+    public static void processError(HttpServletResponse response, Exception exception) {
+        if (exception instanceof IllegalArgumentException
                 || exception instanceof JWTVerificationException
                 || exception instanceof AuthenticationException) {
-            httpResponse = getHttpResponse(response, exception.getMessage(), BAD_REQUEST);
+            log.warn("Request rejected: {}", exception.getMessage());
+            writeError(response, BAD_REQUEST, exception.getMessage());
         } else {
-            httpResponse = getHttpResponse(response, CUSTOM_ERROR_MESSAGE, INTERNAL_SERVER_ERROR);
+            log.error("Request failed", exception);
+            writeError(response, INTERNAL_SERVER_ERROR, CUSTOM_ERROR_MESSAGE);
         }
-        writeResponse(response, httpResponse);
-        exception.printStackTrace();
-        log.error(exception.getMessage());
     }
 
     /**
@@ -42,31 +47,22 @@ public class ExceptionUtils {
      */
     public static void writeUnauthorized(HttpServletResponse response, String message) {
         response.setHeader("WWW-Authenticate", "Bearer");
-        writeResponse(response, getHttpResponse(response, message, UNAUTHORIZED));
+        writeError(response, UNAUTHORIZED, message);
     }
 
-    private static HttpResponse getHttpResponse(HttpServletResponse response, String message, HttpStatus httpStatus) {
-        HttpResponse httpResponse = HttpResponse.builder()
+    public static void writeError(HttpServletResponse response, HttpStatus status, String reason) {
+        HttpResponse body = HttpResponse.builder()
                 .timeStamp(now().toString())
-                .reason(message)
-                .statusCode(httpStatus.value())
-                .httpStatus(httpStatus)
+                .reason(reason)
+                .statusCode(status.value())
+                .httpStatus(status)
                 .build();
-
         response.setContentType(APPLICATION_JSON_VALUE);
-        response.setStatus(httpStatus.value());
-
-        return httpResponse;
-    }
-
-    private static void writeResponse(HttpServletResponse response, HttpResponse httpResponse) {
+        response.setStatus(status.value());
         try {
-            OutputStream outputStream = response.getOutputStream();
-            ObjectMapper mapper = new ObjectMapper();
-            mapper.writeValue(outputStream, httpResponse);
-            outputStream.flush();
-        } catch (Exception e) {
-            log.error(e.getMessage());
+            MAPPER.writeValue(response.getOutputStream(), body);
+        } catch (IOException e) {
+            log.error("Could not write the error response", e);
         }
     }
 }

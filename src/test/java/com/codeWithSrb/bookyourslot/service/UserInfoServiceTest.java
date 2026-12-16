@@ -48,7 +48,7 @@ class UserInfoServiceTest {
 
     @Test
     void registerRejectsAnEmailThatIsAlreadyUsed() {
-        when(userRepository.findUserInfoByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!", "address");
 
         assertApiError(() -> service.registerNewUser(request), HttpStatus.CONFLICT, "Email already used");
@@ -96,7 +96,7 @@ class UserInfoServiceTest {
 
         @Test
         void rejectsUnknownKey() {
-            when(resetPasswordService.getUserInfoByResetPasswordUrl(KEY)).thenReturn(Optional.empty());
+            when(resetPasswordService.findLink(KEY)).thenReturn(Optional.empty());
 
             assertApiError(() -> service.renewNotLoggedInUserPassword(reset("New1!", "New1!")),
                     HttpStatus.BAD_REQUEST, "Unable to reset password");
@@ -105,13 +105,13 @@ class UserInfoServiceTest {
 
         @Test
         void rejectsExpiredLink() {
-            when(resetPasswordService.getUserInfoByResetPasswordUrl(KEY)).thenReturn(Optional.of(link));
+            when(resetPasswordService.findLink(KEY)).thenReturn(Optional.of(link));
             when(resetPasswordService.isLinkExpired(KEY)).thenReturn(true);
 
             assertApiError(() -> service.renewNotLoggedInUserPassword(reset("New1!", "New1!")),
                     HttpStatus.BAD_REQUEST, "expired");
             verify(userRepository, never()).save(any());
-            verify(resetPasswordService, never()).deleteExistingResetPasswordLink(any());
+            verify(resetPasswordService, never()).deleteLinksOf(any());
         }
 
         @Test
@@ -123,15 +123,15 @@ class UserInfoServiceTest {
 
         @Test
         void changesPasswordAndDeletesTheLink() {
-            when(resetPasswordService.getUserInfoByResetPasswordUrl(KEY)).thenReturn(Optional.of(link));
+            when(resetPasswordService.findLink(KEY)).thenReturn(Optional.of(link));
             when(resetPasswordService.isLinkExpired(KEY)).thenReturn(false);
-            when(userRepository.findUserInfoByEmail(EMAIL)).thenReturn(Optional.of(user));
+            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
 
             service.renewNotLoggedInUserPassword(reset("New1!", "New1!"));
 
             verify(userRepository).save(user);
             assertThat(passwordEncoder.matches("New1!", user.getPassword())).isTrue();
-            verify(resetPasswordService).deleteExistingResetPasswordLink(EMAIL);
+            verify(resetPasswordService).deleteLinksOf(EMAIL);
         }
 
         @Test

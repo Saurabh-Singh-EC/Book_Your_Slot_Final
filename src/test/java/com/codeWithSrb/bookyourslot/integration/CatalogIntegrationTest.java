@@ -39,14 +39,13 @@ class CatalogIntegrationTest extends AbstractIntegrationTest {
     @Autowired private ScreenRepository screenRepository;
     @Autowired private SeatRepository seatRepository;
     @Autowired private ShowtimeRepository showtimeRepository;
-    @Autowired private ShowSeatRepository showSeatRepository;
     @Autowired private Clock clock;
 
     @Test
     void screenIsStoredWithAllItsSeats() {
         Screen screen = newScreen(3, 4);
 
-        assertThat(seatRepository.countByScreenId(screen.getId())).isEqualTo(12);
+        assertThat(seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(screen.getId())).hasSize(12);
         assertThat(seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(screen.getId()))
                 .extracting(Seat::getLabel).startsWith("A1", "A2").endsWith("C3", "C4");
     }
@@ -84,7 +83,7 @@ class CatalogIntegrationTest extends AbstractIntegrationTest {
         Screen screen = newScreen(3, 5);
         Showtime showtime = showtimeService.scheduleShowtime(showtime(newMovie(90), screen, tomorrowAt(10)));
 
-        assertThat(showSeatRepository.countByShowtimeId(showtime.getId())).isEqualTo(15);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from show_seat where fk_showtime_id = ?", Long.class, showtime.getId())).isEqualTo(15);
         assertThat(jdbcTemplate.queryForList("select distinct status from show_seat where fk_showtime_id = ?",
                 String.class, showtime.getId())).containsExactly("AVAILABLE");
     }
@@ -110,8 +109,8 @@ class CatalogIntegrationTest extends AbstractIntegrationTest {
         assertThat(movieRepository.findByTitle("Kite Season")).isPresent();
         Screen screen1 = screenRepository.findByName("Screen 1").orElseThrow();
         Screen screen2 = screenRepository.findByName("Screen 2").orElseThrow();
-        assertThat(seatRepository.countByScreenId(screen1.getId())).isEqualTo(40);
-        assertThat(seatRepository.countByScreenId(screen2.getId())).isEqualTo(24);
+        assertThat(seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(screen1.getId())).hasSize(40);
+        assertThat(seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(screen2.getId())).hasSize(24);
         // Tomorrow and the day after are always fully scheduled: 4 shows a day on each of the 2 screens.
         assertThat(jdbcTemplate.queryForObject("""
                 select count(*) from showtime where fk_screen_id in (?, ?)

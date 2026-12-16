@@ -7,13 +7,11 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
-@Repository
 public interface ShowSeatRepository extends JpaRepository<ShowSeat, Long> {
 
     /**
@@ -34,8 +32,6 @@ public interface ShowSeatRepository extends JpaRepository<ShowSeat, Long> {
     @Query("select ss.seat.id from ShowSeat ss where ss.showtime.id = :showtimeId " +
             "and ss.status = com.codeWithSrb.bookyourslot.enumeration.ShowSeatStatus.BOOKED")
     Set<Long> findBookedSeatIds(@Param("showtimeId") Long showtimeId);
-
-    long countByShowtimeId(Long showtimeId);
 
     /** Creates an AVAILABLE row for every seat of the showtime's screen, in one statement. */
     @Modifying

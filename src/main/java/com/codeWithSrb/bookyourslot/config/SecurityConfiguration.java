@@ -13,7 +13,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -34,17 +33,13 @@ public class SecurityConfiguration {
     public SecurityConfiguration(CustomizeAuthorizationFilter customizeAuthorizationFilter,
                                  PasswordEncoder passwordEncoder,
                                  AccessDeniedHandlerImpl accessDeniedHandler,
-                                 AuthenticationEntryPointImpl authenticationEntryPoint, UserDetailsServiceImpl userDetailsService) {
+                                 AuthenticationEntryPointImpl authenticationEntryPoint,
+                                 UserDetailsServiceImpl userDetailsService) {
         this.customizeAuthorizationFilter = customizeAuthorizationFilter;
         this.passwordEncoder = passwordEncoder;
         this.accessDeniedHandler = accessDeniedHandler;
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.userDetailsService = userDetailsService;
-    }
-
-    @Bean
-    UserDetailsService userDetailsService() {
-        return userDetailsService;
     }
 
     @Bean
@@ -75,7 +70,7 @@ public class SecurityConfiguration {
     @Bean
     public AuthenticationProvider authenticationProvider() {
         DaoAuthenticationProvider daoAuthenticationProvider = new DaoAuthenticationProvider();
-        daoAuthenticationProvider.setUserDetailsService(userDetailsService());
+        daoAuthenticationProvider.setUserDetailsService(userDetailsService);
         daoAuthenticationProvider.setPasswordEncoder(passwordEncoder);
         return daoAuthenticationProvider;
     }

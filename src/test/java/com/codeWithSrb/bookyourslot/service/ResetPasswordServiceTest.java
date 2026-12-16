@@ -53,13 +53,13 @@ class ResetPasswordServiceTest {
         String url = service.createResetLink(EMAIL);
 
         InOrder inOrder = inOrder(repository);
-        inOrder.verify(repository).deleteResetPasswordByEmail(EMAIL);
+        inOrder.verify(repository).deleteByEmail(EMAIL);
         ArgumentCaptor<ResetPassword> saved = ArgumentCaptor.forClass(ResetPassword.class);
         inOrder.verify(repository).save(saved.capture());
 
         assertThat(saved.getValue().getEmail()).isEqualTo(EMAIL);
         assertThat(saved.getValue().getResetUrl()).isEqualTo(url).contains("/api/v1/booking/verify/password/");
-        assertThat(saved.getValue().getDate()).isEqualTo(NOW.plusMinutes(30));
+        assertThat(saved.getValue().getExpiresAt()).isEqualTo(NOW.plusMinutes(30));
     }
 
     @Test
@@ -85,13 +85,13 @@ class ResetPasswordServiceTest {
 
     @Test
     void unknownLinkCountsAsExpired() {
-        when(repository.getUserInfoByResetPasswordUrl(anyString())).thenReturn(Optional.empty());
+        when(repository.findByResetUrl(anyString())).thenReturn(Optional.empty());
 
         assertThat(service.isLinkExpired(KEY)).isTrue();
     }
 
     private void givenLinkExpiringAt(LocalDateTime expiresAt) {
-        when(repository.getUserInfoByResetPasswordUrl(anyString()))
+        when(repository.findByResetUrl(anyString()))
                 .thenReturn(Optional.of(new ResetPassword(EMAIL, "url", expiresAt)));
     }
 }

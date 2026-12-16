@@ -1,4 +1,4 @@
-package com.codeWithSrb.bookyourslot.common;
+package com.codeWithSrb.bookyourslot.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

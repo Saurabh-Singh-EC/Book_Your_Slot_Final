@@ -1,28 +1,26 @@
 package com.codeWithSrb.bookyourslot.model;
 
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-import java.util.List;
-
-@Data
+/** USER or ADMIN, with its comma-separated permissions (see RolePermission). */
+@Getter
+@Setter
 @NoArgsConstructor
 @Entity
 @Table(name = "role")
 public class Role {
 
     @Id
-    @GeneratedValue( strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
 
-    @Column(unique=true)
+    @Column(unique = true)
     private String name;
 
     private String permission;
-
-    @OneToMany(mappedBy = "role")
-    private List<UserRole> userRole;
 
     public Role(String name, String permission) {
         this.name = name;

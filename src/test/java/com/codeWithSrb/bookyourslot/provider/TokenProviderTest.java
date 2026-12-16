@@ -2,6 +2,7 @@ package com.codeWithSrb.bookyourslot.provider;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.interfaces.DecodedJWT;
 import com.auth0.jwt.exceptions.InvalidClaimException;
 import com.auth0.jwt.exceptions.SignatureVerificationException;
 import com.codeWithSrb.bookyourslot.config.UserDetailsImpl;
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.GrantedAuthority;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,11 +41,9 @@ class TokenProviderTest {
 
     @Test
     void accessTokenCarriesSubjectAndAuthorities() {
-        String token = tokenProvider.createAccessToken(userDetails());
-        MockHttpServletRequest request = new MockHttpServletRequest();
+        DecodedJWT token = tokenProvider.verify(tokenProvider.createAccessToken(userDetails()));
 
-        assertThat(tokenProvider.getSubject(token, request)).isEqualTo("alice@test.com");
-        assertThat(tokenProvider.isSubjectAndTokenValid("alice@test.com", token, request)).isTrue();
+        assertThat(token.getSubject()).isEqualTo("alice@test.com");
         assertThat(tokenProvider.getGrantedAuthorities(token))
                 .extracting(GrantedAuthority::getAuthority)
                 .containsExactlyInAnyOrder("USER:READ", "USER:WRITE", "ROLE_USER");
@@ -53,7 +51,7 @@ class TokenProviderTest {
 
     @Test
     void refreshTokenHasNoAuthoritiesSoItCannotBeUsedAsAnAccessToken() {
-        String refreshToken = tokenProvider.createRefreshToken(userDetails());
+        DecodedJWT refreshToken = tokenProvider.verify(tokenProvider.createRefreshToken(userDetails()));
 
         assertThatThrownBy(() -> tokenProvider.getGrantedAuthorities(refreshToken))
                 .isInstanceOf(InvalidClaimException.class)
@@ -69,7 +67,7 @@ class TokenProviderTest {
                 .withArrayClaim("authorities", new String[]{"ADMIN:DELETE"})
                 .sign(Algorithm.HMAC512("&{jwt.secret}"));
 
-        assertThatThrownBy(() -> tokenProvider.getSubject(forged, new MockHttpServletRequest()))
+        assertThatThrownBy(() -> tokenProvider.verify(forged))
                 .isInstanceOf(SignatureVerificationException.class);
     }
 

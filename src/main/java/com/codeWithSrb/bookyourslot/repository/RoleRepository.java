@@ -11,11 +11,6 @@ public interface RoleRepository extends JpaRepository<Role, Integer> {
 
     Optional<Role> findByName(String name);
 
-    @Query("SELECT r FROM Role r " +
-            "join UserRole ur " +
-            "on ur.role.id = r.id " +
-            "join UserInfo ui " +
-            "on ui.id = ur.userInfo.id " +
-            "where ui.id = :id")
-    Role findRoleByUserId(@Param("id") int id);
+    @Query("select ur.role from UserRole ur where ur.userInfo.id = :userId")
+    Role findRoleByUserId(@Param("userId") int userId);
 }

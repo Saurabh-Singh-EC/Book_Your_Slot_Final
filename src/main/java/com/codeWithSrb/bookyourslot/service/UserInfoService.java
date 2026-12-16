@@ -1,15 +1,15 @@
 package com.codeWithSrb.bookyourslot.service;
 
+import com.codeWithSrb.bookyourslot.dto.ResetLoggedInUserPasswordRequestDTO;
+import com.codeWithSrb.bookyourslot.dto.ResetNotLoggedInUserPasswordDTO;
+import com.codeWithSrb.bookyourslot.dto.UserInfoDTO;
+import com.codeWithSrb.bookyourslot.dto.UserInfoRegisterDTO;
 import com.codeWithSrb.bookyourslot.exception.ApiException;
 import com.codeWithSrb.bookyourslot.model.ResetPassword;
 import com.codeWithSrb.bookyourslot.model.Role;
 import com.codeWithSrb.bookyourslot.model.UserInfo;
 import com.codeWithSrb.bookyourslot.model.UserRole;
 import com.codeWithSrb.bookyourslot.repository.UserRepository;
-import com.codeWithSrb.bookyourslot.dto.ResetLoggedInUserPasswordRequestDTO;
-import com.codeWithSrb.bookyourslot.dto.ResetNotLoggedInUserPasswordDTO;
-import com.codeWithSrb.bookyourslot.dto.UserInfoDTO;
-import com.codeWithSrb.bookyourslot.dto.UserInfoRegisterDTO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,18 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
-import static com.codeWithSrb.bookyourslot.enumeration.RoleName.USER;
 import static com.codeWithSrb.bookyourslot.dtomapper.UserDTOMapper.fromUserInfo;
 import static com.codeWithSrb.bookyourslot.dtomapper.UserDTOMapper.fromUserInfoRegisterDTO;
+import static com.codeWithSrb.bookyourslot.enumeration.RoleName.USER;
 
 @Service
 @Slf4j
 public class UserInfoService {
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final RoleService roleService;
-    private final UserRoleService userRoleService;
-    private final ResetPasswordService resetPasswordService;
 
     private static final String PASSWORD_RESET_LINK_EXPIRED_MESSAGE = "Password reset link is expired. Please reset your password again.";
     private static final String GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
@@ -39,9 +34,16 @@ public class UserInfoService {
     private static final String OLD_PASSWORD_MISMATCH_ERROR_MESSAGE = "The old password is incorrect. Please try again.";
     private static final String UNABLE_TO_RESET_PASSWORD = "Unable to reset password. Please try again.";
 
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final RoleService roleService;
+    private final UserRoleService userRoleService;
+    private final ResetPasswordService resetPasswordService;
+
     public UserInfoService(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
-                           RoleService roleService, UserRoleService userRoleService,
+                           RoleService roleService,
+                           UserRoleService userRoleService,
                            ResetPasswordService resetPasswordService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -51,100 +53,76 @@ public class UserInfoService {
     }
 
     @Transactional
-    public UserInfoDTO registerNewUser(UserInfoRegisterDTO userInfoRegisterDTO) {
-        validateEmailAvailability(userInfoRegisterDTO.getEmail());
-        UserInfo userInfo = prepareUserInfo(userInfoRegisterDTO);
+    public UserInfoDTO registerNewUser(UserInfoRegisterDTO request) {
+        if (findUserByEmail(request.getEmail()).isPresent()) {
+            throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);
+        }
+        UserInfo userInfo = fromUserInfoRegisterDTO(request);
+        userInfo.setPassword(passwordEncoder.encode(userInfo.getPassword()));
 
         try {
-            Role roleByName = roleService.getRoleByName(USER.name())
+            Role role = roleService.getRoleByName(USER.name())
                     .orElseThrow(() -> new ApiException(ROLE_NOT_FOUND_ERROR_MESSAGE));
-
-            UserRole userRole = new UserRole(userInfo, roleByName);
-            UserRole userRoleResponse = userRoleService.saveNewUserRole(userRole);
-
-            return fromUserInfo(userRoleResponse.getUserInfo(), userRoleResponse.getRole());
+            UserRole saved = userRoleService.saveNewUserRole(new UserRole(userInfo, role));
+            return fromUserInfo(saved.getUserInfo(), saved.getRole());
         } catch (Exception e) {
-            log.error("error: " + e.getMessage());
+            log.error("User registration failed", e);
             throw new ApiException(USER_REGISTRATION_ERROR_MESSAGE);
         }
     }
 
-    private void validateEmailAvailability(String email) {
-        if (findUserByEmail(email).isPresent()) {
-            throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);
-        }
-    }
-
-    private UserInfo prepareUserInfo(UserInfoRegisterDTO userInfoRegisterDTO) {
-        UserInfo userInfo = fromUserInfoRegisterDTO(userInfoRegisterDTO);
-        userInfo.setPassword(passwordEncoder.encode(userInfo.getPassword()));
-        return userInfo;
-    }
-
     public Optional<UserInfo> findUserByEmail(String email) {
-        return userRepository.findUserInfoByEmail(email);
+        return userRepository.findByEmail(email);
     }
 
     @Transactional
     public void generateResetPasswordLink(UserInfo userInfo) {
-        String verificationUrl = resetPasswordService.createResetLink(userInfo.getEmail());
+        String url = resetPasswordService.createResetLink(userInfo.getEmail());
         // No email is sent yet, so the link is only available in the log.
-        log.info(verificationUrl);
-    }
-
-    @Transactional
-    public void renewNotLoggedInUserPassword(ResetNotLoggedInUserPasswordDTO resetNotLoggedInUserPasswordDTO) {
-        validateNewPassword(resetNotLoggedInUserPasswordDTO.getNewPassword(), resetNotLoggedInUserPasswordDTO.getConfirmNewPassword());
-
-        Optional<ResetPassword> resetPasswordInfoOptional = resetPasswordService.getUserInfoByResetPasswordUrl(resetNotLoggedInUserPasswordDTO.getKey());
-        ResetPassword resetPassword = resetPasswordInfoOptional.orElseThrow(() -> ApiException.badRequest(UNABLE_TO_RESET_PASSWORD));
-
-        // Same expiry rule as the verify endpoint: the link must still be valid when the new password is submitted.
-        if (isLinkExpired(resetNotLoggedInUserPasswordDTO.getKey())) throw ApiException.badRequest(PASSWORD_RESET_LINK_EXPIRED_MESSAGE);
-
-        UserInfo userInfo = findUserByEmail(resetPassword.getEmail()).orElseThrow(() -> new ApiException(GENERIC_ERROR_MESSAGE));
-        updateUserPassword(userInfo, resetNotLoggedInUserPasswordDTO.getNewPassword());
-
-        resetPasswordService.deleteExistingResetPasswordLink(userInfo.getEmail());
+        log.info(url);
     }
 
     @Transactional
     public UserInfo verifyPasswordKey(String key) {
-        if(isLinkExpired(key)) throw ApiException.badRequest(PASSWORD_RESET_LINK_EXPIRED_MESSAGE);
-        Optional<ResetPassword> resetPasswordInfoOptional = resetPasswordService.getUserInfoByResetPasswordUrl(key);
-        ResetPassword resetPassword = resetPasswordInfoOptional.orElseThrow(() -> new ApiException(GENERIC_ERROR_MESSAGE));
-
-        Optional<UserInfo> userByEmail = findUserByEmail(resetPassword.getEmail());
-        return userByEmail.orElseThrow(() -> new ApiException(GENERIC_ERROR_MESSAGE));
-    }
-
-    private boolean isLinkExpired(String key) {
-        return resetPasswordService.isLinkExpired(key);
+        if (resetPasswordService.isLinkExpired(key)) {
+            throw ApiException.badRequest(PASSWORD_RESET_LINK_EXPIRED_MESSAGE);
+        }
+        ResetPassword link = resetPasswordService.findLink(key).orElseThrow(() -> new ApiException(GENERIC_ERROR_MESSAGE));
+        return findUserByEmail(link.getEmail()).orElseThrow(() -> new ApiException(GENERIC_ERROR_MESSAGE));
     }
 
     @Transactional
-    public void renewLoggedInUserPassword(ResetLoggedInUserPasswordRequestDTO resetLoggedInUserPasswordRequestDTO, UserInfo userInfo) {
+    public void renewNotLoggedInUserPassword(ResetNotLoggedInUserPasswordDTO request) {
+        validateNewPassword(request.getNewPassword(), request.getConfirmNewPassword());
 
-        validateOldPassword(resetLoggedInUserPasswordRequestDTO.getOldPassword(), userInfo.getPassword());
+        ResetPassword link = resetPasswordService.findLink(request.getKey())
+                .orElseThrow(() -> ApiException.badRequest(UNABLE_TO_RESET_PASSWORD));
+        // Same expiry rule as the verify endpoint: the link must still be valid when the new password is submitted.
+        if (resetPasswordService.isLinkExpired(request.getKey())) {
+            throw ApiException.badRequest(PASSWORD_RESET_LINK_EXPIRED_MESSAGE);
+        }
 
-        validateNewPassword(resetLoggedInUserPasswordRequestDTO.getNewPassword(), resetLoggedInUserPasswordRequestDTO.getConfirmNewPassword());
-
-        updateUserPassword(userInfo, resetLoggedInUserPasswordRequestDTO.getNewPassword());
-
-        //TODO: think of how to logout user after successful password change
+        UserInfo userInfo = findUserByEmail(link.getEmail()).orElseThrow(() -> new ApiException(GENERIC_ERROR_MESSAGE));
+        updatePassword(userInfo, request.getNewPassword());
+        resetPasswordService.deleteLinksOf(userInfo.getEmail());
     }
 
-    private void validateOldPassword(String oldPasswordFromUser, String oldPasswordFromUserProfile) {
-        if (!passwordEncoder.matches(oldPasswordFromUser, oldPasswordFromUserProfile))
+    @Transactional
+    public void renewLoggedInUserPassword(ResetLoggedInUserPasswordRequestDTO request, UserInfo userInfo) {
+        if (!passwordEncoder.matches(request.getOldPassword(), userInfo.getPassword())) {
             throw ApiException.badRequest(OLD_PASSWORD_MISMATCH_ERROR_MESSAGE);
+        }
+        validateNewPassword(request.getNewPassword(), request.getConfirmNewPassword());
+        updatePassword(userInfo, request.getNewPassword());
     }
 
-    private void validateNewPassword(String newPassword, String confirmNewPassword) {
-        if (!newPassword.equals(confirmNewPassword))
+    private static void validateNewPassword(String newPassword, String confirmNewPassword) {
+        if (!newPassword.equals(confirmNewPassword)) {
             throw ApiException.badRequest(NEW_PASSWORD_MISMATCH_ERROR_MESSAGE);
+        }
     }
 
-    public void updateUserPassword(UserInfo userInfo, String newPassword) {
+    private void updatePassword(UserInfo userInfo, String newPassword) {
         userInfo.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(userInfo);
     }

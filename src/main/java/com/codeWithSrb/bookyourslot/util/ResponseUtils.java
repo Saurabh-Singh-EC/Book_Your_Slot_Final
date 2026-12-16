@@ -16,6 +16,10 @@ public final class ResponseUtils {
     private ResponseUtils() {
     }
 
+    public static ResponseEntity<HttpResponse> ok(String message) {
+        return response(OK, message, null);
+    }
+
     public static ResponseEntity<HttpResponse> ok(String message, Map<String, ?> data) {
         return response(OK, message, data);
     }

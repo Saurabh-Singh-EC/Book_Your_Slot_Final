@@ -1,11 +1,16 @@
 package com.codeWithSrb.bookyourslot.model;
 
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-@Data
+/** A password reset link sent to an email address, valid until {@link #expiresAt}. */
+@Getter
+@Setter
+@NoArgsConstructor
 @Entity
 @Table(name = "reset_password")
 public class ResetPassword {
@@ -15,15 +20,15 @@ public class ResetPassword {
     private Long id;
 
     private String email;
+
     private String resetUrl;
-    private LocalDateTime date;
 
-    public ResetPassword() {
-    }
+    @Column(name = "date")
+    private LocalDateTime expiresAt;
 
-    public ResetPassword(String email, String resetUrl, LocalDateTime date) {
+    public ResetPassword(String email, String resetUrl, LocalDateTime expiresAt) {
         this.email = email;
         this.resetUrl = resetUrl;
-        this.date = date;
+        this.expiresAt = expiresAt;
     }
 }

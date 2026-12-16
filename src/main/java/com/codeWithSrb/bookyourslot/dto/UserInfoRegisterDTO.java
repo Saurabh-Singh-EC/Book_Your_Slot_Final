@@ -1,6 +1,5 @@
 package com.codeWithSrb.bookyourslot.dto;
 
-import jakarta.persistence.Column;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.AllArgsConstructor;
@@ -18,7 +17,6 @@ public class UserInfoRegisterDTO {
     @NotEmpty(message = "Last name cannot be empty")
     private String lastName;
 
-    @Column(unique=true)
     @NotEmpty(message = "Email cannot be empty")
     @Email(message = "Invalid email. Please enter a valid email address")
     private String email;

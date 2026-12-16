@@ -2,8 +2,6 @@ package com.codeWithSrb.bookyourslot.config;
 
 import com.codeWithSrb.bookyourslot.model.Role;
 import com.codeWithSrb.bookyourslot.model.UserInfo;
-import com.codeWithSrb.bookyourslot.dto.UserInfoDTO;
-import com.codeWithSrb.bookyourslot.dtomapper.UserDTOMapper;
 import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -62,9 +60,5 @@ public class UserDetailsImpl implements UserDetails {
     @Override
     public boolean isEnabled() {
         return true;
-    }
-
-    public UserInfoDTO getUser() {
-        return UserDTOMapper.fromUserInfo(this.userInfo, this.role);
     }
 }

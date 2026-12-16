@@ -3,11 +3,12 @@ package com.codeWithSrb.bookyourslot.model;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @Entity
 @Table(name = "user_info")
@@ -25,7 +26,7 @@ public class UserInfo {
     @Column(name = "last_name")
     private String lastName;
 
-    @Column(unique=true)
+    @Column(unique = true)
     @NotEmpty(message = "Email cannot be empty")
     @Email(message = "Invalid email. Please enter a valid email address")
     private String email;
@@ -34,9 +35,6 @@ public class UserInfo {
     private String password;
 
     private String address;
-
-    @OneToOne(mappedBy = "userInfo")
-    private UserRole userRole;
 
     public UserInfo(String firstName, String lastName, String email, String password, String address) {
         this.firstName = firstName;

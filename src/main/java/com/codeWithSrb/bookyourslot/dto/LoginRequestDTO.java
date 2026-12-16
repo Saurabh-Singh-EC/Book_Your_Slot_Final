@@ -1,4 +1,4 @@
-package com.codeWithSrb.bookyourslot.model;
+package com.codeWithSrb.bookyourslot.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class UserLoginForm {
+public class LoginRequestDTO {
 
     @NotEmpty(message = "Email cannot be empty")
     @Email(message = "Invalid email. Please enter a valid email address")

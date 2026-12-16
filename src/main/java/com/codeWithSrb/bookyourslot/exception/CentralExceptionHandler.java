@@ -31,8 +31,7 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler impl
 
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
-        log.error("handleExceptionInternal: " + exception.getMessage());
-        exception.printStackTrace();
+        log.warn("Request failed with {}: {}", statusCode.value(), exception.getMessage());
         return new ResponseEntity<>(HttpResponse.builder()
                         .timeStamp(now().toString())
                         .httpStatus(HttpStatus.resolve(statusCode.value()))
@@ -44,7 +43,7 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler impl
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        log.error("handleMethodArgumentNotValid: " + exception.getMessage());
+        log.warn("Invalid request: {}", exception.getMessage());
         List<FieldError> fieldErrors = exception.getBindingResult().getFieldErrors();
         String fieldMessage = fieldErrors.stream().map(FieldError::getDefaultMessage).collect(Collectors.joining(", "));
 
@@ -59,7 +58,7 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler impl
 
     @ExceptionHandler(SQLIntegrityConstraintViolationException.class)
     public ResponseEntity<Object> sQLIntegrityConstraintViolationException(SQLIntegrityConstraintViolationException exception) {
-        log.error("sQLIntegrityConstraintViolationException: " + exception.getMessage());
+        log.warn("Constraint violation: {}", exception.getMessage());
         return new ResponseEntity<>(HttpResponse.builder()
                 .timeStamp(now().toString())
                 .httpStatus(BAD_REQUEST)
@@ -71,8 +70,7 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler impl
 
     @ExceptionHandler(UsernameNotFoundException.class)
     public ResponseEntity<Object> usernameNotFoundException(UsernameNotFoundException exception) {
-        log.error("usernameNotFoundException: " + exception.getMessage());
-        exception.printStackTrace();
+        log.warn("User not found: {}", exception.getMessage());
         return new ResponseEntity<>(HttpResponse.builder()
                 .timeStamp(now().toString())
                 .httpStatus(NOT_FOUND)
@@ -84,7 +82,7 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler impl
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Object> badCredentialsException(BadCredentialsException exception) {
-        log.error("badCredentialsException: " + exception.getMessage());
+        log.warn("Bad credentials: {}", exception.getMessage());
         return new ResponseEntity<>(HttpResponse.builder()
                 .timeStamp(now().toString())
                 .httpStatus(BAD_REQUEST)
@@ -96,7 +94,7 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler impl
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Object> accessDeniedException(AccessDeniedException exception) {
-        log.error("accessDeniedException: " + exception.getMessage());
+        log.warn("Access denied: {}", exception.getMessage());
         return new ResponseEntity<>(HttpResponse.builder()
                 .timeStamp(now().toString())
                 .httpStatus(FORBIDDEN)
@@ -142,7 +140,7 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler impl
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> exception(Exception exception) {
-        log.error("exception: " + exception.getMessage());
+        log.error("Unexpected error", exception);
         return new ResponseEntity<>(HttpResponse.builder()
                 .timeStamp(now().toString())
                 .httpStatus(INTERNAL_SERVER_ERROR)

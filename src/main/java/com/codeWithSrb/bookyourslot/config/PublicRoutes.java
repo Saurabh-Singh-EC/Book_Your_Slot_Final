@@ -38,12 +38,6 @@ public final class PublicRoutes {
             new Route(HttpMethod.GET, "/api/v1/movies"),
             new Route(HttpMethod.GET, "/api/v1/movies/*"),
             new Route(HttpMethod.GET, "/api/v1/showtimes/*/seats")
-//            , "/slotBooking/optimistic/**",
-//            "/slotBooking/pessimistic/**",
-//            "/slotBooking/readUncommitted/**",
-//            "/slotBooking/readCommitted/**",
-//            "/slotBooking/repeatableRead/**",
-//            "/slotBooking/serializable/**"
     );
 
     private PublicRoutes() {
