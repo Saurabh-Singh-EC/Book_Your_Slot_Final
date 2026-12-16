@@ -3,11 +3,14 @@ package com.tdd.bookyourslot.integration;
 import com.tdd.bookyourslot.dto.CreateMovieRequestDTO;
 import com.tdd.bookyourslot.dto.CreateScreenRequestDTO;
 import com.tdd.bookyourslot.dto.CreateShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.browse.MovieResponseDTO;
+import com.tdd.bookyourslot.dto.admin.ScreenResponseDTO;
+import com.tdd.bookyourslot.dto.browse.ShowtimeResponseDTO;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import com.tdd.bookyourslot.model.Movie;
-import com.tdd.bookyourslot.model.Screen;
 import com.tdd.bookyourslot.model.Showtime;
 import com.tdd.bookyourslot.repository.MovieRepository;
+import com.tdd.bookyourslot.repository.ScreenRepository;
 import com.tdd.bookyourslot.repository.ShowtimeRepository;
 import com.tdd.bookyourslot.service.MovieService;
 import com.tdd.bookyourslot.service.ScreenService;
@@ -39,10 +42,11 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
     @Autowired private ScreenService screenService;
     @Autowired private ShowtimeService showtimeService;
     @Autowired private MovieRepository movieRepository;
+    @Autowired private ScreenRepository screenRepository;
     @Autowired private ShowtimeRepository showtimeRepository;
     @Autowired private Clock clock;
 
-    private Screen screen;
+    private ScreenResponseDTO screen;
 
     @BeforeEach
     void setUp() {
@@ -52,61 +56,61 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void nowShowingListsOnlyActiveMoviesWithAShowStillToCome() throws Exception {
-        Movie upcoming = newMovie();
+        MovieResponseDTO upcoming = newMovie();
         schedule(upcoming, tomorrowAt(10));
-        Movie onlyPastShows = newMovie();
+        MovieResponseDTO onlyPastShows = newMovie();
         pastShowtime(onlyPastShows);
-        Movie noShows = newMovie();
-        Movie inactive = newMovie();
+        MovieResponseDTO noShows = newMovie();
+        MovieResponseDTO inactive = newMovie();
         schedule(inactive, tomorrowAt(14));
         deactivate(inactive);
 
         ApiResponse response = getPublic(MOVIES).assertStatus(200);
 
         List<Long> ids = ids(response.json().at("/data/movies"));
-        assertThat(ids).contains(upcoming.getId())
-                .doesNotContain(onlyPastShows.getId(), noShows.getId(), inactive.getId());
-        JsonNode listed = find(response.json().at("/data/movies"), upcoming.getId());
-        assertThat(listed.path("title").asText()).isEqualTo(upcoming.getTitle());
+        assertThat(ids).contains(upcoming.id())
+                .doesNotContain(onlyPastShows.id(), noShows.id(), inactive.id());
+        JsonNode listed = find(response.json().at("/data/movies"), upcoming.id());
+        assertThat(listed.path("title").asText()).isEqualTo(upcoming.title());
         assertThat(listed.path("durationMinutes").asInt()).isEqualTo(120);
     }
 
     @Test
     void movieDetailsShowUpcomingShowtimesEarliestFirst() throws Exception {
-        Movie movie = newMovie();
-        Showtime later = schedule(movie, tomorrowAt(18));
-        Showtime earlier = schedule(movie, tomorrowAt(10));
+        MovieResponseDTO movie = newMovie();
+        ShowtimeResponseDTO later = schedule(movie, tomorrowAt(18));
+        ShowtimeResponseDTO earlier = schedule(movie, tomorrowAt(10));
         pastShowtime(movie);
 
-        ApiResponse response = getPublic(MOVIES + "/" + movie.getId()).assertStatus(200);
+        ApiResponse response = getPublic(MOVIES + "/" + movie.id()).assertStatus(200);
 
-        assertThat(response.json().at("/data/movie/title").asText()).isEqualTo(movie.getTitle());
+        assertThat(response.json().at("/data/movie/title").asText()).isEqualTo(movie.title());
         JsonNode showtimes = response.json().at("/data/showtimes");
-        assertThat(ids(showtimes)).containsExactly(earlier.getId(), later.getId());
-        assertThat(showtimes.get(0).path("screenName").asText()).isEqualTo(screen.getName());
+        assertThat(ids(showtimes)).containsExactly(earlier.id(), later.id());
+        assertThat(showtimes.get(0).path("screenName").asText()).isEqualTo(screen.name());
         assertThat(LocalDateTime.parse(showtimes.get(0).path("startTime").asText())).isEqualTo(tomorrowAt(10));
         assertThat(showtimes.get(0).path("price").decimalValue()).isEqualByComparingTo("200");
     }
 
     @Test
     void movieDetailsOfUnknownOrInactiveMovieIsNotFound() throws Exception {
-        Movie inactive = newMovie();
+        MovieResponseDTO inactive = newMovie();
         deactivate(inactive);
 
-        assertThat(getPublic(MOVIES + "/" + inactive.getId()).assertStatus(404).text()).isEqualTo("Movie not found.");
+        assertThat(getPublic(MOVIES + "/" + inactive.id()).assertStatus(404).text()).isEqualTo("Movie not found.");
         getPublic(MOVIES + "/999999999").assertStatus(404);
         getPublic(MOVIES + "/not-a-number").assertStatus(400);
     }
 
     @Test
     void seatMapShowsEverySeatByRow() throws Exception {
-        Showtime showtime = schedule(newMovie(), tomorrowAt(10));
+        ShowtimeResponseDTO showtime = schedule(newMovie(), tomorrowAt(10));
 
-        JsonNode map = getPublic("/api/v1/showtimes/" + showtime.getId() + "/seats").assertStatus(200)
+        JsonNode map = getPublic("/api/v1/showtimes/" + showtime.id() + "/seats").assertStatus(200)
                 .json().at("/data/seatMap");
 
-        assertThat(map.path("showtimeId").asLong()).isEqualTo(showtime.getId());
-        assertThat(map.path("screenName").asText()).isEqualTo(screen.getName());
+        assertThat(map.path("showtimeId").asLong()).isEqualTo(showtime.id());
+        assertThat(map.path("screenName").asText()).isEqualTo(screen.name());
         assertThat(map.path("bookable").asBoolean()).isTrue();
         assertThat(map.path("totalSeats").asInt()).isEqualTo(12);
         assertThat(map.path("availableSeats").asInt()).isEqualTo(12);
@@ -122,20 +126,20 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void seatMapOfAStartedShowIsNotBookable() throws Exception {
-        Showtime past = pastShowtime(newMovie());
+        ShowtimeResponseDTO past = pastShowtime(newMovie());
 
-        JsonNode map = getPublic("/api/v1/showtimes/" + past.getId() + "/seats").assertStatus(200).json().at("/data/seatMap");
+        JsonNode map = getPublic("/api/v1/showtimes/" + past.id() + "/seats").assertStatus(200).json().at("/data/seatMap");
 
         assertThat(map.path("bookable").asBoolean()).isFalse();
     }
 
     @Test
     void seatMapOfUnknownShowtimeOrInactiveMovieIsNotFound() throws Exception {
-        Movie movie = newMovie();
-        Showtime showtime = schedule(movie, tomorrowAt(10));
+        MovieResponseDTO movie = newMovie();
+        ShowtimeResponseDTO showtime = schedule(movie, tomorrowAt(10));
         deactivate(movie);
 
-        getPublic("/api/v1/showtimes/" + showtime.getId() + "/seats").assertStatus(404);
+        getPublic("/api/v1/showtimes/" + showtime.id() + "/seats").assertStatus(404);
         assertThat(getPublic("/api/v1/showtimes/999999999/seats").assertStatus(404).text()).isEqualTo("Showtime not found.");
     }
 
@@ -161,24 +165,26 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
         return call(get(path));
     }
 
-    private Movie newMovie() {
+    private MovieResponseDTO newMovie() {
         return movieService.createMovie(CreateMovieRequestDTO.builder()
                 .title("Browse movie " + UUID.randomUUID()).durationMinutes(120).language("English").build());
     }
 
-    private Showtime schedule(Movie movie, LocalDateTime start) {
+    private ShowtimeResponseDTO schedule(MovieResponseDTO movie, LocalDateTime start) {
         return showtimeService.scheduleShowtime(CreateShowtimeRequestDTO.builder()
-                .movieId(movie.getId()).screenId(screen.getId()).startTime(start).price(new BigDecimal("200.00")).build());
+                .movieId(movie.id()).screenId(screen.id()).startTime(start).price(new BigDecimal("200.00")).build()).showtime();
     }
 
     /** A show that started an hour ago. Saved directly: the service only schedules future shows. */
-    private Showtime pastShowtime(Movie movie) {
+    private ShowtimeResponseDTO pastShowtime(MovieResponseDTO movie) {
         LocalDateTime start = LocalDateTime.now(clock).minusHours(1).truncatedTo(ChronoUnit.SECONDS);
-        return showtimeRepository.save(new Showtime(movie, screen, start, start.plusMinutes(120), new BigDecimal("200.00")));
+        Showtime past = showtimeRepository.save(new Showtime(movieRepository.findById(movie.id()).orElseThrow(),
+                screenRepository.findById(screen.id()).orElseThrow(), start, start.plusMinutes(120), new BigDecimal("200.00")));
+        return ShowtimeResponseDTO.from(past);
     }
 
-    private void deactivate(Movie movie) {
-        Movie stored = movieRepository.findById(movie.getId()).orElseThrow();
+    private void deactivate(MovieResponseDTO movie) {
+        Movie stored = movieRepository.findById(movie.id()).orElseThrow();
         stored.setActive(false);
         movieRepository.save(stored);
     }

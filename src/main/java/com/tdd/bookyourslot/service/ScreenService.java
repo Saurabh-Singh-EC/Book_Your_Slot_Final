@@ -33,7 +33,7 @@ public class ScreenService {
 
     /** Creates the screen and all its seats: rows A, B, C… each numbered 1..seatsPerRow. */
     @Transactional
-    public Screen createScreen(CreateScreenRequestDTO request) {
+    public ScreenResponseDTO createScreen(CreateScreenRequestDTO request) {
         String name = request.getName().trim();
         validateLayout(request.getRows(), request.getSeatsPerRow());
         if (screenRepository.existsByName(name)) {
@@ -44,9 +44,10 @@ public class ScreenService {
         seatRepository.saveAll(buildSeats(screen, request.getRows(), request.getSeatsPerRow()));
 
         log.info("Created screen '{}' (id {}) with {} seats", screen.getName(), screen.getId(), request.getRows() * request.getSeatsPerRow());
-        return screen;
+        return ScreenResponseDTO.of(screen, request.getRows(), request.getSeatsPerRow());
     }
 
+    /** The screen entity, for other services that work with it. */
     @Transactional(readOnly = true)
     public Screen getScreen(Long screenId) {
         return screenRepository.findById(screenId)

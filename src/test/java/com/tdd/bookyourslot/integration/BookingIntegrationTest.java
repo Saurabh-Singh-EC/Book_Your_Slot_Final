@@ -3,11 +3,12 @@ package com.tdd.bookyourslot.integration;
 import com.tdd.bookyourslot.dto.CreateMovieRequestDTO;
 import com.tdd.bookyourslot.dto.CreateScreenRequestDTO;
 import com.tdd.bookyourslot.dto.CreateShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.browse.MovieResponseDTO;
+import com.tdd.bookyourslot.dto.admin.ScreenResponseDTO;
+import com.tdd.bookyourslot.dto.browse.ShowtimeResponseDTO;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import com.tdd.bookyourslot.model.Movie;
-import com.tdd.bookyourslot.model.Screen;
 import com.tdd.bookyourslot.model.Seat;
-import com.tdd.bookyourslot.model.Showtime;
 import com.tdd.bookyourslot.repository.MovieRepository;
 import com.tdd.bookyourslot.repository.SeatRepository;
 import com.tdd.bookyourslot.service.MovieService;
@@ -43,16 +44,16 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     @Autowired private SeatRepository seatRepository;
     @Autowired private Clock clock;
 
-    private Screen screen;
-    private Movie movie;
+    private ScreenResponseDTO screen;
+    private MovieResponseDTO movie;
     private List<Seat> seats;   // A1 A2 A3 A4 B1 B2 B3 B4
-    private Showtime showtime;  // two days ahead, so it can still be cancelled
+    private ShowtimeResponseDTO showtime;  // two days ahead, so it can still be cancelled
 
     @BeforeEach
     void setUp() {
         screen = screenService.createScreen(CreateScreenRequestDTO.builder()
                 .name("Booking screen " + UUID.randomUUID()).rows(2).seatsPerRow(4).build());
-        seats = seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(screen.getId());
+        seats = seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(screen.id());
         movie = movieService.createMovie(CreateMovieRequestDTO.builder()
                 .title("Booking movie " + UUID.randomUUID()).durationMinutes(120).build());
         showtime = schedule(LocalDateTime.now(clock).plusDays(2).truncatedTo(ChronoUnit.HOURS));
@@ -67,8 +68,8 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         assertThat(booking.path("status").asText()).isEqualTo("CONFIRMED");
         assertThat(texts(booking.path("seats"))).containsExactly("A1", "A2");
         assertThat(booking.path("totalPrice").decimalValue()).isEqualByComparingTo("400.00");
-        assertThat(booking.path("movieTitle").asText()).isEqualTo(movie.getTitle());
-        assertThat(booking.path("showtimeId").asLong()).isEqualTo(showtime.getId());
+        assertThat(booking.path("movieTitle").asText()).isEqualTo(movie.title());
+        assertThat(booking.path("showtimeId").asLong()).isEqualTo(showtime.id());
 
         JsonNode mine = getAs(alice, "").assertStatus(200).json().at("/data/bookings");
         assertThat(mine).hasSize(1);
@@ -97,7 +98,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     @Test
     void sameSeatCanBeBookedForADifferentShowtime() throws Exception {
         String alice = registerAndLogin(uniqueEmail());
-        Showtime later = schedule(showtime.getEndTime());
+        ShowtimeResponseDTO later = schedule(showtime.endTime());
 
         book(alice, showtime, seat("A1")).assertStatus(201);
         book(alice, later, seat("A1")).assertStatus(201);
@@ -107,10 +108,10 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     void eachShowHasExactlyOneRowPerSeat() {
         // Booking locks and updates these rows; the unique key guarantees there is never a second copy of a seat.
         assertThat(jdbcTemplate.queryForObject("select count(*) from show_seat where fk_showtime_id = ?",
-                Long.class, showtime.getId())).isEqualTo(8);
+                Long.class, showtime.id())).isEqualTo(8);
         assertThatThrownBy(() -> jdbcTemplate.update(
                 "insert into show_seat (fk_showtime_id, fk_seat_id, status) values (?, ?, 'AVAILABLE')",
-                showtime.getId(), seat("A4")))
+                showtime.id(), seat("A4")))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -125,7 +126,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         cancel(alice, bookingId).assertStatus(200);
         assertThat(jdbcTemplate.queryForObject("select count(*) from show_seat where fk_booking_id = ?", Long.class, bookingId)).isZero();
         assertThat(jdbcTemplate.queryForObject("select status from show_seat where fk_showtime_id = ? and fk_seat_id = ?",
-                String.class, showtime.getId(), seat("B1"))).isEqualTo("AVAILABLE");
+                String.class, showtime.id(), seat("B1"))).isEqualTo("AVAILABLE");
     }
 
     @Test
@@ -134,14 +135,14 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(book(alice, showtime).assertStatus(400).text()).isEqualTo("Select at least one seat");
         List<Long> eleven = new ArrayList<>(LongStream.rangeClosed(1, 11).boxed().toList());
-        assertThat(postAs(alice, "/book", Map.of("showtimeId", showtime.getId(), "seatIds", eleven)).assertStatus(400).text())
+        assertThat(postAs(alice, "/book", Map.of("showtimeId", showtime.id(), "seatIds", eleven)).assertStatus(400).text())
                 .isEqualTo("You can book at most 10 seats at a time");
         assertThat(book(alice, showtime, seat("A1"), seat("A1")).assertStatus(400).text()).isEqualTo("Each seat can only be selected once.");
         assertThat(postAs(alice, "/book", Map.of("seatIds", List.of(seat("A1")))).assertStatus(400).text()).isEqualTo("Showtime is required");
 
-        Screen other = screenService.createScreen(CreateScreenRequestDTO.builder()
+        ScreenResponseDTO other = screenService.createScreen(CreateScreenRequestDTO.builder()
                 .name("Other screen " + UUID.randomUUID()).rows(1).seatsPerRow(1).build());
-        Long otherSeat = seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(other.getId()).get(0).getId();
+        Long otherSeat = seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(other.id()).get(0).getId();
         book(alice, showtime, otherSeat).assertStatus(400);
 
         postAs(alice, "/book", Map.of("showtimeId", 999_999_999L, "seatIds", List.of(seat("A1")))).assertStatus(404);
@@ -152,7 +153,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     @Test
     void inactiveMovieCannotBeBooked() throws Exception {
         String alice = registerAndLogin(uniqueEmail());
-        Movie stored = movieRepository.findById(movie.getId()).orElseThrow();
+        Movie stored = movieRepository.findById(movie.id()).orElseThrow();
         stored.setActive(false);
         movieRepository.save(stored);
 
@@ -195,7 +196,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     @Test
     void cannotCancelWithinTwelveHoursOfTheShow() throws Exception {
         String alice = registerAndLogin(uniqueEmail());
-        Showtime soon = schedule(LocalDateTime.now(clock).plusHours(2).truncatedTo(ChronoUnit.SECONDS));
+        ShowtimeResponseDTO soon = schedule(LocalDateTime.now(clock).plusHours(2).truncatedTo(ChronoUnit.SECONDS));
         long bookingId = book(alice, soon, seat("A1")).assertStatus(201).json().at("/data/booking/id").asLong();
 
         assertThat(cancel(alice, bookingId).assertStatus(400).text())
@@ -205,13 +206,13 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
 
     // ---- helpers ------------------------------------------------------------------------------
 
-    private Showtime schedule(LocalDateTime start) {
+    private ShowtimeResponseDTO schedule(LocalDateTime start) {
         return showtimeService.scheduleShowtime(CreateShowtimeRequestDTO.builder()
-                .movieId(movie.getId()).screenId(screen.getId()).startTime(start).price(new BigDecimal("200.00")).build());
+                .movieId(movie.id()).screenId(screen.id()).startTime(start).price(new BigDecimal("200.00")).build()).showtime();
     }
 
-    private ApiResponse book(String token, Showtime showtime, Long... seatIds) throws Exception {
-        return postAs(token, "/book", Map.of("showtimeId", showtime.getId(), "seatIds", List.of(seatIds)));
+    private ApiResponse book(String token, ShowtimeResponseDTO showtime, Long... seatIds) throws Exception {
+        return postAs(token, "/book", Map.of("showtimeId", showtime.id(), "seatIds", List.of(seatIds)));
     }
 
     private ApiResponse cancel(String token, long bookingId) throws Exception {
@@ -222,8 +223,8 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         return seats.stream().filter(seat -> seat.getLabel().equals(label)).findFirst().orElseThrow().getId();
     }
 
-    private JsonNode seatMap(Showtime showtime) throws Exception {
-        return call(get("/api/v1/showtimes/" + showtime.getId() + "/seats")).assertStatus(200).json().at("/data/seatMap");
+    private JsonNode seatMap(ShowtimeResponseDTO showtime) throws Exception {
+        return call(get("/api/v1/showtimes/" + showtime.id() + "/seats")).assertStatus(200).json().at("/data/seatMap");
     }
 
     private static String statusOf(JsonNode seatMap, String label) {

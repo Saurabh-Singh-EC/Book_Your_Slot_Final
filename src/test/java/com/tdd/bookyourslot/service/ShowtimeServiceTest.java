@@ -1,6 +1,7 @@
 package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.dto.CreateShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.admin.ScheduledShowtimeResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Movie;
 import com.tdd.bookyourslot.model.Screen;
@@ -10,6 +11,7 @@ import com.tdd.bookyourslot.repository.ShowtimeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -56,12 +58,18 @@ class ShowtimeServiceTest {
         givenMovieAndScreen();
         when(showtimeRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
-        Showtime showtime = service.scheduleShowtime(request(TOMORROW_TEN));
+        ScheduledShowtimeResponseDTO scheduled = service.scheduleShowtime(request(TOMORROW_TEN));
 
+        ArgumentCaptor<Showtime> saved = ArgumentCaptor.forClass(Showtime.class);
+        verify(showtimeRepository).save(saved.capture());
+        Showtime showtime = saved.getValue();
         assertThat(showtime.getStartTime()).isEqualTo(TOMORROW_TEN);
         assertThat(showtime.getEndTime()).isEqualTo(TOMORROW_TEN.plusMinutes(110));
         assertThat(showtime.getMovie()).isSameAs(movie);
         assertThat(showtime.getScreen()).isSameAs(screen);
+        assertThat(scheduled.showtime().endTime()).isEqualTo(TOMORROW_TEN.plusMinutes(110));
+        assertThat(scheduled.showtime().screenName()).isEqualTo("Screen 1");
+        assertThat(scheduled.movie().title()).isEqualTo("Kite Season");
         verify(showtimeRepository).existsOverlapping(2L, TOMORROW_TEN, TOMORROW_TEN.plusMinutes(110));
         // Every scheduled show gets its own seat rows, which bookings lock.
         verify(showSeatRepository).createForShowtime(showtime.getId());

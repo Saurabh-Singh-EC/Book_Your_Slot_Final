@@ -1,11 +1,13 @@
 package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.dto.CreateMovieRequestDTO;
+import com.tdd.bookyourslot.dto.browse.MovieResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Movie;
 import com.tdd.bookyourslot.repository.MovieRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -28,12 +30,16 @@ class MovieServiceTest {
     void createsAnActiveMovieWithTrimmedTitle() {
         when(movieRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
-        Movie movie = service.createMovie(CreateMovieRequestDTO.builder()
+        MovieResponseDTO created = service.createMovie(CreateMovieRequestDTO.builder()
                 .title("  Kite Season ").durationMinutes(110).language("Hindi").certificate("U").build());
 
-        assertThat(movie.getTitle()).isEqualTo("Kite Season");
-        assertThat(movie.getDurationMinutes()).isEqualTo(110);
-        assertThat(movie.isActive()).isTrue();
+        ArgumentCaptor<Movie> saved = ArgumentCaptor.forClass(Movie.class);
+        verify(movieRepository).save(saved.capture());
+        assertThat(saved.getValue().getTitle()).isEqualTo("Kite Season");
+        assertThat(saved.getValue().getDurationMinutes()).isEqualTo(110);
+        assertThat(saved.getValue().isActive()).isTrue();
+        assertThat(created.title()).isEqualTo("Kite Season");
+        assertThat(created.language()).isEqualTo("Hindi");
     }
 
     @Test

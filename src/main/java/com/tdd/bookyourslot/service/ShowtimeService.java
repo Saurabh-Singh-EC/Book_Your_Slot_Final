@@ -2,6 +2,7 @@ package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.dto.CreateShowtimeRequestDTO;
 import com.tdd.bookyourslot.dto.admin.AdminShowtimeResponseDTO;
+import com.tdd.bookyourslot.dto.admin.ScheduledShowtimeResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Movie;
 import com.tdd.bookyourslot.model.Screen;
@@ -44,7 +45,7 @@ public class ShowtimeService {
      * Also creates the showtime's seats (one {@code show_seat} row per seat of the screen), which bookings lock.
      */
     @Transactional
-    public Showtime scheduleShowtime(CreateShowtimeRequestDTO request) {
+    public ScheduledShowtimeResponseDTO scheduleShowtime(CreateShowtimeRequestDTO request) {
         Movie movie = movieService.getMovie(request.getMovieId());
         if (!movie.isActive()) {
             throw ApiException.badRequest("Cannot schedule '" + movie.getTitle() + "' because the movie is not active.");
@@ -64,7 +65,7 @@ public class ShowtimeService {
         Showtime saved = showtimeRepository.save(new Showtime(movie, screen, start, end, request.getPrice()));
         int seats = showSeatRepository.createForShowtime(saved.getId());
         log.info("Scheduled '{}' on '{}' at {} (showtime id {}, {} seats)", movie.getTitle(), screen.getName(), start, saved.getId(), seats);
-        return saved;
+        return ScheduledShowtimeResponseDTO.from(saved);
     }
 
     /** Showtimes that have not started yet, scheduled or cancelled, with seat counts: the admin's view. */

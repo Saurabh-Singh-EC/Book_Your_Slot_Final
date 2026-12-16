@@ -5,11 +5,7 @@ import com.tdd.bookyourslot.dto.CreateScreenRequestDTO;
 import com.tdd.bookyourslot.dto.CreateShowtimeRequestDTO;
 import com.tdd.bookyourslot.dto.HttpResponse;
 import com.tdd.bookyourslot.dto.admin.CancelShowtimeRequestDTO;
-import com.tdd.bookyourslot.dto.admin.ScreenResponseDTO;
-import com.tdd.bookyourslot.dto.browse.MovieResponseDTO;
-import com.tdd.bookyourslot.dto.browse.ShowtimeResponseDTO;
-import com.tdd.bookyourslot.model.Screen;
-import com.tdd.bookyourslot.model.Showtime;
+import com.tdd.bookyourslot.dto.admin.ScheduledShowtimeResponseDTO;
 import com.tdd.bookyourslot.service.MovieService;
 import com.tdd.bookyourslot.service.ScreenService;
 import com.tdd.bookyourslot.service.ShowCancellationService;
@@ -48,14 +44,13 @@ public class AdminController {
 
     @PostMapping("/movies")
     public ResponseEntity<HttpResponse> createMovie(@RequestBody @Valid CreateMovieRequestDTO request) {
-        return created("Movie created", Map.of("movie", MovieResponseDTO.from(movieService.createMovie(request))));
+        return created("Movie created", Map.of("movie", movieService.createMovie(request)));
     }
 
     /** Creates the screen with all its seats. */
     @PostMapping("/screens")
     public ResponseEntity<HttpResponse> createScreen(@RequestBody @Valid CreateScreenRequestDTO request) {
-        Screen screen = screenService.createScreen(request);
-        return created("Screen created", Map.of("screen", ScreenResponseDTO.of(screen, request.getRows(), request.getSeatsPerRow())));
+        return created("Screen created", Map.of("screen", screenService.createScreen(request)));
     }
 
     @GetMapping("/screens")
@@ -72,10 +67,8 @@ public class AdminController {
     /** Schedules a movie on a screen; its seats open for booking straight away. */
     @PostMapping("/showtimes")
     public ResponseEntity<HttpResponse> scheduleShowtime(@RequestBody @Valid CreateShowtimeRequestDTO request) {
-        Showtime showtime = showtimeService.scheduleShowtime(request);
-        return created("Showtime scheduled", Map.of(
-                "showtime", ShowtimeResponseDTO.from(showtime),
-                "movie", MovieResponseDTO.from(showtime.getMovie())));
+        ScheduledShowtimeResponseDTO scheduled = showtimeService.scheduleShowtime(request);
+        return created("Showtime scheduled", Map.of("showtime", scheduled.showtime(), "movie", scheduled.movie()));
     }
 
     /** Cancels the show and all its bookings; each customer is notified with the reason. */

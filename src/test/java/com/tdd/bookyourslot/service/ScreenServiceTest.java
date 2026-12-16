@@ -1,6 +1,7 @@
 package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.dto.CreateScreenRequestDTO;
+import com.tdd.bookyourslot.dto.admin.ScreenResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Screen;
 import com.tdd.bookyourslot.model.Seat;
@@ -36,11 +37,17 @@ class ScreenServiceTest {
     void createsEverySeatOfTheLayout() {
         when(screenRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
-        Screen screen = service.createScreen(CreateScreenRequestDTO.builder().name("Screen 9").rows(3).seatsPerRow(4).build());
+        ScreenResponseDTO created = service.createScreen(CreateScreenRequestDTO.builder().name(" Screen 9 ").rows(3).seatsPerRow(4).build());
 
+        assertThat(created.name()).isEqualTo("Screen 9");
+        assertThat(created.rows()).isEqualTo(3);
+        assertThat(created.seatsPerRow()).isEqualTo(4);
+        assertThat(created.seatCount()).isEqualTo(12);
+        ArgumentCaptor<Screen> savedScreen = ArgumentCaptor.forClass(Screen.class);
+        verify(screenRepository).save(savedScreen.capture());
         verify(seatRepository).saveAll(seatsCaptor.capture());
         List<Seat> seats = seatsCaptor.getValue();
-        assertThat(seats).hasSize(12).allSatisfy(seat -> assertThat(seat.getScreen()).isSameAs(screen));
+        assertThat(seats).hasSize(12).allSatisfy(seat -> assertThat(seat.getScreen()).isSameAs(savedScreen.getValue()));
         assertThat(seats).extracting(Seat::getLabel)
                 .containsExactly("A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "C4");
     }

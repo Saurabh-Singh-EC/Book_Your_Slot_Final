@@ -22,8 +22,6 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
                               @Param("start") LocalDateTime start,
                               @Param("end") LocalDateTime end);
 
-    boolean existsByScreenIdAndStartTime(Long screenId, LocalDateTime startTime);
-
     /** The movie's scheduled showtimes starting after {@code now}, earliest first, with their screen loaded. */
     @Query("select s from Showtime s join fetch s.screen " +
             "where s.movie.id = :movieId and s.startTime > :now " +

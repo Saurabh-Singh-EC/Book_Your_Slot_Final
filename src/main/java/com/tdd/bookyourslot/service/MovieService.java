@@ -1,6 +1,7 @@
 package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.dto.CreateMovieRequestDTO;
+import com.tdd.bookyourslot.dto.browse.MovieResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Movie;
 import com.tdd.bookyourslot.repository.MovieRepository;
@@ -21,7 +22,7 @@ public class MovieService {
     }
 
     @Transactional
-    public Movie createMovie(CreateMovieRequestDTO request) {
+    public MovieResponseDTO createMovie(CreateMovieRequestDTO request) {
         String title = request.getTitle().trim();
         if (movieRepository.existsByTitle(title)) {
             throw ApiException.conflict("A movie titled '" + title + "' already exists.");
@@ -38,9 +39,10 @@ public class MovieService {
 
         Movie saved = movieRepository.save(movie);
         log.info("Created movie '{}' (id {})", saved.getTitle(), saved.getId());
-        return saved;
+        return MovieResponseDTO.from(saved);
     }
 
+    /** The movie entity, for other services that work with it. */
     @Transactional(readOnly = true)
     public Movie getMovie(Long movieId) {
         return movieRepository.findById(movieId)

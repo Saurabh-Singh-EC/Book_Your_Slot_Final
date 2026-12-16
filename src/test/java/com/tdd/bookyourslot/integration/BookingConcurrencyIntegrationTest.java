@@ -3,11 +3,11 @@ package com.tdd.bookyourslot.integration;
 import com.tdd.bookyourslot.dto.CreateMovieRequestDTO;
 import com.tdd.bookyourslot.dto.CreateScreenRequestDTO;
 import com.tdd.bookyourslot.dto.CreateShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.browse.MovieResponseDTO;
+import com.tdd.bookyourslot.dto.admin.ScreenResponseDTO;
+import com.tdd.bookyourslot.dto.browse.ShowtimeResponseDTO;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
-import com.tdd.bookyourslot.model.Movie;
-import com.tdd.bookyourslot.model.Screen;
 import com.tdd.bookyourslot.model.Seat;
-import com.tdd.bookyourslot.model.Showtime;
 import com.tdd.bookyourslot.repository.SeatRepository;
 import com.tdd.bookyourslot.service.MovieService;
 import com.tdd.bookyourslot.service.ScreenService;
@@ -66,11 +66,11 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
     @Autowired private DataSource dataSource;
     @Autowired private Clock clock;
 
-    private Movie movie;
-    private Screen screen;
+    private MovieResponseDTO movie;
+    private ScreenResponseDTO screen;
     private List<Seat> seats;   // one row: A1..A8
-    private Showtime showtime;  // two days ahead
-    private Showtime otherShow; // same screen and seats, later the same day
+    private ShowtimeResponseDTO showtime;  // two days ahead
+    private ShowtimeResponseDTO otherShow; // same screen and seats, later the same day
 
     @BeforeEach
     void setUp() throws Exception {
@@ -82,7 +82,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
         }
         screen = screenService.createScreen(CreateScreenRequestDTO.builder()
                 .name("Race screen " + UUID.randomUUID()).rows(1).seatsPerRow(8).build());
-        seats = seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(screen.getId());
+        seats = seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(screen.id());
         movie = movieService.createMovie(CreateMovieRequestDTO.builder()
                 .title("Race movie " + UUID.randomUUID()).durationMinutes(120).build());
         LocalDateTime start = LocalDateTime.now(clock).plusDays(2).truncatedTo(ChronoUnit.DAYS).withHour(10);
@@ -178,7 +178,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
             List<Callable<ApiResponse>> requests = new ArrayList<>();
             for (int i = 0; i < USERS; i++) {
                 String token = TOKENS.get(i);
-                Showtime show = i % 2 == 0 ? showtime : otherShow;
+                ShowtimeResponseDTO show = i % 2 == 0 ? showtime : otherShow;
                 requests.add(() -> book(token, show, "A1"));
             }
 
@@ -251,7 +251,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
         @Test
         void otherBookingsOfTheShowDoNotBlockEachOtherAtTheShowLevel() throws Exception {
             // Another booking in progress holds the shared lock on the show (and nothing else).
-            try (HeldLock ignored = HeldLock.of(dataSource, "select id from showtime where id = ? for share", showtime.getId())) {
+            try (HeldLock ignored = HeldLock.of(dataSource, "select id from showtime where id = ? for share", showtime.id())) {
                 Timed booked = timed(() -> book(TOKENS.get(0), showtime, "A1"));
 
                 assertThat(booked.response().status()).isEqualTo(201);
@@ -265,7 +265,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
             try {
                 Future<ApiResponse> waiting;
                 // What a future admin change (move, cancel, deactivate) will hold: an exclusive lock on the show.
-                try (HeldLock ignored = HeldLock.of(dataSource, "select id from showtime where id = ? for update", showtime.getId())) {
+                try (HeldLock ignored = HeldLock.of(dataSource, "select id from showtime where id = ? for update", showtime.id())) {
                     waiting = pool.submit(() -> book(TOKENS.get(0), showtime, "A1"));
                     Thread.sleep(1500);
                     assertThat(waiting.isDone()).as("booking must wait for the change to the show").isFalse();
@@ -282,11 +282,11 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
             try {
                 Future<ApiResponse> waiting;
                 // A change to the show (e.g. an admin moving it) commits while the booking waits for the show lock.
-                try (HeldLock change = HeldLock.of(dataSource, "select id from showtime where id = ? for update", showtime.getId())) {
+                try (HeldLock change = HeldLock.of(dataSource, "select id from showtime where id = ? for update", showtime.id())) {
                     waiting = pool.submit(() -> book(TOKENS.get(0), showtime, "A1"));
                     Thread.sleep(1500);
                     change.execute("update showtime set start_time = ? where id = ?",
-                            LocalDateTime.now(clock).minusMinutes(5), showtime.getId());
+                            LocalDateTime.now(clock).minusMinutes(5), showtime.id());
                     change.commitOnClose();
                 }
                 // The booking checked "has the show started?" only after it got the lock, so it sees the move.
@@ -304,7 +304,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
             String token = TOKENS.get(0);
             book(token, showtime, "A2").assertStatus(201);
             try (HeldLock ignored = HeldLock.bookingInProgress(dataSource, showtime, seatId("A1"), seatId("A2"))) {
-                Timed map = timed(() -> call(get("/api/v1/showtimes/" + showtime.getId() + "/seats")));
+                Timed map = timed(() -> call(get("/api/v1/showtimes/" + showtime.id() + "/seats")));
                 Timed mine = timed(() -> getAs(token, ""));
 
                 assertThat(map.response().status()).isEqualTo(200);
@@ -468,9 +468,9 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
                     // The booking completes while the cancellation waits.
                     booking.execute("""
                             insert into booking (fk_user_id, fk_showtime_id, status, total_price, seat_labels, created_at)
-                            select ur.fk_user_id, ?, 'CONFIRMED', 200.00, 'A1', now() from user_role ur limit 1""", showtime.getId());
+                            select ur.fk_user_id, ?, 'CONFIRMED', 200.00, 'A1', now() from user_role ur limit 1""", showtime.id());
                     booking.execute("update show_seat set status = 'BOOKED', fk_booking_id = last_insert_id() where fk_showtime_id = ? and fk_seat_id = ?",
-                            showtime.getId(), seatId("A1"));
+                            showtime.id(), seatId("A1"));
                     booking.commitOnClose();
                 }
                 ApiResponse response = waiting.get(10, TimeUnit.SECONDS).assertStatus(200);
@@ -487,12 +487,12 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
             try {
                 Future<ApiResponse> waiting;
                 // A cancellation in progress holds the show's exclusive lock, then commits.
-                try (HeldLock cancellation = HeldLock.of(dataSource, "select id from showtime where id = ? for update", showtime.getId())) {
+                try (HeldLock cancellation = HeldLock.of(dataSource, "select id from showtime where id = ? for update", showtime.id())) {
                     waiting = pool.submit(() -> book(TOKENS.get(0), showtime, "A1"));
                     Thread.sleep(1500);
                     assertThat(waiting.isDone()).as("the booking must wait for the cancellation").isFalse();
                     cancellation.execute("update showtime set status = 'CANCELLED', cancelled_at = now(), cancellation_reason = 'x' where id = ?",
-                            showtime.getId());
+                            showtime.id());
                     cancellation.commitOnClose();
                 }
                 ApiResponse response = waiting.get(10, TimeUnit.SECONDS);
@@ -506,7 +506,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
         @Test
         void cancellingOneShowDoesNotBlockBookingsOfAnotherShow() throws Exception {
-            try (HeldLock ignored = HeldLock.of(dataSource, "select id from showtime where id = ? for update", showtime.getId())) {
+            try (HeldLock ignored = HeldLock.of(dataSource, "select id from showtime where id = ? for update", showtime.id())) {
                 Timed booked = timed(() -> book(TOKENS.get(0), otherShow, "A1"));
 
                 assertThat(booked.response().status()).isEqualTo(201);
@@ -515,22 +515,22 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
         }
 
         /** Nothing of the show is booked, and exactly the expected bookings were cancelled by the cinema, one notification each. */
-        private void assertCancelledByTheCinema(Showtime show, int expectedBookings) {
+        private void assertCancelledByTheCinema(ShowtimeResponseDTO show, int expectedBookings) {
             assertThat(confirmedBookings(show)).isZero();
             assertThat(jdbcTemplate.queryForObject("select count(*) from show_seat where fk_showtime_id = ? and status = 'BOOKED'",
-                    Long.class, show.getId())).isZero();
+                    Long.class, show.id())).isZero();
             assertThat(jdbcTemplate.queryForObject("select count(*) from booking where fk_showtime_id = ? and cancelled_by = 'CINEMA'",
-                    Long.class, show.getId())).isEqualTo(expectedBookings);
+                    Long.class, show.id())).isEqualTo(expectedBookings);
             assertThat(jdbcTemplate.queryForObject("""
                     select count(*) from booking b where b.fk_showtime_id = ? and b.cancelled_by = 'CINEMA'
                       and (select count(*) from notification n where n.fk_booking_id = b.id and n.fk_user_id = b.fk_user_id) <> 1""",
-                    Long.class, show.getId())).as("cinema-cancelled bookings without exactly one notification to their owner").isZero();
+                    Long.class, show.id())).as("cinema-cancelled bookings without exactly one notification to their owner").isZero();
             assertThat(notificationsFor(show)).isEqualTo(expectedBookings);
         }
 
-        private long notificationsFor(Showtime show) {
+        private long notificationsFor(ShowtimeResponseDTO show) {
             return jdbcTemplate.queryForObject("select count(*) from notification n join booking b on b.id = n.fk_booking_id where b.fk_showtime_id = ?",
-                    Long.class, show.getId());
+                    Long.class, show.id());
         }
     }
 
@@ -544,12 +544,12 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
      *   <li>every 201 response for this show is a CONFIRMED booking holding the seats it reported.</li>
      * </ol>
      */
-    private void assertConsistent(Showtime show, List<ApiResponse> responses) {
+    private void assertConsistent(ShowtimeResponseDTO show, List<ApiResponse> responses) {
         assertThat(jdbcTemplate.queryForObject("""
                 select count(*) from show_seat ss left join booking b on b.id = ss.fk_booking_id
                 where ss.fk_showtime_id = ?
                   and not ((ss.status = 'AVAILABLE' and ss.fk_booking_id is null)
-                        or (ss.status = 'BOOKED' and b.status = 'CONFIRMED'))""", Long.class, show.getId()))
+                        or (ss.status = 'BOOKED' and b.status = 'CONFIRMED'))""", Long.class, show.id()))
                 .as("seats whose status disagrees with their booking").isZero();
 
         Map<Long, String> heldSeats = new HashMap<>();
@@ -557,14 +557,14 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 select ss.fk_booking_id, group_concat(concat(seat.row_label, seat.seat_number) order by seat.id) labels
                 from show_seat ss join seat on seat.id = ss.fk_seat_id
                 where ss.fk_showtime_id = ? and ss.fk_booking_id is not null group by ss.fk_booking_id""",
-                rs -> { heldSeats.put(rs.getLong(1), rs.getString(2)); }, show.getId());
+                rs -> { heldSeats.put(rs.getLong(1), rs.getString(2)); }, show.id());
         Map<Long, String> confirmed = new HashMap<>();
         jdbcTemplate.query("select id, seat_labels from booking where fk_showtime_id = ? and status = 'CONFIRMED'",
-                rs -> { confirmed.put(rs.getLong(1), rs.getString(2)); }, show.getId());
+                rs -> { confirmed.put(rs.getLong(1), rs.getString(2)); }, show.id());
         assertThat(heldSeats).as("seats held by each confirmed booking").isEqualTo(confirmed);
 
         for (ApiResponse response : responses) {
-            if (response.status() == 201 && response.json().at("/data/booking/showtimeId").asLong() == show.getId()) {
+            if (response.status() == 201 && response.json().at("/data/booking/showtimeId").asLong() == show.id()) {
                 long id = response.json().at("/data/booking/id").asLong();
                 List<String> reported = new ArrayList<>();
                 response.json().at("/data/booking/seats").forEach(node -> reported.add(node.asText()));
@@ -662,12 +662,12 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
         }
 
         /** The locks a booking holds while it works: the show (shared) and its seats (exclusive). */
-        static HeldLock bookingInProgress(DataSource dataSource, Showtime show, Long... seatIds) throws SQLException {
-            HeldLock lock = of(dataSource, "select id from showtime where id = ? for share", show.getId());
+        static HeldLock bookingInProgress(DataSource dataSource, ShowtimeResponseDTO show, Long... seatIds) throws SQLException {
+            HeldLock lock = of(dataSource, "select id from showtime where id = ? for share", show.id());
             for (Long seatId : seatIds) {
                 try (PreparedStatement statement = lock.connection.prepareStatement(
                         "select id from show_seat where fk_showtime_id = ? and fk_seat_id = ? for update")) {
-                    statement.setLong(1, show.getId());
+                    statement.setLong(1, show.id());
                     statement.setLong(2, seatId);
                     statement.executeQuery().close();
                 }
@@ -689,22 +689,22 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private Showtime schedule(LocalDateTime start) {
+    private ShowtimeResponseDTO schedule(LocalDateTime start) {
         return showtimeService.scheduleShowtime(CreateShowtimeRequestDTO.builder()
-                .movieId(movie.getId()).screenId(screen.getId()).startTime(start).price(new BigDecimal("200.00")).build());
+                .movieId(movie.id()).screenId(screen.id()).startTime(start).price(new BigDecimal("200.00")).build()).showtime();
     }
 
-    private ApiResponse book(String token, Showtime show, String... labels) throws Exception {
+    private ApiResponse book(String token, ShowtimeResponseDTO show, String... labels) throws Exception {
         List<Long> ids = Arrays.stream(labels).map(this::seatId).toList();
-        return postAs(token, "/book", Map.of("showtimeId", show.getId(), "seatIds", ids));
+        return postAs(token, "/book", Map.of("showtimeId", show.id(), "seatIds", ids));
     }
 
     private ApiResponse cancel(String token, long bookingId) throws Exception {
         return postAs(token, "/cancel", Map.of("bookingId", bookingId));
     }
 
-    private ApiResponse cancelShow(Showtime show) throws Exception {
-        return postUrl(adminToken, "/api/v1/admin/showtimes/" + show.getId() + "/cancel", Map.of("reason", "Power cut"));
+    private ApiResponse cancelShow(ShowtimeResponseDTO show) throws Exception {
+        return postUrl(adminToken, "/api/v1/admin/showtimes/" + show.id() + "/cancel", Map.of("reason", "Power cut"));
     }
 
     private static long bookingId(ApiResponse response) {
@@ -721,18 +721,18 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
         return all.subList(0, count).stream().sorted().collect(Collectors.toList());
     }
 
-    private String seatStatus(Showtime show, String label) {
+    private String seatStatus(ShowtimeResponseDTO show, String label) {
         return jdbcTemplate.queryForObject("select status from show_seat where fk_showtime_id = ? and fk_seat_id = ?",
-                String.class, show.getId(), seatId(label));
+                String.class, show.id(), seatId(label));
     }
 
-    private long confirmedBookings(Showtime show) {
+    private long confirmedBookings(ShowtimeResponseDTO show) {
         return jdbcTemplate.queryForObject("select count(*) from booking where fk_showtime_id = ? and status = 'CONFIRMED'",
-                Long.class, show.getId());
+                Long.class, show.id());
     }
 
-    private com.fasterxml.jackson.databind.JsonNode seatMap(Showtime show) throws Exception {
-        return call(get("/api/v1/showtimes/" + show.getId() + "/seats")).assertStatus(200).json().at("/data/seatMap");
+    private com.fasterxml.jackson.databind.JsonNode seatMap(ShowtimeResponseDTO show) throws Exception {
+        return call(get("/api/v1/showtimes/" + show.id() + "/seats")).assertStatus(200).json().at("/data/seatMap");
     }
 
     private static List<Integer> statuses(List<ApiResponse> responses) {

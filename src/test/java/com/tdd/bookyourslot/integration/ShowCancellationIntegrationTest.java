@@ -3,11 +3,11 @@ package com.tdd.bookyourslot.integration;
 import com.tdd.bookyourslot.dto.CreateMovieRequestDTO;
 import com.tdd.bookyourslot.dto.CreateScreenRequestDTO;
 import com.tdd.bookyourslot.dto.CreateShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.browse.MovieResponseDTO;
+import com.tdd.bookyourslot.dto.admin.ScreenResponseDTO;
+import com.tdd.bookyourslot.dto.browse.ShowtimeResponseDTO;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
-import com.tdd.bookyourslot.model.Movie;
-import com.tdd.bookyourslot.model.Screen;
 import com.tdd.bookyourslot.model.Seat;
-import com.tdd.bookyourslot.model.Showtime;
 import com.tdd.bookyourslot.repository.SeatRepository;
 import com.tdd.bookyourslot.service.MovieService;
 import com.tdd.bookyourslot.service.ScreenService;
@@ -39,35 +39,35 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
     @Autowired private SeatRepository seatRepository;
     @Autowired private Clock clock;
 
-    private Movie movie;
-    private Screen screen;
+    private MovieResponseDTO movie;
+    private ScreenResponseDTO screen;
     private List<Seat> seats; // A1..A4
     private String admin;
 
     @BeforeEach
     void setUp() throws Exception {
         screen = screenService.createScreen(CreateScreenRequestDTO.builder().name("Cancel screen " + UUID.randomUUID()).rows(1).seatsPerRow(4).build());
-        seats = seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(screen.getId());
+        seats = seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(screen.id());
         movie = movieService.createMovie(CreateMovieRequestDTO.builder().title("Cancel film " + UUID.randomUUID()).durationMinutes(100).build());
         admin = registerAdminAndLogin();
     }
 
     @Test
     void cancellingAShowCancelsItsBookingsFreesTheSeatsAndNotifiesEachCustomer() throws Exception {
-        Showtime show = schedule(daysAhead(3, 18));
+        ShowtimeResponseDTO show = schedule(daysAhead(3, 18));
         String alice = registerAndLogin(uniqueEmail()), bob = registerAndLogin(uniqueEmail()), carol = registerAndLogin(uniqueEmail());
         long aliceBooking = bookingId(book(alice, show, "A1", "A2"));
         long bobBooking = bookingId(book(bob, show, "A3"));
         long carolBooking = bookingId(book(carol, show, "A4"));
         postAs(carol, "/cancel", Map.of("bookingId", carolBooking)).assertStatus(200); // Carol cancelled herself earlier
 
-        JsonNode result = cancelShow(admin, show.getId(), "  " + REASON + " ").assertStatus(200).json().at("/data/cancellation");
+        JsonNode result = cancelShow(admin, show.id(), "  " + REASON + " ").assertStatus(200).json().at("/data/cancellation");
 
         assertThat(result.path("cancelledBookings").asInt()).isEqualTo(2);
         assertThat(result.path("releasedSeats").asInt()).isEqualTo(3);
         assertThat(result.path("reason").asText()).isEqualTo(REASON);
         assertThat(jdbcTemplate.queryForObject("select count(*) from show_seat where fk_showtime_id = ? and (status <> 'AVAILABLE' or fk_booking_id is not null)",
-                Long.class, show.getId())).isZero();
+                Long.class, show.id())).isZero();
 
         JsonNode aliceView = bookingOf(alice, aliceBooking);
         assertThat(aliceView.path("status").asText()).isEqualTo("CANCELLED");
@@ -86,12 +86,12 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         assertThat(notice.path("bookingId").asLong()).isEqualTo(aliceBooking);
         assertThat(notice.path("read").asBoolean()).isFalse();
         assertThat(notice.path("message").asText())
-                .contains(movie.getTitle(), "at 18:00", "seats A1, A2", "Reason: " + REASON);
+                .contains(movie.title(), "at 18:00", "seats A1, A2", "Reason: " + REASON);
         assertThat(notifications(bob).path("notifications")).hasSize(1);
         assertThat(notifications(carol).path("notifications")).as("Carol had nothing left to cancel").isEmpty();
 
         // Cancelling again changes nothing and sends nothing.
-        assertThat(cancelShow(admin, show.getId(), "Again").assertStatus(409).text()).isEqualTo("This show is already cancelled.");
+        assertThat(cancelShow(admin, show.id(), "Again").assertStatus(409).text()).isEqualTo("This show is already cancelled.");
         assertThat(notifications(alice).path("notifications")).hasSize(1);
         // Alice cannot cancel what the cinema already cancelled.
         postAs(alice, "/cancel", Map.of("bookingId", aliceBooking)).assertStatus(409);
@@ -100,75 +100,75 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
     @Test
     void cancelledShowDisappearsFromBrowsingCannotBeBookedAndFreesTheScreen() throws Exception {
         LocalDateTime start = daysAhead(4, 10);
-        Showtime cancelled = schedule(start);
-        Showtime other = schedule(start.plusHours(4));
-        cancelShow(admin, cancelled.getId(), REASON).assertStatus(200);
+        ShowtimeResponseDTO cancelled = schedule(start);
+        ShowtimeResponseDTO other = schedule(start.plusHours(4));
+        cancelShow(admin, cancelled.id(), REASON).assertStatus(200);
 
-        JsonNode showtimes = getUrl(null, "/api/v1/movies/" + movie.getId()).assertStatus(200).json().at("/data/showtimes");
-        assertThat(showtimes).extracting(s -> s.path("id").asLong()).containsExactly(other.getId());
-        assertThat(getUrl(null, "/api/v1/showtimes/" + cancelled.getId() + "/seats").assertStatus(404).text()).isEqualTo("Showtime not found.");
+        JsonNode showtimes = getUrl(null, "/api/v1/movies/" + movie.id()).assertStatus(200).json().at("/data/showtimes");
+        assertThat(showtimes).extracting(s -> s.path("id").asLong()).containsExactly(other.id());
+        assertThat(getUrl(null, "/api/v1/showtimes/" + cancelled.id() + "/seats").assertStatus(404).text()).isEqualTo("Showtime not found.");
         assertThat(book(registerAndLogin(uniqueEmail()), cancelled, "A1").assertStatus(400).text())
                 .isEqualTo("This show has been cancelled. Booking is closed.");
 
         // The slot is free again: a replacement can be scheduled at the same time on the same screen.
-        Map<String, Object> replacement = Map.of("movieId", movie.getId(), "screenId", screen.getId(),
+        Map<String, Object> replacement = Map.of("movieId", movie.id(), "screenId", screen.id(),
                 "startTime", start.toString(), "price", "200.00");
         postUrl(admin, "/api/v1/admin/showtimes", replacement).assertStatus(201);
 
         // A movie whose only show was cancelled is no longer "now showing".
-        Movie lonely = movieService.createMovie(CreateMovieRequestDTO.builder().title("Lonely film " + UUID.randomUUID()).durationMinutes(90).build());
-        Showtime onlyShow = showtimeService.scheduleShowtime(CreateShowtimeRequestDTO.builder()
-                .movieId(lonely.getId()).screenId(screen.getId()).startTime(daysAhead(5, 22)).price(new BigDecimal("150.00")).build());
-        assertThat(nowShowingIds()).contains(lonely.getId());
-        cancelShow(admin, onlyShow.getId(), REASON).assertStatus(200);
-        assertThat(nowShowingIds()).doesNotContain(lonely.getId());
+        MovieResponseDTO lonely = movieService.createMovie(CreateMovieRequestDTO.builder().title("Lonely film " + UUID.randomUUID()).durationMinutes(90).build());
+        ShowtimeResponseDTO onlyShow = showtimeService.scheduleShowtime(CreateShowtimeRequestDTO.builder()
+                .movieId(lonely.id()).screenId(screen.id()).startTime(daysAhead(5, 22)).price(new BigDecimal("150.00")).build()).showtime();
+        assertThat(nowShowingIds()).contains(lonely.id());
+        cancelShow(admin, onlyShow.id(), REASON).assertStatus(200);
+        assertThat(nowShowingIds()).doesNotContain(lonely.id());
     }
 
     @Test
     void theCinemaCanCancelInsideTheTwelveHourWindowButNotAfterTheStart() throws Exception {
-        Showtime soon = schedule(LocalDateTime.now(clock).plusHours(2).truncatedTo(ChronoUnit.MINUTES));
+        ShowtimeResponseDTO soon = schedule(LocalDateTime.now(clock).plusHours(2).truncatedTo(ChronoUnit.MINUTES));
         String alice = registerAndLogin(uniqueEmail());
         long booking = bookingId(book(alice, soon, "A1"));
         postAs(alice, "/cancel", Map.of("bookingId", booking)).assertStatus(400); // too late for the customer
 
-        cancelShow(admin, soon.getId(), REASON).assertStatus(200);
+        cancelShow(admin, soon.id(), REASON).assertStatus(200);
         assertThat(bookingOf(alice, booking).path("cancelledBy").asText()).isEqualTo("CINEMA");
 
-        Showtime started = schedule(daysAhead(6, 12));
-        jdbcTemplate.update("update showtime set start_time = ? where id = ?", LocalDateTime.now(clock).minusMinutes(1), started.getId());
-        assertThat(cancelShow(admin, started.getId(), REASON).assertStatus(400).text())
+        ShowtimeResponseDTO started = schedule(daysAhead(6, 12));
+        jdbcTemplate.update("update showtime set start_time = ? where id = ?", LocalDateTime.now(clock).minusMinutes(1), started.id());
+        assertThat(cancelShow(admin, started.id(), REASON).assertStatus(400).text())
                 .isEqualTo("This show has already started and can no longer be cancelled.");
     }
 
     @Test
     void cancelRequestsAreValidatedAndAdminOnly() throws Exception {
-        Showtime show = schedule(daysAhead(7, 15));
+        ShowtimeResponseDTO show = schedule(daysAhead(7, 15));
         String user = registerAndLogin(uniqueEmail());
 
-        assertThat(cancelShow(admin, show.getId(), " ").assertStatus(400).text()).isEqualTo("Reason is required");
-        assertThat(cancelShow(admin, show.getId(), "x".repeat(501)).assertStatus(400).text()).isEqualTo("Reason must be at most 500 characters");
+        assertThat(cancelShow(admin, show.id(), " ").assertStatus(400).text()).isEqualTo("Reason is required");
+        assertThat(cancelShow(admin, show.id(), "x".repeat(501)).assertStatus(400).text()).isEqualTo("Reason must be at most 500 characters");
         assertThat(cancelShow(admin, 999_999_999L, REASON).assertStatus(404).text()).isEqualTo("Showtime not found.");
-        cancelShow(user, show.getId(), REASON).assertStatus(403);
-        cancelShow(null, show.getId(), REASON).assertStatus(401);
+        cancelShow(user, show.id(), REASON).assertStatus(403);
+        cancelShow(null, show.id(), REASON).assertStatus(401);
         getUrl(user, "/api/v1/admin/showtimes").assertStatus(403);
-        assertThat(jdbcTemplate.queryForObject("select status from showtime where id = ?", String.class, show.getId())).isEqualTo("SCHEDULED");
+        assertThat(jdbcTemplate.queryForObject("select status from showtime where id = ?", String.class, show.id())).isEqualTo("SCHEDULED");
     }
 
     @Test
     void adminListShowsUpcomingShowsWithBookedSeatsAndCancellations() throws Exception {
-        Showtime booked = schedule(daysAhead(8, 10));
-        Showtime cancelled = schedule(daysAhead(8, 14));
+        ShowtimeResponseDTO booked = schedule(daysAhead(8, 10));
+        ShowtimeResponseDTO cancelled = schedule(daysAhead(8, 14));
         book(registerAndLogin(uniqueEmail()), booked, "A1", "A2").assertStatus(201);
-        cancelShow(admin, cancelled.getId(), REASON).assertStatus(200);
+        cancelShow(admin, cancelled.id(), REASON).assertStatus(200);
 
         JsonNode list = getUrl(admin, "/api/v1/admin/showtimes").assertStatus(200).json().at("/data/showtimes");
 
-        JsonNode first = byId(list, booked.getId());
+        JsonNode first = byId(list, booked.id());
         assertThat(first.path("status").asText()).isEqualTo("SCHEDULED");
-        assertThat(first.path("movieTitle").asText()).isEqualTo(movie.getTitle());
+        assertThat(first.path("movieTitle").asText()).isEqualTo(movie.title());
         assertThat(first.path("totalSeats").asInt()).isEqualTo(4);
         assertThat(first.path("bookedSeats").asInt()).isEqualTo(2);
-        JsonNode second = byId(list, cancelled.getId());
+        JsonNode second = byId(list, cancelled.id());
         assertThat(second.path("status").asText()).isEqualTo("CANCELLED");
         assertThat(second.path("cancellationReason").asText()).isEqualTo(REASON);
         assertThat(second.path("bookedSeats").asInt()).isZero();
@@ -177,12 +177,12 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
     @Test
     void notificationsCanBeMarkedReadOnlyByTheirOwner() throws Exception {
         String alice = registerAndLogin(uniqueEmail()), bob = registerAndLogin(uniqueEmail());
-        Showtime first = schedule(daysAhead(9, 10));
-        Showtime second = schedule(daysAhead(9, 14));
+        ShowtimeResponseDTO first = schedule(daysAhead(9, 10));
+        ShowtimeResponseDTO second = schedule(daysAhead(9, 14));
         book(alice, first, "A1").assertStatus(201);
         book(alice, second, "A1").assertStatus(201);
-        cancelShow(admin, first.getId(), "First").assertStatus(200);
-        cancelShow(admin, second.getId(), "Second").assertStatus(200);
+        cancelShow(admin, first.id(), "First").assertStatus(200);
+        cancelShow(admin, second.id(), "Second").assertStatus(200);
 
         JsonNode list = notifications(alice);
         assertThat(list.path("unreadCount").asInt()).isEqualTo(2);
@@ -204,21 +204,21 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
 
     // ---- helpers -----------------------------------------------------------------------------
 
-    private Showtime schedule(LocalDateTime start) {
+    private ShowtimeResponseDTO schedule(LocalDateTime start) {
         return showtimeService.scheduleShowtime(CreateShowtimeRequestDTO.builder()
-                .movieId(movie.getId()).screenId(screen.getId()).startTime(start).price(new BigDecimal("200.00")).build());
+                .movieId(movie.id()).screenId(screen.id()).startTime(start).price(new BigDecimal("200.00")).build()).showtime();
     }
 
     private LocalDateTime daysAhead(int days, int hour) {
         return LocalDateTime.now(clock).plusDays(days).truncatedTo(ChronoUnit.DAYS).withHour(hour);
     }
 
-    private ApiResponse book(String token, Showtime show, String... labels) throws Exception {
+    private ApiResponse book(String token, ShowtimeResponseDTO show, String... labels) throws Exception {
         List<Long> ids = new ArrayList<>();
         for (String label : labels) {
             ids.add(seats.stream().filter(seat -> seat.getLabel().equals(label)).findFirst().orElseThrow().getId());
         }
-        return postAs(token, "/book", Map.of("showtimeId", show.getId(), "seatIds", ids));
+        return postAs(token, "/book", Map.of("showtimeId", show.id(), "seatIds", ids));
     }
 
     private static long bookingId(ApiResponse response) {
