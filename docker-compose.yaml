@@ -31,6 +31,7 @@ services:
       SPRING_DATASOURCE_USERNAME: CodeWithSrb
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in your shell or in a .env file}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your shell or in a .env file}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
     depends_on:
       mysql:
         condition: service_healthy

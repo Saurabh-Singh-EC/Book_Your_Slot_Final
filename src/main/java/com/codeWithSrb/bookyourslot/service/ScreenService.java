@@ -1,6 +1,7 @@
 package com.codeWithSrb.bookyourslot.service;
 
 import com.codeWithSrb.bookyourslot.dto.CreateScreenRequestDTO;
+import com.codeWithSrb.bookyourslot.dto.admin.ScreenResponseDTO;
 import com.codeWithSrb.bookyourslot.exception.ApiException;
 import com.codeWithSrb.bookyourslot.model.Screen;
 import com.codeWithSrb.bookyourslot.model.Seat;
@@ -50,6 +51,11 @@ public class ScreenService {
     public Screen getScreen(Long screenId) {
         return screenRepository.findById(screenId)
                 .orElseThrow(() -> ApiException.notFound(SCREEN_NOT_FOUND_MESSAGE));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ScreenResponseDTO> listScreens() {
+        return screenRepository.findAllWithLayout();
     }
 
     private static void validateLayout(int rows, int seatsPerRow) {

@@ -1,6 +1,5 @@
 package com.codeWithSrb.bookyourslot.config;
 
-
 import com.codeWithSrb.bookyourslot.filter.CustomizeAuthorizationFilter;
 import com.codeWithSrb.bookyourslot.service.UserDetailsServiceImpl;
 import org.springframework.context.annotation.Bean;
@@ -17,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import static com.codeWithSrb.bookyourslot.enumeration.RoleName.ADMIN;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 
@@ -55,6 +55,10 @@ public class SecurityConfiguration {
                             .requestMatchers(POST, "/api/v1/booking/book").hasAnyAuthority("USER:CREATE","ADMIN:CREATE")
                             .requestMatchers(POST, "/api/v1/booking/cancel").hasAnyAuthority("USER:DELETE","ADMIN:DELETE")
                             .requestMatchers(GET, "/api/v1/booking").hasAnyAuthority("USER:READ","ADMIN:READ")
+                            // Catalogue management: admins only, whatever the method.
+                            .requestMatchers(GET, "/api/v1/admin/**").hasAuthority("ADMIN:READ")
+                            .requestMatchers(POST, "/api/v1/admin/**").hasAuthority("ADMIN:CREATE")
+                            .requestMatchers("/api/v1/admin/**").hasRole(ADMIN.name())
 
                             .anyRequest()
                             .authenticated();

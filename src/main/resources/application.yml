@@ -12,6 +12,10 @@ spring:
     # Database work happens only inside service transactions, never while the response is being written.
     open-in-view: false
 
+app:
+  # Optional. At startup, the registered account with this email becomes an admin (see AdminBootstrap).
+  admin-email: ${ADMIN_EMAIL:}
+
 jwt:
   # Required. At least 64 bytes; generate with: openssl rand -base64 64
   secret: ${JWT_SECRET}

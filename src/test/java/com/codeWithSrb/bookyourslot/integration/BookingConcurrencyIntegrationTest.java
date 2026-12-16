@@ -444,7 +444,8 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static void assertAllConflictsAreAlreadyBooked(List<ApiResponse> responses, int expectedConflicts) {
-        assertThat(statuses(responses)).as("only 201 and 409, never 500").containsOnly(201, 409);
+        // isSubsetOf, not containsOnly: all requests losing (no 201) is a valid outcome when every seat was taken.
+        assertThat(statuses(responses)).as("only 201 and 409, never 500").isSubsetOf(201, 409);
         List<ApiResponse> conflicts = responses.stream().filter(r -> r.status() == 409).toList();
         assertThat(conflicts).hasSize(expectedConflicts);
         // A deadlock or lock timeout would show the "being processed" message instead.
