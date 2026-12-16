@@ -8,8 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 
 import java.time.Instant;
-
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -36,7 +38,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     @Test
     void loginReturnsAccessAndRefreshTokens() throws Exception {
         String email = uniqueEmail();
-        register(email).assertStatus(200);
+        register(email).assertStatus(201);
 
         ApiResponse login = login(email, PASSWORD).assertStatus(200);
 
@@ -47,7 +49,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     @Test
     void registeringTheSameEmailTwiceIsAConflict() throws Exception {
         String email = uniqueEmail();
-        register(email).assertStatus(200);
+        register(email).assertStatus(201);
 
         ApiResponse second = register(email).assertStatus(409);
 
@@ -63,11 +65,55 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void wrongPasswordIsRejectedWithUnchanged400() throws Exception {
+    void registerAnswers201WithTheNewUserAndNoPassword() throws Exception {
         String email = uniqueEmail();
-        register(email).assertStatus(200);
 
-        login(email, "WrongPassword1!").assertStatus(400);
+        ApiResponse response = register(email).assertStatus(201);
+
+        assertThat(response.json().path("statusCode").asInt()).isEqualTo(201);
+        assertThat(response.json().at("/data/user/email").asText()).isEqualTo(email);
+        assertThat(response.json().at("/data/user").has("password")).isFalse();
+    }
+
+    @Test
+    void sameEmailRegisteredAtTheSameMomentHasOneWinnerAndNoServerError() throws Exception {
+        String email = uniqueEmail();
+        int attempts = 10;
+        ExecutorService pool = Executors.newFixedThreadPool(attempts);
+        try {
+            CountDownLatch go = new CountDownLatch(1);
+            List<Future<ApiResponse>> futures = new ArrayList<>();
+            for (int i = 0; i < attempts; i++) {
+                futures.add(pool.submit(() -> { go.await(); return register(email); }));
+            }
+            go.countDown();
+            List<ApiResponse> responses = new ArrayList<>();
+            for (Future<ApiResponse> future : futures) {
+                responses.add(future.get(60, TimeUnit.SECONDS));
+            }
+
+            assertThat(responses).filteredOn(r -> r.status() == 201).hasSize(1);
+            assertThat(responses).filteredOn(r -> r.status() != 201).hasSize(attempts - 1)
+                    .allSatisfy(r -> {
+                        assertThat(r.status()).isEqualTo(409);
+                        assertThat(r.text()).contains("Email already used");
+                    });
+            assertThat(jdbcTemplate.queryForObject("select count(*) from user_info where email = ?", Long.class, email)).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void wrongPasswordAndUnknownEmailGetTheSameAnswer() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+
+        ApiResponse wrongPassword = login(email, "WrongPassword1!").assertStatus(400);
+        ApiResponse unknownEmail = login(uniqueEmail(), PASSWORD).assertStatus(400);
+
+        assertThat(wrongPassword.text()).isEqualTo("Incorrect email or password.");
+        assertThat(unknownEmail.text()).isEqualTo("Incorrect email or password.");
     }
 
     @Nested
@@ -95,7 +141,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         @Test
         void tokenSignedWithAnotherSecret() throws Exception {
             String email = uniqueEmail();
-            register(email).assertStatus(200);
+            register(email).assertStatus(201);
             // Signed with the literal value the app used by mistake before the @Value fix.
             String forged = accessToken(email, Instant.now().plusSeconds(600), "&{jwt.secret}");
 
@@ -105,7 +151,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         @Test
         void expiredToken() throws Exception {
             String email = uniqueEmail();
-            register(email).assertStatus(200);
+            register(email).assertStatus(201);
 
             getAs(accessToken(email, Instant.now().minusSeconds(60), jwtSecret), "/user/profile").assertStatus(401);
         }
@@ -113,7 +159,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         @Test
         void refreshTokenUsedAsAccessToken() throws Exception {
             String email = uniqueEmail();
-            register(email).assertStatus(200);
+            register(email).assertStatus(201);
             String refreshToken = login(email, PASSWORD).json().at("/data/refresh_token").asText();
 
             assertThat(getAs(refreshToken, "/user/profile").assertStatus(401).text()).contains("Use an access token");

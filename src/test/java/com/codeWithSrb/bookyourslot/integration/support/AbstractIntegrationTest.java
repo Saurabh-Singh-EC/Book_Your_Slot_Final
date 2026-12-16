@@ -99,7 +99,7 @@ public abstract class AbstractIntegrationTest {
 
     /** Registers a new user with {@link #PASSWORD} and returns their access token. */
     protected String registerAndLogin(String email) throws Exception {
-        register(email).assertStatus(200);
+        register(email).assertStatus(201);
         return login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asText();
     }
 

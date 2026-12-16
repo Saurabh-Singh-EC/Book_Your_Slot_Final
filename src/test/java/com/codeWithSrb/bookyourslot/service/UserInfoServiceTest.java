@@ -5,6 +5,7 @@ import com.codeWithSrb.bookyourslot.dto.ResetNotLoggedInUserPasswordDTO;
 import com.codeWithSrb.bookyourslot.dto.UserInfoRegisterDTO;
 import com.codeWithSrb.bookyourslot.exception.ApiException;
 import com.codeWithSrb.bookyourslot.model.ResetPassword;
+import com.codeWithSrb.bookyourslot.model.Role;
 import com.codeWithSrb.bookyourslot.model.UserInfo;
 import com.codeWithSrb.bookyourslot.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -55,6 +57,17 @@ class UserInfoServiceTest {
         verifyNoInteractions(userRoleService);
     }
 
+    @Test
+    void registerTurnsADuplicateEmailRaceIntoAConflict() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        when(roleService.getRoleByName("USER")).thenReturn(Optional.of(new Role("USER", "USER:READ")));
+        // Another registration with the same email committed between the check and the insert.
+        when(userRoleService.saveNewUserRole(any())).thenThrow(new DataIntegrityViolationException("Duplicate entry"));
+        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!", "address");
+
+        assertApiError(() -> service.registerNewUser(request), HttpStatus.CONFLICT, "Email already used");
+    }
+
     @Nested
     class ChangePasswordWhenLoggedIn {
 
@@ -78,6 +91,7 @@ class UserInfoServiceTest {
 
             verify(userRepository).save(user);
             assertThat(passwordEncoder.matches("New1!", user.getPassword())).isTrue();
+            assertThat(user.getTokenVersion()).as("existing sessions are signed out").isEqualTo(1);
         }
 
         private ResetLoggedInUserPasswordRequestDTO change(String oldPassword, String newPassword, String confirm) {
@@ -131,6 +145,7 @@ class UserInfoServiceTest {
 
             verify(userRepository).save(user);
             assertThat(passwordEncoder.matches("New1!", user.getPassword())).isTrue();
+            assertThat(user.getTokenVersion()).as("existing sessions are signed out").isEqualTo(1);
             verify(resetPasswordService).deleteLinksOf(EMAIL);
         }
 

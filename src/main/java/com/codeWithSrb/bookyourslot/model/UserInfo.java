@@ -36,6 +36,13 @@ public class UserInfo {
 
     private String address;
 
+    /**
+     * Goes up by one at every password change. Tokens carry the value they were issued with, and a token
+     * whose value no longer matches is refused: changing the password signs out every existing session.
+     */
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
     public UserInfo(String firstName, String lastName, String email, String password, String address) {
         this.firstName = firstName;
         this.lastName = lastName;

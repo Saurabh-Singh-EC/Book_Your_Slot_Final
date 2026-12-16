@@ -10,7 +10,6 @@ import com.codeWithSrb.bookyourslot.model.HttpResponse;
 import com.codeWithSrb.bookyourslot.provider.TokenProvider;
 import com.codeWithSrb.bookyourslot.service.Authenticator;
 import com.codeWithSrb.bookyourslot.service.UserInfoService;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -19,10 +18,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 import static com.codeWithSrb.bookyourslot.dtomapper.UserDTOMapper.fromUserInfo;
+import static com.codeWithSrb.bookyourslot.util.ResponseUtils.created;
 import static com.codeWithSrb.bookyourslot.util.ResponseUtils.ok;
-import static java.time.LocalDateTime.now;
-import static org.springframework.http.HttpStatus.CREATED;
-import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 /** Registration, login, profile and passwords. */
 @RestController
@@ -44,14 +41,7 @@ public class UserController {
 
     @PostMapping("/register")
     public ResponseEntity<HttpResponse> registerNewUser(@RequestBody @Valid UserInfoRegisterDTO request) {
-        return ResponseEntity.ok()
-                .body(HttpResponse.builder()
-                        .timeStamp(now().toString())
-                        .httpStatus(CREATED)
-                        .statusCode(CREATED.value())
-                        .message("User Created successfully")
-                        .data(Map.of("user", userInfoService.registerNewUser(request)))
-                        .build());
+        return created("User Created successfully", Map.of("user", userInfoService.registerNewUser(request)));
     }
 
     @PostMapping("/login")
@@ -95,19 +85,8 @@ public class UserController {
 
     /** Forgotten password, step 3: the new password is submitted with the key from the link. */
     @PostMapping("/reset-password/key")
-    public ResponseEntity<HttpResponse> resetNewPassword(@RequestBody ResetNotLoggedInUserPasswordDTO request) {
+    public ResponseEntity<HttpResponse> resetNewPassword(@RequestBody @Valid ResetNotLoggedInUserPasswordDTO request) {
         userInfoService.renewNotLoggedInUserPassword(request);
         return ok(RENEW_USER_PASSWORD_MESSAGE);
-    }
-
-    @RequestMapping("/error")
-    public ResponseEntity<HttpResponse> handleError(HttpServletRequest request) {
-        return ResponseEntity.badRequest()
-                .body(HttpResponse.builder()
-                        .timeStamp(now().toString())
-                        .httpStatus(NOT_FOUND)
-                        .statusCode(NOT_FOUND.value())
-                        .reason("There is no mapping for a " + request.getMethod() + " on the server")
-                        .build());
     }
 }

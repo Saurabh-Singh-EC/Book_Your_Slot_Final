@@ -9,6 +9,7 @@ import com.codeWithSrb.bookyourslot.service.UserDetailsServiceImpl;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -29,12 +30,14 @@ import static java.lang.System.currentTimeMillis;
 public class TokenProvider {
 
     private static final String AUTHORITIES = "authorities";
+    private static final String TOKEN_VERSION = "ver";
     private static final String ISSUER = "CODE_WITH_SRB_LLC";
     private static final String AUDIENCE = "BOOKING_MANAGEMENT_SERVICE";
     private static final long ACCESS_TOKEN_EXPIRATION_TIME = 1_800_000;    // 30 minutes
     private static final long REFRESH_TOKEN_EXPIRATION_TIME = 432_000_000; // 5 days
     // HS512 needs a key of at least 512 bits (RFC 7518 §3.2).
     private static final int MIN_SECRET_BYTES = 64;
+    static final String PASSWORD_CHANGED_MESSAGE = "Your password was changed. Please log in again.";
 
     private final String secret;
     private final UserDetailsServiceImpl userDetailsService;
@@ -61,6 +64,7 @@ public class TokenProvider {
                 .withAudience(AUDIENCE)
                 .withIssuedAt(new Date())
                 .withSubject(user.getUsername())
+                .withClaim(TOKEN_VERSION, user.getUserInfo().getTokenVersion())
                 .withArrayClaim(AUTHORITIES, authorities)
                 .withExpiresAt(new Date(currentTimeMillis() + ACCESS_TOKEN_EXPIRATION_TIME))
                 .sign(HMAC512(secret));
@@ -72,6 +76,7 @@ public class TokenProvider {
                 .withAudience(AUDIENCE)
                 .withIssuedAt(new Date())
                 .withSubject(user.getUsername())
+                .withClaim(TOKEN_VERSION, user.getUserInfo().getTokenVersion())
                 .withExpiresAt(new Date(currentTimeMillis() + REFRESH_TOKEN_EXPIRATION_TIME))
                 .sign(HMAC512(secret));
     }
@@ -98,10 +103,26 @@ public class TokenProvider {
         return Arrays.stream(authorities).<GrantedAuthority>map(SimpleGrantedAuthority::new).toList();
     }
 
-    public Authentication getAuthentication(String email, List<GrantedAuthority> authorities, HttpServletRequest request) {
-        UsernamePasswordAuthenticationToken authentication =
-                new UsernamePasswordAuthenticationToken(userDetailsService.loadUserByUsername(email), null, authorities);
+    /**
+     * The logged-in user for a verified access token.
+     *
+     * @throws org.springframework.security.core.userdetails.UsernameNotFoundException if the user no longer exists
+     * @throws CredentialsExpiredException if the password changed after the token was issued
+     */
+    public Authentication getAuthentication(DecodedJWT token, HttpServletRequest request) {
+        List<GrantedAuthority> authorities = getGrantedAuthorities(token);
+        UserDetailsImpl user = (UserDetailsImpl) userDetailsService.loadUserByUsername(token.getSubject());
+        if (tokenVersionOf(token) != user.getUserInfo().getTokenVersion()) {
+            throw new CredentialsExpiredException(PASSWORD_CHANGED_MESSAGE);
+        }
+        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(user, null, authorities);
         authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
         return authentication;
+    }
+
+    /** Tokens issued before token versions existed carry none: they count as version 0. */
+    private static int tokenVersionOf(DecodedJWT token) {
+        Integer version = token.getClaim(TOKEN_VERSION).asInt();
+        return version == null ? 0 : version;
     }
 }

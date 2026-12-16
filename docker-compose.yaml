@@ -3,10 +3,10 @@ services:
     image: mysql:latest
     container_name: mysql_db
     environment:
-      MYSQL_ROOT_PASSWORD: root-secret
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in your shell or in a .env file}
       MYSQL_DATABASE: BookYourSlot
       MYSQL_USER: CodeWithSrb
-      MYSQL_PASSWORD: srb-secret
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in your shell or in a .env file}
     ports:
       - "3306:3306"
     volumes:
@@ -29,7 +29,7 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BookYourSlot
       SPRING_DATASOURCE_USERNAME: CodeWithSrb
-      SPRING_DATASOURCE_PASSWORD: srb-secret
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in your shell or in a .env file}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your shell or in a .env file}
     depends_on:
       mysql:

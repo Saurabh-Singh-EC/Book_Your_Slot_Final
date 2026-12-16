@@ -11,6 +11,7 @@ import com.codeWithSrb.bookyourslot.model.UserInfo;
 import com.codeWithSrb.bookyourslot.model.UserRole;
 import com.codeWithSrb.bookyourslot.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,6 +66,9 @@ public class UserInfoService {
                     .orElseThrow(() -> new ApiException(ROLE_NOT_FOUND_ERROR_MESSAGE));
             UserRole saved = userRoleService.saveNewUserRole(new UserRole(userInfo, role));
             return fromUserInfo(saved.getUserInfo(), saved.getRole());
+        } catch (DataIntegrityViolationException e) {
+            // Someone registered the same email at the same moment: the unique key on email refused the second one.
+            throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);
         } catch (Exception e) {
             log.error("User registration failed", e);
             throw new ApiException(USER_REGISTRATION_ERROR_MESSAGE);
@@ -122,8 +126,10 @@ public class UserInfoService {
         }
     }
 
+    /** Also signs out every existing session: tokens issued with the previous token version are refused. */
     private void updatePassword(UserInfo userInfo, String newPassword) {
         userInfo.setPassword(passwordEncoder.encode(newPassword));
+        userInfo.setTokenVersion(userInfo.getTokenVersion() + 1);
         userRepository.save(userInfo);
     }
 }

@@ -23,7 +23,8 @@ import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 
 /**
  * Authenticates every non-public request from its "Authorization: Bearer &lt;access token&gt;" header.
- * A missing or invalid token gets 401 here; permissions are then checked by {@code SecurityConfiguration}.
+ * A missing, invalid or expired token, or one issued before the user's last password change, gets 401 here;
+ * permissions are then checked by {@code SecurityConfiguration}.
  */
 @Component
 @Slf4j
@@ -48,7 +49,8 @@ public class CustomizeAuthorizationFilter extends OncePerRequestFilter {
         try {
             authenticate(request);
         } catch (JWTVerificationException | IllegalArgumentException | AuthenticationException e) {
-            // Missing, malformed, forged or expired token, or a token for a user that no longer exists.
+            // Missing, malformed, forged or expired token, a token for a user that no longer exists,
+            // or one issued before the password changed.
             SecurityContextHolder.clearContext();
             log.debug("Rejected request to {}: {}", request.getRequestURI(), e.getMessage());
             writeUnauthorized(response, e.getMessage());
@@ -77,7 +79,6 @@ public class CustomizeAuthorizationFilter extends OncePerRequestFilter {
             SecurityContextHolder.clearContext();
             return;
         }
-        SecurityContextHolder.getContext().setAuthentication(
-                tokenProvider.getAuthentication(email, tokenProvider.getGrantedAuthorities(token), request));
+        SecurityContextHolder.getContext().setAuthentication(tokenProvider.getAuthentication(token, request));
     }
 }

@@ -34,6 +34,7 @@ public final class PublicRoutes {
             new Route(null, "/api/v1/booking/reset-password"),
             new Route(null, "/api/v1/booking/verify/password/**"),
             new Route(null, "/api/v1/booking/reset-password/key"),
+            new Route(null, "/error"),
             // Browsing
             new Route(HttpMethod.GET, "/api/v1/movies"),
             new Route(HttpMethod.GET, "/api/v1/movies/*"),

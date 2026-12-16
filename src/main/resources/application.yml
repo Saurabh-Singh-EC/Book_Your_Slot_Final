@@ -8,13 +8,10 @@ spring:
       # A transaction waits at most 5 seconds for a row lock (MySQL's default is 50), then gets 409.
       # Set per connection: MySQL has no per-query lock timeout, so JPA lock-timeout hints cannot apply it.
       connection-init-sql: SET SESSION innodb_lock_wait_timeout = 5
+  jpa:
+    # Database work happens only inside service transactions, never while the response is being written.
+    open-in-view: false
 
 jwt:
   # Required. At least 64 bytes; generate with: openssl rand -base64 64
   secret: ${JWT_SECRET}
-
-server:
-  error:
-    path: api/v1/booking/error
-    whitelabel:
-      enabled: false

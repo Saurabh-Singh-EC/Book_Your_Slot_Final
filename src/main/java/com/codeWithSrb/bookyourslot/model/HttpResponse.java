@@ -21,6 +21,5 @@ public class HttpResponse {
     protected HttpStatus httpStatus;
     protected String message;
     protected String reason;
-    protected String developerMessage;
     protected Map<?, ?> data;
 }

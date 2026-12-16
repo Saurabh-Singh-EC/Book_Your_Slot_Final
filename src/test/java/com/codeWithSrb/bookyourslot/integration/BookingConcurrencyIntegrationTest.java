@@ -79,7 +79,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 TOKENS.add(registerAndLogin(uniqueEmail()));
             }
             String adminEmail = uniqueEmail();
-            register(adminEmail).assertStatus(200);
+            register(adminEmail).assertStatus(201);
             makeAdmin(adminEmail);
             adminToken = login(adminEmail, PASSWORD).json().at("/data/access_token").asText();
         }

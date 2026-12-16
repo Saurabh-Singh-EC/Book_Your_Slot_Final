@@ -183,7 +183,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         String alice = registerAndLogin(uniqueEmail());
         String bob = registerAndLogin(uniqueEmail());
         String adminEmail = uniqueEmail();
-        register(adminEmail).assertStatus(200);
+        register(adminEmail).assertStatus(201);
         makeAdmin(adminEmail);
         String admin = login(adminEmail, PASSWORD).json().at("/data/access_token").asText();
 
