@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.BookSeatsRequestDTO;
-import com.tdd.bookyourslot.dto.BookingResponseDTO;
+import com.tdd.bookyourslot.dto.booking.BookSeatsRequestDTO;
+import com.tdd.bookyourslot.dto.booking.BookingResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.*;
 import com.tdd.bookyourslot.repository.BookingRepository;

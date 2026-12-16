@@ -1,6 +1,6 @@
 package com.tdd.bookyourslot.repository;
 
-import com.tdd.bookyourslot.dto.admin.AdminShowtimeResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.AdminShowtimeResponseDTO;
 import com.tdd.bookyourslot.model.Showtime;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -52,7 +52,7 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
 
     /** Showtimes starting after {@code now}, scheduled or cancelled, with seat counts, earliest first. */
     @Query("""
-            select new com.tdd.bookyourslot.dto.admin.AdminShowtimeResponseDTO(
+            select new com.tdd.bookyourslot.dto.catalog.AdminShowtimeResponseDTO(
                 s.id, m.id, m.title, sc.id, sc.name, s.startTime, s.endTime, s.price, s.status, s.cancellationReason,
                 count(ss),
                 sum(case when ss.status = BOOKED then 1 else 0 end))

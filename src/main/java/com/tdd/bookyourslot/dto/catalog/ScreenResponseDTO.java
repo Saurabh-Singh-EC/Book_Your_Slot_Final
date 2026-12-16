@@ -1,4 +1,4 @@
-package com.tdd.bookyourslot.dto.admin;
+package com.tdd.bookyourslot.dto.catalog;
 
 import com.tdd.bookyourslot.model.Screen;
 

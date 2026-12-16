@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.CreateShowtimeRequestDTO;
-import com.tdd.bookyourslot.dto.admin.ScheduledShowtimeResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.CreateShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.ScheduledShowtimeResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Movie;
 import com.tdd.bookyourslot.model.Screen;

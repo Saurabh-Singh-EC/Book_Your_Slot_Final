@@ -1,4 +1,4 @@
-package com.tdd.bookyourslot.dto;
+package com.tdd.bookyourslot.dto.booking;
 
 import com.tdd.bookyourslot.enumeration.BookingStatus;
 import com.tdd.bookyourslot.enumeration.CancelledBy;

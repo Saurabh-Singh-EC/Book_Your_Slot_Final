@@ -1,4 +1,4 @@
-package com.tdd.bookyourslot.dto;
+package com.tdd.bookyourslot.dto.notification;
 
 import com.tdd.bookyourslot.enumeration.NotificationType;
 import com.tdd.bookyourslot.model.Notification;

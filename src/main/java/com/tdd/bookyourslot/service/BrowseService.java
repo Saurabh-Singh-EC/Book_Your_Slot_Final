@@ -1,12 +1,12 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.browse.MovieDetailsResponseDTO;
-import com.tdd.bookyourslot.dto.browse.MovieResponseDTO;
-import com.tdd.bookyourslot.dto.browse.SeatMapResponseDTO.Row;
-import com.tdd.bookyourslot.dto.browse.SeatMapResponseDTO.SeatStatus;
-import com.tdd.bookyourslot.dto.browse.SeatMapResponseDTO.SeatView;
-import com.tdd.bookyourslot.dto.browse.SeatMapResponseDTO;
-import com.tdd.bookyourslot.dto.browse.ShowtimeResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.MovieDetailsResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.MovieResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.SeatMapResponseDTO.Row;
+import com.tdd.bookyourslot.dto.catalog.SeatMapResponseDTO.SeatStatus;
+import com.tdd.bookyourslot.dto.catalog.SeatMapResponseDTO.SeatView;
+import com.tdd.bookyourslot.dto.catalog.SeatMapResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.ShowtimeResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Movie;
 import com.tdd.bookyourslot.model.Seat;

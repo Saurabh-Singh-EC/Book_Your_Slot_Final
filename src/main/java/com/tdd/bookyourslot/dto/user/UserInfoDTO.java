@@ -1,4 +1,4 @@
-package com.tdd.bookyourslot.dto;
+package com.tdd.bookyourslot.dto.user;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;

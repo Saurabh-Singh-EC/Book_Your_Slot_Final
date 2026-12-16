@@ -1,7 +1,5 @@
-package com.tdd.bookyourslot.dto.admin;
+package com.tdd.bookyourslot.dto.catalog;
 
-import com.tdd.bookyourslot.dto.browse.MovieResponseDTO;
-import com.tdd.bookyourslot.dto.browse.ShowtimeResponseDTO;
 import com.tdd.bookyourslot.model.Showtime;
 
 /** A newly scheduled showtime and its movie. The showtime must have its movie and screen loaded. */

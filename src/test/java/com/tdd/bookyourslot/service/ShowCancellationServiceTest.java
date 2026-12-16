@@ -1,6 +1,6 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.admin.ShowCancellationResponseDTO;
+import com.tdd.bookyourslot.dto.booking.ShowCancellationResponseDTO;
 import com.tdd.bookyourslot.enumeration.BookingStatus;
 import com.tdd.bookyourslot.enumeration.CancelledBy;
 import com.tdd.bookyourslot.enumeration.ShowtimeStatus;

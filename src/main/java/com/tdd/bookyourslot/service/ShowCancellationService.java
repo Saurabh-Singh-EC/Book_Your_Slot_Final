@@ -1,6 +1,6 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.admin.ShowCancellationResponseDTO;
+import com.tdd.bookyourslot.dto.booking.ShowCancellationResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Booking;
 import com.tdd.bookyourslot.model.Showtime;

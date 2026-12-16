@@ -1,8 +1,8 @@
 package com.tdd.bookyourslot.controller;
 
-import com.tdd.bookyourslot.dto.BookSeatsRequestDTO;
-import com.tdd.bookyourslot.dto.CancelBookingRequestDTO;
 import com.tdd.bookyourslot.dto.HttpResponse;
+import com.tdd.bookyourslot.dto.booking.BookSeatsRequestDTO;
+import com.tdd.bookyourslot.dto.booking.CancelBookingRequestDTO;
 import com.tdd.bookyourslot.security.UserDetailsImpl;
 import com.tdd.bookyourslot.service.BookingService;
 import jakarta.validation.Valid;

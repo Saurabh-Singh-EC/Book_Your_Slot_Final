@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.CreateMovieRequestDTO;
-import com.tdd.bookyourslot.dto.browse.MovieResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.CreateMovieRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.MovieResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Movie;
 import com.tdd.bookyourslot.repository.MovieRepository;

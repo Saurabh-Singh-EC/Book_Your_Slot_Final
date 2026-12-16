@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.controller;
 
 import com.tdd.bookyourslot.dto.HttpResponse;
-import com.tdd.bookyourslot.dto.NotificationListResponseDTO;
+import com.tdd.bookyourslot.dto.notification.NotificationListResponseDTO;
 import com.tdd.bookyourslot.security.UserDetailsImpl;
 import com.tdd.bookyourslot.service.NotificationService;
 import org.springframework.http.ResponseEntity;

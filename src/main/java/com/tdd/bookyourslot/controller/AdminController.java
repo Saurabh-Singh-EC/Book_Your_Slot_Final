@@ -1,11 +1,11 @@
 package com.tdd.bookyourslot.controller;
 
-import com.tdd.bookyourslot.dto.CreateMovieRequestDTO;
-import com.tdd.bookyourslot.dto.CreateScreenRequestDTO;
-import com.tdd.bookyourslot.dto.CreateShowtimeRequestDTO;
 import com.tdd.bookyourslot.dto.HttpResponse;
-import com.tdd.bookyourslot.dto.admin.CancelShowtimeRequestDTO;
-import com.tdd.bookyourslot.dto.admin.ScheduledShowtimeResponseDTO;
+import com.tdd.bookyourslot.dto.booking.CancelShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.CreateMovieRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.CreateScreenRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.CreateShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.ScheduledShowtimeResponseDTO;
 import com.tdd.bookyourslot.service.MovieService;
 import com.tdd.bookyourslot.service.ScreenService;
 import com.tdd.bookyourslot.service.ShowCancellationService;

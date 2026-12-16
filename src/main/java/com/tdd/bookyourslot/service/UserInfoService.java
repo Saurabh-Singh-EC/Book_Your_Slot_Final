@@ -1,9 +1,9 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.ResetLoggedInUserPasswordRequestDTO;
-import com.tdd.bookyourslot.dto.ResetNotLoggedInUserPasswordDTO;
-import com.tdd.bookyourslot.dto.UserInfoDTO;
-import com.tdd.bookyourslot.dto.UserInfoRegisterDTO;
+import com.tdd.bookyourslot.dto.user.ResetLoggedInUserPasswordRequestDTO;
+import com.tdd.bookyourslot.dto.user.ResetNotLoggedInUserPasswordDTO;
+import com.tdd.bookyourslot.dto.user.UserInfoDTO;
+import com.tdd.bookyourslot.dto.user.UserInfoRegisterDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.ResetPassword;
 import com.tdd.bookyourslot.model.Role;
@@ -18,8 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
-import static com.tdd.bookyourslot.dto.UserDTOMapper.fromUserInfo;
-import static com.tdd.bookyourslot.dto.UserDTOMapper.fromUserInfoRegisterDTO;
+import static com.tdd.bookyourslot.dto.user.UserDTOMapper.fromUserInfo;
+import static com.tdd.bookyourslot.dto.user.UserDTOMapper.fromUserInfoRegisterDTO;
 import static com.tdd.bookyourslot.enumeration.RoleName.USER;
 
 @Service

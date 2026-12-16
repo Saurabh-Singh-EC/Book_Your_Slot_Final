@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.NotificationListResponseDTO;
-import com.tdd.bookyourslot.dto.NotificationResponseDTO;
+import com.tdd.bookyourslot.dto.notification.NotificationListResponseDTO;
+import com.tdd.bookyourslot.dto.notification.NotificationResponseDTO;
 import com.tdd.bookyourslot.enumeration.NotificationType;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Booking;

@@ -1,4 +1,4 @@
-package com.tdd.bookyourslot.dto.browse;
+package com.tdd.bookyourslot.dto.catalog;
 
 import java.util.List;
 

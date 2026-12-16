@@ -1,12 +1,12 @@
 package com.tdd.bookyourslot.integration;
 
-import com.tdd.bookyourslot.dto.CreateMovieRequestDTO;
-import com.tdd.bookyourslot.dto.CreateScreenRequestDTO;
-import com.tdd.bookyourslot.dto.CreateShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.CreateMovieRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.CreateScreenRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.CreateShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.MovieResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.ScreenResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.ShowtimeResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
-import com.tdd.bookyourslot.dto.browse.MovieResponseDTO;
-import com.tdd.bookyourslot.dto.admin.ScreenResponseDTO;
-import com.tdd.bookyourslot.dto.browse.ShowtimeResponseDTO;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import com.tdd.bookyourslot.model.Seat;
 import com.tdd.bookyourslot.repository.*;

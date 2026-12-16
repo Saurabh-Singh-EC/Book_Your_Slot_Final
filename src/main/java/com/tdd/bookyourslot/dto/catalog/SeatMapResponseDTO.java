@@ -1,4 +1,4 @@
-package com.tdd.bookyourslot.dto.browse;
+package com.tdd.bookyourslot.dto.catalog;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

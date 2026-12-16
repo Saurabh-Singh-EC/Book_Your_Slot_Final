@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.controller;
 
 import com.tdd.bookyourslot.dto.HttpResponse;
-import com.tdd.bookyourslot.dto.browse.MovieDetailsResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.MovieDetailsResponseDTO;
 import com.tdd.bookyourslot.service.BrowseService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;

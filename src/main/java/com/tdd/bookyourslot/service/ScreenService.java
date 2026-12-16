@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.CreateScreenRequestDTO;
-import com.tdd.bookyourslot.dto.admin.ScreenResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.CreateScreenRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.ScreenResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Screen;
 import com.tdd.bookyourslot.model.Seat;
@@ -14,8 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 
-import static com.tdd.bookyourslot.dto.CreateScreenRequestDTO.MAX_ROWS;
-import static com.tdd.bookyourslot.dto.CreateScreenRequestDTO.MAX_SEATS_PER_ROW;
+import static com.tdd.bookyourslot.dto.catalog.CreateScreenRequestDTO.MAX_ROWS;
+import static com.tdd.bookyourslot.dto.catalog.CreateScreenRequestDTO.MAX_SEATS_PER_ROW;
 
 @Service
 @Slf4j

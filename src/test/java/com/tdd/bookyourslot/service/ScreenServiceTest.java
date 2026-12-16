@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.CreateScreenRequestDTO;
-import com.tdd.bookyourslot.dto.admin.ScreenResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.CreateScreenRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.ScreenResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Screen;
 import com.tdd.bookyourslot.model.Seat;

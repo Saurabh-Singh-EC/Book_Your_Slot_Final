@@ -1,4 +1,4 @@
-package com.tdd.bookyourslot.dto;
+package com.tdd.bookyourslot.dto.catalog;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Future;

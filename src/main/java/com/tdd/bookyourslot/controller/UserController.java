@@ -1,12 +1,12 @@
 package com.tdd.bookyourslot.controller;
 
 import com.tdd.bookyourslot.dto.HttpResponse;
-import com.tdd.bookyourslot.dto.LoginRequestDTO;
-import com.tdd.bookyourslot.dto.RefreshTokenRequestDTO;
-import com.tdd.bookyourslot.dto.ResetLoggedInUserPasswordRequestDTO;
-import com.tdd.bookyourslot.dto.ResetNotLoggedInUserPasswordDTO;
-import com.tdd.bookyourslot.dto.ResetPasswordRequestDTO;
-import com.tdd.bookyourslot.dto.UserInfoRegisterDTO;
+import com.tdd.bookyourslot.dto.user.LoginRequestDTO;
+import com.tdd.bookyourslot.dto.user.RefreshTokenRequestDTO;
+import com.tdd.bookyourslot.dto.user.ResetLoggedInUserPasswordRequestDTO;
+import com.tdd.bookyourslot.dto.user.ResetNotLoggedInUserPasswordDTO;
+import com.tdd.bookyourslot.dto.user.ResetPasswordRequestDTO;
+import com.tdd.bookyourslot.dto.user.UserInfoRegisterDTO;
 import com.tdd.bookyourslot.security.Authenticator;
 import com.tdd.bookyourslot.security.TokenProvider;
 import com.tdd.bookyourslot.security.UserDetailsImpl;
@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
-import static com.tdd.bookyourslot.dto.UserDTOMapper.fromUserInfo;
+import static com.tdd.bookyourslot.dto.user.UserDTOMapper.fromUserInfo;
 import static com.tdd.bookyourslot.util.ResponseUtils.created;
 import static com.tdd.bookyourslot.util.ResponseUtils.ok;
 

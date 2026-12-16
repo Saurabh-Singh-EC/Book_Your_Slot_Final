@@ -1,8 +1,8 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.ResetLoggedInUserPasswordRequestDTO;
-import com.tdd.bookyourslot.dto.ResetNotLoggedInUserPasswordDTO;
-import com.tdd.bookyourslot.dto.UserInfoRegisterDTO;
+import com.tdd.bookyourslot.dto.user.ResetLoggedInUserPasswordRequestDTO;
+import com.tdd.bookyourslot.dto.user.ResetNotLoggedInUserPasswordDTO;
+import com.tdd.bookyourslot.dto.user.UserInfoRegisterDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.ResetPassword;
 import com.tdd.bookyourslot.model.Role;

@@ -1,4 +1,4 @@
-package com.tdd.bookyourslot.dto;
+package com.tdd.bookyourslot.dto.user;
 
 import com.tdd.bookyourslot.model.Role;
 import com.tdd.bookyourslot.model.UserInfo;
