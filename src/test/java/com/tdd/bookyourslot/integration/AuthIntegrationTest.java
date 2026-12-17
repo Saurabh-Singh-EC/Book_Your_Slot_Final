@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.*;
 
+import static com.tdd.bookyourslot.security.TokenProvider.AUDIENCE;
+import static com.tdd.bookyourslot.security.TokenProvider.ISSUER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -179,7 +181,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
         private String accessToken(String email, Instant expiresAt, String secret) {
             return JWT.create()
-                    .withIssuer("CODE_WITH_SRB_LLC")
+                    .withIssuer(ISSUER).withAudience(AUDIENCE)
                     .withSubject(email)
                     .withArrayClaim("authorities", new String[]{"USER:READ"})
                     .withExpiresAt(expiresAt)

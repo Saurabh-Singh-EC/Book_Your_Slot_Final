@@ -22,6 +22,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import java.util.Date;
 
+import static com.tdd.bookyourslot.security.TokenProvider.AUDIENCE;
+import static com.tdd.bookyourslot.security.TokenProvider.ISSUER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -72,13 +74,42 @@ class TokenProviderTest {
     void rejectsTokenSignedWithAnotherSecret() {
         // The secret that was used by mistake before the @Value typo was fixed.
         String forged = JWT.create()
-                .withIssuer("CODE_WITH_SRB_LLC")
+                .withIssuer(ISSUER).withAudience(AUDIENCE)
                 .withSubject("alice@test.com")
                 .withArrayClaim("authorities", new String[]{"ADMIN:DELETE"})
                 .sign(Algorithm.HMAC512("&{jwt.secret}"));
 
         assertThatThrownBy(() -> tokenProvider.verify(forged))
                 .isInstanceOf(SignatureVerificationException.class);
+    }
+
+    @Test
+    void rejectsTokenMeantForAnotherAudience() {
+        String forAnotherService = JWT.create()
+                .withIssuer(ISSUER)
+                .withAudience("another-service")
+                .withSubject("alice@test.com")
+                .withArrayClaim("authorities", new String[]{"USER:READ"})
+                .sign(Algorithm.HMAC512(SECRET));
+
+        assertThatThrownBy(() -> tokenProvider.verify(forAnotherService))
+                .isInstanceOf(InvalidClaimException.class)
+                .hasMessageContaining("aud");
+    }
+
+    @Test
+    void rejectsTokenFromAnotherIssuer() {
+        // Also covers tokens issued under the app's previous issuer name: their users log in again once.
+        String otherIssuer = JWT.create()
+                .withIssuer("another-issuer")
+                .withAudience(AUDIENCE)
+                .withSubject("alice@test.com")
+                .withArrayClaim("authorities", new String[]{"USER:READ"})
+                .sign(Algorithm.HMAC512(SECRET));
+
+        assertThatThrownBy(() -> tokenProvider.verify(otherIssuer))
+                .isInstanceOf(InvalidClaimException.class)
+                .hasMessageContaining("iss");
     }
 
     @Nested
@@ -112,7 +143,7 @@ class TokenProviderTest {
 
         @Test
         void tokenFromBeforeTokenVersionsCountsAsVersionZero() {
-            String legacy = JWT.create().withIssuer("CODE_WITH_SRB_LLC").withSubject("alice@test.com")
+            String legacy = JWT.create().withIssuer(ISSUER).withAudience(AUDIENCE).withSubject("alice@test.com")
                     .withArrayClaim("authorities", new String[]{"USER:READ"}).sign(Algorithm.HMAC512(SECRET));
 
             assertThat(provider.getAuthentication(provider.verify(legacy), new MockHttpServletRequest())).isNotNull();
@@ -163,13 +194,13 @@ class TokenProviderTest {
 
         @Test
         void expiredForgedMalformedOrUnmarkedTokensAreRefused() {
-            String expired = JWT.create().withIssuer("CODE_WITH_SRB_LLC").withSubject("alice@test.com")
+            String expired = JWT.create().withIssuer(ISSUER).withAudience(AUDIENCE).withSubject("alice@test.com")
                     .withClaim("token_use", "refresh").withExpiresAt(new Date(System.currentTimeMillis() - 1000))
                     .sign(Algorithm.HMAC512(SECRET));
-            String forged = JWT.create().withIssuer("CODE_WITH_SRB_LLC").withSubject("alice@test.com")
+            String forged = JWT.create().withIssuer(ISSUER).withAudience(AUDIENCE).withSubject("alice@test.com")
                     .withClaim("token_use", "refresh").sign(Algorithm.HMAC512("x".repeat(64)));
             // Refresh tokens issued before this endpoint existed carry no "token_use": log in again once.
-            String unmarked = JWT.create().withIssuer("CODE_WITH_SRB_LLC").withSubject("alice@test.com")
+            String unmarked = JWT.create().withIssuer(ISSUER).withAudience(AUDIENCE).withSubject("alice@test.com")
                     .sign(Algorithm.HMAC512(SECRET));
 
             for (String token : new String[]{expired, forged, "not-a-jwt", unmarked}) {

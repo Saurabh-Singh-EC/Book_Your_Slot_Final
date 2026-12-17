@@ -34,8 +34,10 @@ public class TokenProvider {
     // Marks refresh tokens, so an access token cannot be exchanged for new access tokens.
     private static final String TOKEN_USE = "token_use";
     private static final String REFRESH_USE = "refresh";
-    private static final String ISSUER = "CODE_WITH_SRB_LLC";
-    private static final String AUDIENCE = "BOOKING_MANAGEMENT_SERVICE";
+    /** Who issued the token: this application. */
+    public static final String ISSUER = "bookyourslot";
+    /** Who the token is for: this API. A token made for another service is refused here. */
+    public static final String AUDIENCE = "bookyourslot-api";
     private static final long ACCESS_TOKEN_EXPIRATION_TIME = 1_800_000;    // 30 minutes
     private static final long REFRESH_TOKEN_EXPIRATION_TIME = 432_000_000; // 5 days
     // HS512 needs a key of at least 512 bits (RFC 7518 §3.2).
@@ -87,12 +89,13 @@ public class TokenProvider {
     }
 
     /**
-     * Checks the signature, issuer and expiry of a token.
+     * Checks the signature, issuer, audience and expiry of a token.
      *
-     * @throws JWTVerificationException if the token is malformed, forged, expired or from another issuer
+     * @throws JWTVerificationException if the token is malformed, forged, expired, from another issuer or meant for
+     *                                  another audience
      */
     public DecodedJWT verify(String token) {
-        return JWT.require(HMAC512(secret)).withIssuer(ISSUER).build().verify(token);
+        return JWT.require(HMAC512(secret)).withIssuer(ISSUER).withAudience(AUDIENCE).build().verify(token);
     }
 
     /**

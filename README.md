@@ -64,8 +64,9 @@ docker compose up -d --build
 The API is at **http://localhost:9080** and MySQL at `localhost:3306`. Data is kept in the `mysql_data` volume
 across restarts. Stop with `docker compose down` (add `-v` to also delete the data).
 
-MySQL is pinned to 8.4. A `mysql_data` volume created by an earlier version of this project, which used
-`mysql:latest`, may come from a newer MySQL that 8.4 cannot open; recreate it once with `docker compose down -v`.
+MySQL is pinned to 8.4 and the app's database user is `bookyourslot`. A `mysql_data` volume created by an earlier
+version of this project does not match (it may come from a newer MySQL, which 8.4 cannot open, and MySQL creates
+its user only when a volume is new); recreate it once with `docker compose down -v`.
 
 The image only packages the jar that Maven built (in a pipeline: after the tests passed, so the image holds exactly
 the tested jar). It holds only a Java runtime and the app, and runs as a non-root user.
@@ -75,7 +76,7 @@ the tested jar). It holds only a Java runtime and the app, and runs as a non-roo
 ```bash
 docker compose up -d mysql
 set -a; source .env; set +a
-SPRING_PROFILES_ACTIVE=local DB_USERNAME=CodeWithSrb DB_PASSWORD=$MYSQL_PASSWORD ./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=local DB_USERNAME=bookyourslot DB_PASSWORD=$MYSQL_PASSWORD ./mvnw spring-boot:run
 ```
 
 The API is at **http://localhost:8080**. If that port is taken, add `SERVER_PORT=8081` (or any free port) in front

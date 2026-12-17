@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Value;
 import java.util.Date;
 import java.util.Map;
 
+import static com.tdd.bookyourslot.security.TokenProvider.AUDIENCE;
+import static com.tdd.bookyourslot.security.TokenProvider.ISSUER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Getting a new access token with the refresh token from login. */
@@ -74,10 +76,10 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void expiredUnknownUserOrGarbageTokensAre401AndAMissingTokenIs400() throws Exception {
-        String expired = JWT.create().withIssuer("CODE_WITH_SRB_LLC").withSubject(uniqueEmail())
+        String expired = JWT.create().withIssuer(ISSUER).withAudience(AUDIENCE).withSubject(uniqueEmail())
                 .withClaim("token_use", "refresh").withExpiresAt(new Date(System.currentTimeMillis() - 1000))
                 .sign(Algorithm.HMAC512(jwtSecret));
-        String unknownUser = JWT.create().withIssuer("CODE_WITH_SRB_LLC").withSubject(uniqueEmail())
+        String unknownUser = JWT.create().withIssuer(ISSUER).withAudience(AUDIENCE).withSubject(uniqueEmail())
                 .withClaim("token_use", "refresh").withExpiresAt(new Date(System.currentTimeMillis() + 60_000))
                 .sign(Algorithm.HMAC512(jwtSecret));
 
