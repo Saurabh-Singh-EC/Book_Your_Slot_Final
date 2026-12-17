@@ -1,7 +1,8 @@
 # Deployment notes: config per environment, images, Helm and Kubernetes
 
-Notes on how BookYourSlot will be configured and deployed to several environments (dev, UAT, prod).
-The files under `deploy/` described here are the **planned** layout; they are added step by step.
+Notes on how BookYourSlot is configured and deployed to several environments (local, UAT, prod; a cloud dev later).
+The Helm chart, the local kind cluster and its scripts exist (`deploy/`); UAT and prod are written but not deployed
+yet, and the CI/CD pipeline is still to come.
 
 ---
 
@@ -54,30 +55,32 @@ Spring profiles are used only for different **behaviour**, never for different e
 
 ---
 
-## 2. Planned project structure
+## 2. Project structure
 
 ```
 src/main/resources/
-├── application.yml              single app config with placeholders
-├── application-local.yml        laptop-only (SQL logging, debug)
-└── db/migration/                Flyway SQL migrations (V1__init.sql, …)
-Dockerfile                       multi-stage build, non-root user
-docker-compose.yaml + .env       quick laptop runs
+├── application.yml              one app config, placeholders for what differs per environment
+├── application-local.yml        laptop-only extras (SQL logging, debug)
+└── db/migration/                Flyway SQL migrations (V1__create_schema.sql, V2__seed_roles.sql)
+Dockerfile                       packages the Maven-built jar, non-root user
+docker-compose.yaml + .env       quick laptop runs, and the database for the local cluster
 deploy/
 ├── helm/bookyourslot/           the app chart
 │   ├── Chart.yaml
 │   ├── values.yaml              shared defaults
-│   ├── values-dev.yaml          only what differs in dev
+│   ├── values-local.yaml        kind on your machine (a future cloud dev gets values-dev.yaml)
 │   ├── values-uat.yaml          only what differs in UAT
 │   ├── values-prod.yaml         only what differs in prod
-│   └── templates/               deployment, service, configmap, ingress, _helpers
-├── helm/mysql/                  small MySQL chart (official mysql image) for non-prod
+│   ├── values.schema.json       checks every values file before deploying
+│   └── templates/               deployment, service, configmap, ingress, poddisruptionbudget, _helpers
 ├── kind/cluster.yaml            local cluster definition
 └── scripts/
-    ├── dev-up.sh                build, load, deploy dev
-    └── dev-down.sh              remove the dev environment
-.github/workflows/               CI (build, test, image) and CD (later)
+    ├── local-up.sh              build, load, deploy to the local cluster
+    └── local-down.sh            remove it (--cluster: delete the cluster)
 ```
+
+The database always runs **outside** Kubernetes: the docker compose MySQL locally, a managed database in the cloud.
+So there is no MySQL chart.
 
 Adding an environment means adding one values file, with no code change.
 
@@ -88,14 +91,14 @@ Adding an environment means adding one values file, with no code change.
 The **templates** describe *how* to deploy and are identical for every environment. A **values file holds what
 is different about one environment**:
 
-| Setting | dev | UAT | prod |
+| Setting | local | UAT | prod |
 |---|---|---|---|
-| Replicas | 1 | 2 | 3+ |
-| CPU / memory | small | medium | sized for real load |
-| Hostname | dev.… | uat.… | … |
-| Database | dev DB | UAT DB | prod DB |
-| App log level | DEBUG | INFO | WARN |
-| Secrets | dev secret | UAT secret | prod secret |
+| Replicas | 1 | 2 | 3 |
+| CPU / memory | small | default | larger |
+| Hostname | none (port-forward) | uat.… | … |
+| Database | compose MySQL on the host | managed UAT DB | managed prod DB |
+| App log level | DEBUG | INFO | INFO (root WARN) |
+| Secret `bookyourslot` | from `.env` | from a vault | from a vault |
 
 Benefits:
 
@@ -115,9 +118,9 @@ A values file is the **input to Helm**. A ConfigMap is one of Helm's **outputs**
 app-settings part of the values. Each environment still gets its **own** ConfigMap, in its own namespace:
 
 ```
-namespace bookyourslot-dev    ConfigMap bookyourslot-config  → DB_URL=…mysql-dev…,  APP_LOG_LEVEL=DEBUG
-namespace bookyourslot-uat    ConfigMap bookyourslot-config  → DB_URL=…mysql-uat…,  APP_LOG_LEVEL=INFO
-namespace bookyourslot-prod   ConfigMap bookyourslot-config  → DB_URL=…mysql-prod…, APP_LOG_LEVEL=WARN
+namespace bookyourslot-local   ConfigMap bookyourslot  → DB_URL=…host.docker.internal…, APP_LOG_LEVEL=DEBUG
+namespace bookyourslot-uat     ConfigMap bookyourslot  → DB_URL=…uat database…,         APP_LOG_LEVEL=INFO
+namespace bookyourslot-prod    ConfigMap bookyourslot  → DB_URL=…prod database…,        LOG_LEVEL=WARN
 ```
 
 **Why generate the ConfigMap from the values file instead of hand-writing one per environment:**
@@ -135,89 +138,44 @@ Hand-written ConfigMaps make sense when a separate platform team owns environmen
 
 ---
 
-## 4. Example: dev
+## 4. Example: local
 
-### `application.yml` (in the image, same for all environments)
+The pieces, all in the repository:
 
-```yaml
-spring:
-  datasource:
-    url: ${DB_URL}                       # from the ConfigMap
-    username: ${DB_USERNAME}             # from the ConfigMap
-    password: ${DB_PASSWORD}             # from the Secret
-    hikari:
-      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 5
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate                 # Flyway owns the schema
-  flyway:
-    enabled: true
-server:
-  port: ${SERVER_PORT:8080}
-  shutdown: graceful
-logging:
-  level:
-    root: ${LOG_LEVEL:INFO}
-    com.tdd.bookyourslot: ${APP_LOG_LEVEL:INFO}
-app:
-  admin-email: ${ADMIN_EMAIL:}
-jwt:
-  secret: ${JWT_SECRET}                  # from the Secret; app will not start without it
-```
-
-### `values.yaml` (shared defaults)
+- `src/main/resources/application.yml`: in the image, the same for every environment. Placeholders such as
+  `${DB_URL}` and `${JWT_SECRET}` mark what each environment supplies.
+- `deploy/helm/bookyourslot/values.yaml`: shared defaults (replicas, resources, probes, settings such as
+  `DB_POOL_SIZE: "10"`, `LOG_LEVEL: INFO`, the Secret name `bookyourslot`).
+- `deploy/helm/bookyourslot/values-local.yaml`: only what differs locally:
 
 ```yaml
-image:
-  repository: <registry>/bookyourslot
-  tag: ""                       # CI sets this to the commit, e.g. 02e3837
-replicaCount: 1
-resources:
-  requests: { cpu: 250m, memory: 512Mi }
-  limits:   { memory: 768Mi }
-ingress:
-  enabled: true
-  host: ""
-config:                         # becomes the ConfigMap
-  SERVER_PORT: "8080"
-  LOG_LEVEL: INFO
-  APP_LOG_LEVEL: INFO
-  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
-secrets:
-  existingSecret: ""            # name of a Secret already in the cluster
-```
-
-### `values-dev.yaml` (only what differs in dev)
-
-```yaml
-replicaCount: 1
-resources:
-  requests: { cpu: 100m, memory: 384Mi }
-ingress:
-  host: dev.bookyourslot.example.com
 config:
-  DB_URL: jdbc:mysql://mysql-dev:3306/bookyourslot
-  DB_USERNAME: bookyourslot_app
+  DB_URL: jdbc:mysql://host.docker.internal:3306/BookYourSlot
+  DB_USERNAME: bookyourslot
   APP_LOG_LEVEL: DEBUG
-  ADMIN_EMAIL: dev-admin@yourcompany.com
-secrets:
-  existingSecret: bookyourslot-dev
+  ADMIN_EMAIL: e2e-admin@bookyourslot.local
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    memory: 768Mi
 ```
 
-### What Helm generates for dev
+### What Helm generates for local (shortened)
 
 ```yaml
 kind: ConfigMap
-metadata: { name: bookyourslot-config }
+metadata: { name: bookyourslot }
 data:
-  SERVER_PORT: "8080"
-  LOG_LEVEL: INFO
-  APP_LOG_LEVEL: DEBUG                 # overridden by values-dev.yaml
+  ADMIN_EMAIL: "e2e-admin@bookyourslot.local"
+  APP_LOG_LEVEL: "DEBUG"                  # from values-local.yaml
+  DB_CONNECTION_TIMEOUT: "5000"           # from values.yaml
+  DB_POOL_SIZE: "10"
+  DB_URL: "jdbc:mysql://host.docker.internal:3306/BookYourSlot"
+  DB_USERNAME: "bookyourslot"
   JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
-  DB_URL: jdbc:mysql://mysql-dev:3306/bookyourslot
-  DB_USERNAME: bookyourslot_app
-  ADMIN_EMAIL: dev-admin@yourcompany.com
+  LOG_LEVEL: "INFO"
 ---
 kind: Deployment
 spec:
@@ -225,21 +183,28 @@ spec:
   template:
     spec:
       containers:
-        - image: <registry>/bookyourslot:02e3837
-          resources: { requests: { cpu: 100m, memory: 384Mi } }
+        - image: "bookyourslot:<commit>"
           envFrom:
-            - configMapRef: { name: bookyourslot-config }
-            - secretRef:    { name: bookyourslot-dev }
+            - configMapRef: { name: bookyourslot }
+            - secretRef:    { name: bookyourslot }
 ```
 
-Secret `bookyourslot-dev` is created **once in the cluster**, not in git:
-`DB_PASSWORD`, `JWT_SECRET` (each environment has its own JWT secret, so a UAT token never works in prod).
+The Secret `bookyourslot` (`DB_PASSWORD`, `JWT_SECRET`) is created in the namespace outside the chart: locally by
+`local-up.sh` from `.env`, in the cloud from a vault. Each environment has its own, in its own namespace, so a
+UAT token never works in prod.
+
+See the real ones on a running cluster:
+
+```bash
+kubectl --context kind-bookyourslot -n bookyourslot-local get configmap bookyourslot -o yaml
+helm get manifest bookyourslot --kube-context kind-bookyourslot -n bookyourslot-local
+```
 
 ### How one value travels
 
 ```
 values.yaml          APP_LOG_LEVEL: INFO
-values-dev.yaml      APP_LOG_LEVEL: DEBUG      ← later file wins
+values-local.yaml    APP_LOG_LEVEL: DEBUG      ← later file wins
         │ helm
 ConfigMap            APP_LOG_LEVEL=DEBUG
         │ envFrom (resolved by the kubelet when the container starts)
@@ -253,12 +218,12 @@ application.yml      com.tdd.bookyourslot: ${APP_LOG_LEVEL:INFO}  →  DEBUG
 ## 5. Environment variables: the chain in one picture
 
 ```
-values-dev.yaml ──Helm──► ConfigMap "bookyourslot-config"  (DB_URL=…, LOG_LEVEL=…)
-                ──Helm──► Deployment:
-                            envFrom:
-                              - configMapRef: bookyourslot-config   ← a reference, not the values
-                              - secretRef:    bookyourslot-dev      ← a reference
-(created separately) ───► Secret "bookyourslot-dev" (JWT_SECRET, DB_PASSWORD)
+values-<env>.yaml ──Helm──► ConfigMap "bookyourslot"  (DB_URL=…, LOG_LEVEL=…)
+                  ──Helm──► Deployment:
+                              envFrom:
+                                - configMapRef: bookyourslot   ← a reference, not the values
+                                - secretRef:    bookyourslot   ← a reference
+(created separately) ─────► Secret "bookyourslot" (JWT_SECRET, DB_PASSWORD)
 
 Pod starts ──► kubelet reads ConfigMap + Secret ──► real env variables in the container
            ──► Spring reads env ──► fills ${DB_URL}, ${JWT_SECRET} … in application.yml
@@ -268,8 +233,8 @@ Pod starts ──► kubelet reads ConfigMap + Secret ──► real env variabl
 - Container environment variables fill those slots.
 - The Deployment says *where* the env variables come from; it does not contain the values.
 - The ConfigMap (generated by Helm) and the Secret (created separately) hold the values.
-- Values are read **once, at container start**. The chart puts a checksum of the config on the pods, so a
-  config change rolls out new pods automatically.
+- Values are read **once, at container start**. The chart puts a checksum of the settings on the pods, so a
+  settings change rolls out new pods automatically.
 - Spring also maps env names directly (`SPRING_DATASOURCE_URL` → `spring.datasource.url`), but explicit
   placeholders document every expected setting in one place with short names.
 
@@ -280,7 +245,7 @@ Pod starts ──► kubelet reads ConfigMap + Secret ──► real env variabl
 ```
  Java code ──(1) Maven──► app.jar ──(2) docker build──► image ──(3) store──► image store / registry
                                                                                   │
- values-dev.yaml ─┐                                                               │ (6) node pulls image
+ values-<env>.yaml ┐                                                              │ (6) node pulls image
                   ├─(4) Helm renders──► Kubernetes YAML ──(5) sent to cluster──► Kubernetes
  chart templates ─┘                                                               │
                                                                      (7) runs container in a pod
@@ -314,7 +279,7 @@ ENTRYPOINT ["java","-jar","/app/app.jar"]   # what runs on start
 | Where | How | When |
 |---|---|---|
 | Local Docker image store | `docker build` puts it there; `docker images` lists it | always |
-| Inside kind | `kind load docker-image bookyourslot:dev` | local dev |
+| Inside kind | `kind load docker-image bookyourslot:<commit>` | the local cluster (`local-up.sh`) |
 | Registry (ghcr.io) | `docker push ghcr.io/<owner>/bookyourslot:<commit>` | with CI |
 
 A registry is "GitHub for images": versioned, shared storage that any cluster can pull from.
@@ -327,18 +292,18 @@ ConfigMap (settings), Service (stable internal address), Secret references.
 Helm is a **template engine plus installer** for that YAML:
 
 ```yaml
-# template (written once)                 # values-dev.yaml          # produced for dev
+# template (written once)                 # values-local.yaml        # produced for local
 replicas: {{ .Values.replicaCount }}  +   replicaCount: 1       ──►   replicas: 1
 ```
 
 - **Chart:** folder of templates + default values.
-- **Release:** one installation, e.g. `bookyourslot` in namespace `bookyourslot-dev`. Helm records every
+- **Release:** one installation, e.g. `bookyourslot` in namespace `bookyourslot-local`. Helm records every
   release version; `helm rollback bookyourslot 3` restores a previous state.
 - `helm template …` shows the generated YAML without installing anything.
 
 ### 5. Send it to the cluster
 
-`helm upgrade --install bookyourslot deploy/helm/bookyourslot -n bookyourslot-dev -f values-dev.yaml`
+`helm upgrade --install bookyourslot deploy/helm/bookyourslot -n bookyourslot-local -f deploy/helm/bookyourslot/values-local.yaml --set image.tag=<commit>`
 
 1. Renders templates with the dev values into plain YAML.
 2. Sends it to the cluster's **API server** (address in `~/.kube/config`; kind sets it up).
@@ -387,14 +352,14 @@ Spring Boot starts      →  reads env → connects to MySQL → Flyway migrates
 |---|---|---|
 | Registry | a local registry container, or none (`kind load`) | ghcr.io (free), Docker Hub, ECR, Artifact Registry |
 | Kubernetes | kind, Docker Desktop Kubernetes, k3d, minikube | EKS, GKE, AKS, DigitalOcean (paid) |
-| MySQL | in the cluster, one per environment | managed DB: RDS, Cloud SQL (backups, failover) |
+| MySQL | outside the cluster: the docker compose MySQL | managed DB per environment: RDS, Cloud SQL, Azure (backups, failover) |
 
 - Environments do not need separate clusters: one cluster with three **namespaces** is enough to start.
   Companies usually give prod its own cluster.
 - **GitHub cannot reach a laptop cluster.** CI (build, test, push) runs on GitHub Actions; deploying needs
   either **pull-based GitOps** (Argo CD inside the cluster watches git) or a **self-hosted runner** / Jenkins.
-- Moving to the cloud later: create a managed cluster, install Argo CD there, point prod's `DB_URL` at a
-  managed DB. App, image, chart and pipeline stay the same.
+- Moving to the cloud later: create a managed cluster and managed databases, point each environment's `DB_URL` at
+  its database. App, image and chart stay the same.
 
 ### What kind is
 
@@ -402,10 +367,11 @@ Spring Boot starts      →  reads env → connects to MySQL → Flyway migrates
 
 ```
 Mac
+├── MySQL (docker compose)  ◄────────────────── host.docker.internal:3306
 └── Docker Desktop
     └── container "bookyourslot-control-plane"   ← the Kubernetes node
         ├── Kubernetes (API server, scheduler, …)
-        └── pods: bookyourslot app, mysql
+        └── namespace bookyourslot-local: the app pod, its Service, ConfigMap and Secret
 ```
 
 - Real, standard Kubernetes; the same charts work in the cloud.
@@ -418,45 +384,38 @@ k3d (runs k3s, a lighter non-standard edition).
 
 ---
 
-## 8. Running dev locally (planned)
+## 8. Running locally on Kubernetes
 
-One-time setup:
-
-```bash
-brew install kind helm
-kind create cluster --name bookyourslot --config deploy/kind/cluster.yaml
-```
-
-Deploy dev (`./deploy/scripts/dev-up.sh` does exactly this):
+One-time setup: `brew install kind helm` (kubectl comes with Docker Desktop). Then:
 
 ```bash
-docker build -t bookyourslot:dev .
-kind load docker-image bookyourslot:dev --name bookyourslot
-kubectl create namespace bookyourslot-dev                         # first time only
-kubectl -n bookyourslot-dev create secret generic bookyourslot-dev \
-  --from-literal=JWT_SECRET=… --from-literal=DB_PASSWORD=…        # from .env, never in git
-helm upgrade --install mysql deploy/helm/mysql \
-  -n bookyourslot-dev -f deploy/helm/mysql/values-dev.yaml
-helm upgrade --install bookyourslot deploy/helm/bookyourslot \
-  -n bookyourslot-dev -f deploy/helm/bookyourslot/values-dev.yaml --set image.tag=dev
-kubectl -n bookyourslot-dev rollout status deploy/bookyourslot
-```
-
-Reach and inspect it:
-
-```bash
-kubectl -n bookyourslot-dev port-forward svc/bookyourslot 9081:80
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+docker compose up -d mysql               # the database stays outside the cluster
+./deploy/scripts/local-up.sh             # build, load and deploy; creates the cluster the first time
+kubectl --context kind-bookyourslot -n bookyourslot-local port-forward svc/bookyourslot 9081:80
 curl http://localhost:9081/api/v1/movies
-kubectl -n bookyourslot-dev get pods
-kubectl -n bookyourslot-dev logs deploy/bookyourslot
-kubectl -n bookyourslot-dev get configmap bookyourslot-config -o yaml
+./deploy/scripts/local-down.sh           # remove the app; --cluster deletes the cluster too
 ```
 
-Ports: 8080 is taken by another local service, 9080 is docker compose, 9081 is the dev cluster.
+`local-up.sh` does, in order: check the prerequisites (tools, `.env`, MySQL on port 3306); create the cluster from
+`deploy/kind/cluster.yaml` if missing, keeping your default kubectl context; `./mvnw package`; `docker build` tagged
+with the commit (plus `-dirty` with uncommitted changes); `kind load docker-image`; create the namespace and the
+Secret `bookyourslot` from `.env`; `helm upgrade --install … -f values-local.yaml --wait`. Every command names the
+kind context, so no other cluster is touched.
 
-Tear down: `./deploy/scripts/dev-down.sh`, or `kind delete cluster --name bookyourslot`.
+Inside the cluster the app reaches the MySQL on the host at `host.docker.internal:3306`.
 
-UAT on the same cluster: the same commands with `-n bookyourslot-uat -f values-uat.yaml`.
+Ports: 8080 is taken by another local service, 9080 is docker compose, 9081 is the local cluster.
+
+**Verified on the cluster (2026-12-17):**
+
+| Test | Result |
+|---|---|
+| Deploy from scratch | ready in 78s |
+| E2E suite through port-forward | 54/54 |
+| Delete the pod (self-healing) | replacement ready in 13s |
+| Stop MySQL | not ready after 6s, removed from the Service, no restart; ready again 7s after MySQL returned |
+| Rolling update while an in-cluster client sends requests | 595/595 requests succeeded |
 
 ### Later, with CI/CD
 
@@ -504,15 +463,16 @@ means **adding a pipeline file and changing configuration**, not rewriting the a
    Deploy prod   helm upgrade -f values-prod.yaml …                          approval + change window
 ```
 
-GitLab example, showing how thin the pipeline file is:
+GitLab example (sketch): each step calls Maven, Docker or Helm directly; the chart and values do the real work.
 
 ```yaml
 stages: [test, build, deploy-dev, deploy-uat, deploy-prod]
+variables: { IMAGE: $REGISTRY/bookyourslot:$CI_COMMIT_SHORT_SHA, CHART: deploy/helm/bookyourslot }
 test:        { stage: test,  script: ./mvnw verify }
-build:       { stage: build, script: ./deploy/scripts/build-push.sh $CI_COMMIT_SHORT_SHA }
-deploy-dev:  { stage: deploy-dev,  script: ./deploy/scripts/deploy.sh dev  $CI_COMMIT_SHORT_SHA, environment: dev }
-deploy-uat:  { stage: deploy-uat,  script: ./deploy/scripts/deploy.sh uat  $CI_COMMIT_SHORT_SHA, environment: uat,  when: manual }
-deploy-prod: { stage: deploy-prod, script: ./deploy/scripts/deploy.sh prod $CI_COMMIT_SHORT_SHA, environment: prod, when: manual }
+build:       { stage: build, script: ./mvnw package -DskipTests && docker build -t $IMAGE . && docker push $IMAGE }
+deploy-dev:  { stage: deploy-dev,  environment: dev,  script: helm upgrade --install bookyourslot $CHART -n bookyourslot-dev  -f $CHART/values-dev.yaml  --set image.tag=$CI_COMMIT_SHORT_SHA --wait }
+deploy-uat:  { stage: deploy-uat,  environment: uat,  when: manual, script: helm upgrade --install bookyourslot $CHART -n bookyourslot-uat  -f $CHART/values-uat.yaml  --set image.tag=$CI_COMMIT_SHORT_SHA --wait }
+deploy-prod: { stage: deploy-prod, environment: prod, when: manual, script: helm upgrade --install bookyourslot $CHART -n bookyourslot-prod -f $CHART/values-prod.yaml --set image.tag=$CI_COMMIT_SHORT_SHA --wait }
 ```
 
 Two standard ways to deploy, both reusing the same chart and values:
@@ -538,16 +498,13 @@ the cluster); prod always uses a managed DB with backups and high availability.
 
 ## 10. Why `.sh` scripts?
 
-Not strictly required. Their benefit: **the same steps written once, used by people and by any pipeline.**
+`deploy/scripts/local-up.sh` and `local-down.sh` are a **local convenience only**: they bundle the steps that only
+make sense on a laptop (create a kind cluster, `kind load` instead of a registry, the Secret from `.env`,
+port-forward) into one repeatable command, so nobody has to remember eight steps in the right order.
 
-- Deploying is several commands in a fixed order with exact flags; a script removes mistakes such as a wrong
-  namespace or a forgotten `-f values-dev.yaml`.
-- Without scripts the pipeline holds its own copy of the commands, which drifts from what people run, and
-  pipeline YAML can only be tested by pushing and waiting.
-- Changing CI tools means rewriting a short pipeline file, not the deployment logic.
-
-Planned scripts, kept small: `build-push.sh` (build and tag the image), `deploy.sh <env> <tag>` (Helm deploy with
-that environment's values), `dev-up.sh` / `dev-down.sh` (local convenience). A Makefile does the same job.
+A CI/CD pipeline does **not** run them. Its steps differ (push to a registry, secrets from a vault, approvals) and
+are written in the pipeline file itself, calling Maven, Docker and Helm directly. What local runs and the pipeline
+share is everything that matters: the Maven build and tests, the Dockerfile, the Helm chart and its values files.
 
 ---
 
@@ -764,11 +721,18 @@ The app behaves exactly as before: same features, same API, and the same local c
    by running old and new side by side. (done)
 
 Done alongside: an end-to-end test suite (REST Assured, `./mvnw verify -Pe2e -De2e.baseUrl=…`) that runs against
-any deployment; in CD it becomes the smoke test after each deploy to dev and UAT.
+any deployment; in CD it becomes the smoke test after each deploy to dev and UAT. Also: requests fail after 5s
+instead of 30s when no database connection is available (`DB_CONNECTION_TIMEOUT`).
+
+**Phase 1, Kubernetes (done):**
+
+1. Helm chart for the app with values for local, UAT and prod; the database stays outside Kubernetes.
+2. Local kind cluster with `local-up.sh` / `local-down.sh`, verified with the e2e suite, self-healing, a database
+   outage and a zero-downtime update.
 
 **Then:**
 
-- Helm charts: the app plus MySQL, with values files for dev, UAT and prod.
-- A local kind cluster and the dev scripts.
-- CI with GitHub Actions and ghcr.io.
-- CD with Argo CD, then UAT and prod.
+- CI: build, test, image, push to a registry (e.g. GitHub Actions or GitLab and ghcr.io or Artifactory).
+- CD: a cloud cluster with dev, UAT and prod, managed databases, secrets from a vault, the e2e suite as smoke test.
+- Remaining audit items: Spring Security's resource-server JWT support, RFC 9457 error responses, 503 when the
+  database is unavailable.

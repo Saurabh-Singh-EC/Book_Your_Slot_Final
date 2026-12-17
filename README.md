@@ -15,6 +15,9 @@ Built with Spring Boot 4.2, Java 21, Spring Security (JWT), JPA/Hibernate and My
 - [Business rules](#business-rules)
 - [Tests](#tests)
 - [Configuration](#configuration)
+- [Health checks and shutdown](#health-checks-and-shutdown)
+- [Database migrations](#database-migrations)
+- [Deployment](#deployment)
 - [Project structure](#project-structure)
 - [Known limitations](#known-limitations)
 
@@ -89,6 +92,10 @@ database tables (see [Database migrations](#database-migrations)).
 
 > A database created by a version before migrations were added does not match; recreate it once with
 > `docker compose down -v`.
+
+### 2c. Or run it on a local Kubernetes cluster
+
+See [Deployment](#deployment): the same Helm chart as UAT and prod, on a kind cluster on your machine.
 
 ## First steps: create an admin and a show
 
@@ -319,6 +326,44 @@ To change the schema, add the next file, e.g. `V3__add_ticket_price.sql`, and ch
 - Keep changes backward compatible with the running version (add, migrate data, and drop only in a later
   release), so a rolling update never breaks the old pods.
 
+## Deployment
+
+The app is deployed with the Helm chart in `deploy/helm/bookyourslot`: `values.yaml` holds the shared defaults and
+each `values-<environment>.yaml` only what differs. Settings reach the app through a ConfigMap; `DB_PASSWORD` and
+`JWT_SECRET` come from a Secret named `bookyourslot`, created in the environment's namespace outside the chart.
+The database always runs outside Kubernetes. Background and decisions: [docs/deployment-notes.md](docs/deployment-notes.md).
+
+| Environment | Values file | Status |
+|---|---|---|
+| local (kind on your machine) | `values-local.yaml` | runs with the scripts below |
+| UAT, prod | `values-uat.yaml`, `values-prod.yaml` | written; `example.com` placeholders until the registry, databases and hostnames exist |
+
+### Run on local Kubernetes
+
+Needs Docker, [kind](https://kind.sigs.k8s.io/), [helm](https://helm.sh/) and kubectl (`brew install kind helm`;
+kubectl comes with Docker Desktop), Java 21 and a filled-in `.env`.
+
+```bash
+docker compose up -d mysql               # the database stays outside the cluster
+./deploy/scripts/local-up.sh             # builds, loads and deploys; creates the cluster the first time
+kubectl --context kind-bookyourslot -n bookyourslot-local port-forward svc/bookyourslot 9081:80
+```
+
+The API is at **http://localhost:9081**. `local-up.sh` can run again after a change: it rebuilds and redeploys.
+Inside the cluster the app reaches the compose MySQL at `host.docker.internal:3306`.
+
+```bash
+kubectl --context kind-bookyourslot -n bookyourslot-local get pods
+kubectl --context kind-bookyourslot -n bookyourslot-local logs deploy/bookyourslot
+kubectl --context kind-bookyourslot -n bookyourslot-local get configmap bookyourslot -o yaml
+./mvnw verify -Pe2e -De2e.baseUrl=http://localhost:9081   # end-to-end tests against the cluster
+./deploy/scripts/local-down.sh             # remove the app (add --cluster to delete the cluster too)
+```
+
+`values-local.yaml` already sets `ADMIN_EMAIL` to the end-to-end tests' admin. On a new cluster the first
+end-to-end run registers that account and stops; promote it with
+`kubectl --context kind-bookyourslot -n bookyourslot-local rollout restart deploy/bookyourslot`, then run again.
+
 ## Project structure
 
 ```
@@ -336,7 +381,8 @@ src/main/java/com/tdd/bookyourslot
 └── util/          response helpers
 ```
 
-Tests mirror this layout; `integration/` holds the tests that run against MySQL.
+Tests mirror this layout; `integration/` holds the tests that run against MySQL and `e2e/` those that call a
+running deployment. Deployment files live in `deploy/` (Helm chart, kind cluster, local scripts).
 
 ## Known limitations
 
