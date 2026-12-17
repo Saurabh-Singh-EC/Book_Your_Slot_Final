@@ -41,7 +41,6 @@ public class ShowSeat {
     @Column(nullable = false, length = 20)
     private ShowSeatStatus status = ShowSeatStatus.AVAILABLE;
 
-    /** The confirmed booking holding this seat; null while the seat is available. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "fk_booking_id")
     private Booking booking;

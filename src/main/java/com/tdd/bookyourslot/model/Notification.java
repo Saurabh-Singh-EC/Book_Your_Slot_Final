@@ -7,7 +7,6 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-/** A message for a user, shown in the app (e.g. "the cinema cancelled your show"). */
 @Getter
 @NoArgsConstructor
 @Entity
@@ -32,7 +31,6 @@ public class Notification {
     @Column(nullable = false, length = 1000)
     private String message;
 
-    /** The booking the message is about, if any. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "fk_booking_id")
     private Booking booking;
@@ -40,7 +38,6 @@ public class Notification {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    /** When the user marked it read; null while unread. */
     @Column(name = "read_at")
     private LocalDateTime readAt;
 

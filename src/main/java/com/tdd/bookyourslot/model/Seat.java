@@ -5,7 +5,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** A physical seat in a screen, e.g. row "C", number 7. */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -36,7 +35,6 @@ public class Seat {
         this.seatNumber = seatNumber;
     }
 
-    /** Human-readable label, e.g. "C7". */
     public String getLabel() {
         return rowLabel + seatNumber;
     }

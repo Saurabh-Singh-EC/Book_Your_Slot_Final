@@ -16,7 +16,6 @@ import java.util.concurrent.Future;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 
-/** Booking seats, the booking rules, viewing and cancelling bookings, and simultaneous bookings. */
 class BookingE2E extends E2ESupport {
 
     private long movieId;

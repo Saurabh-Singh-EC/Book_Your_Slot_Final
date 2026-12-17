@@ -5,7 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Forgotten password, step 3: the key from the reset link and the new password. */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

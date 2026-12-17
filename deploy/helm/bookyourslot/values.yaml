@@ -1,20 +1,18 @@
-# Defaults shared by every environment. Each values-<env>.yaml holds only what differs there.
-# Deploy: helm upgrade --install bookyourslot deploy/helm/bookyourslot -n <namespace> \
-#           -f deploy/helm/bookyourslot/values-<env>.yaml --set image.tag=<tag>
+# Shared defaults; each values-<env>.yaml holds only what differs. Deploy with:
+#   helm upgrade --install bookyourslot deploy/helm/bookyourslot -n <namespace> -f <values-env.yaml> --set image.tag=<tag>
 
 replicaCount: 1
 
 image:
   repository: bookyourslot
-  # Required, set at deploy time (--set image.tag=...): in a pipeline the git commit, so every deploy is traceable.
+  # Required, set at deploy time: the git commit in a pipeline.
   tag: ""
   pullPolicy: IfNotPresent
 
-# For a private registry: names of existing docker-registry Secrets.
+# For a private registry.
 imagePullSecrets: []
 
-# Settings the app reads as environment variables (src/main/resources/application.yml), rendered into a ConfigMap.
-# Values must be strings. Never put passwords here: they belong in the Secret below.
+# Environment variables for the app, rendered into a ConfigMap. Strings only; never passwords.
 config:
   DB_URL: ""          # required
   DB_USERNAME: ""     # required
@@ -23,13 +21,13 @@ config:
   LOG_LEVEL: INFO
   APP_LOG_LEVEL: INFO
   ADMIN_EMAIL: ""
-  # Lets the JVM use 75% of the container's memory limit for its heap.
+  # Heap = 75% of the container's memory limit.
   JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
 
-# An existing Secret in the namespace with the keys DB_PASSWORD and JWT_SECRET. It is created outside this chart
-# (from a vault, or by hand), so secret values never appear in git or in Helm's release history.
+# An existing Secret in the release namespace with DB_PASSWORD and JWT_SECRET, created outside the chart so
+# secrets never reach git or Helm. Each environment has its own, in its own namespace.
 secret:
-  name: ""            # required
+  name: bookyourslot
 
 resources:
   requests:
@@ -41,8 +39,7 @@ resources:
 service:
   port: 80
 
-# Health checks against the endpoints added in Phase 0 step 3. The startup probe gives the app time to start and
-# run its database migrations before liveness is checked.
+# The startup probe gives the app time to start and migrate the database before liveness is checked.
 probes:
   startup:
     periodSeconds: 3
@@ -55,11 +52,10 @@ probes:
     timeoutSeconds: 3
     failureThreshold: 2
 
-# Seconds Kubernetes waits after asking a pod to stop. Covers the preStop pause (5s) plus graceful shutdown (20s).
+# Covers the preStop pause (5s) plus graceful shutdown (20s).
 terminationGracePeriodSeconds: 30
 
-# During planned maintenance (node upgrades, scale-down), Kubernetes stops at most maxUnavailable pods at a time and
-# waits for their replacements to be ready. Enable it where the app runs 2 or more replicas.
+# Planned maintenance stops at most maxUnavailable pods at a time. Enable it with 2 or more replicas.
 podDisruptionBudget:
   enabled: false
   maxUnavailable: 1

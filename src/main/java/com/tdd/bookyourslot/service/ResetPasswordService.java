@@ -32,7 +32,6 @@ public class ResetPasswordService {
         this.clock = clock;
     }
 
-    /** Replaces any existing link for the email with a new one, valid for {@link #LINK_VALIDITY}. Returns its URL. */
     @Transactional
     public String createResetLink(String email) {
         deleteLinksOf(email);

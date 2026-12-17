@@ -7,7 +7,6 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/** A password reset link sent to an email address, valid until {@link #expiresAt}. */
 @Getter
 @Setter
 @NoArgsConstructor

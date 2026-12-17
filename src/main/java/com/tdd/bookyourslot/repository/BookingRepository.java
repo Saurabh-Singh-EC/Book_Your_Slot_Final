@@ -12,7 +12,6 @@ import java.util.Optional;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
-    /** The user's bookings, newest first, with showtime, movie and screen loaded. */
     @Query("select b from Booking b join fetch b.showtime s join fetch s.movie join fetch s.screen " +
             "where b.user.id = :userId order by b.createdAt desc, b.id desc")
     List<Booking> findAllByUserIdNewestFirst(@Param("userId") int userId);

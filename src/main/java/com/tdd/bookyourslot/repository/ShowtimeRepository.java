@@ -22,14 +22,12 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
                               @Param("start") LocalDateTime start,
                               @Param("end") LocalDateTime end);
 
-    /** The movie's scheduled showtimes starting after {@code now}, earliest first, with their screen loaded. */
     @Query("select s from Showtime s join fetch s.screen " +
             "where s.movie.id = :movieId and s.startTime > :now " +
             "and s.status = SCHEDULED " +
             "order by s.startTime, s.screen.name")
     List<Showtime> findUpcomingByMovieId(@Param("movieId") Long movieId, @Param("now") LocalDateTime now);
 
-    /** The showtime with its movie and screen loaded. */
     @Query("select s from Showtime s join fetch s.movie join fetch s.screen where s.id = :id")
     Optional<Showtime> findWithMovieAndScreenById(@Param("id") Long id);
 
@@ -50,7 +48,6 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
     @Query("select s from Showtime s where s.id = :id")
     Optional<Showtime> findByIdForUpdate(@Param("id") Long id);
 
-    /** Showtimes starting after {@code now}, scheduled or cancelled, with seat counts, earliest first. */
     @Query("""
             select new com.tdd.bookyourslot.dto.catalog.AdminShowtimeResponseDTO(
                 s.id, m.id, m.title, sc.id, sc.name, s.startTime, s.endTime, s.price, s.status, s.cancellationReason,

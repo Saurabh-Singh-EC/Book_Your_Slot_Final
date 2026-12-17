@@ -1,6 +1,6 @@
 services:
   mysql:
-    # The MySQL line the tests use (8.4 LTS, still receiving patches). Never "latest": it changes by itself.
+    # Same version as the tests. Never "latest": it changes by itself.
     image: mysql:8.4
     container_name: mysql_db
     environment:

@@ -17,11 +17,7 @@ import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
-/**
- * Writes error responses from places that run outside Spring MVC (security filters and handlers), where
- * {@code CentralExceptionHandler} cannot help. The body has the same shape as every other error, written with the
- * application's JSON mapper so it follows the same JSON settings as every other response.
- */
+/** Writes errors from security filters and handlers (outside Spring MVC) with the app's JSON mapper, like every other error. */
 @Component
 @Slf4j
 public class ErrorResponseWriter {
@@ -46,10 +42,7 @@ public class ErrorResponseWriter {
         }
     }
 
-    /**
-     * 401 for a request whose token is missing or invalid, so clients know to send the user to log in again.
-     * The WWW-Authenticate header tells the client which scheme is expected (RFC 6750).
-     */
+    /** The WWW-Authenticate header tells the client which scheme is expected (RFC 6750). */
     public void writeUnauthorized(HttpServletResponse response, String message) {
         response.setHeader("WWW-Authenticate", "Bearer");
         writeError(response, UNAUTHORIZED, message);

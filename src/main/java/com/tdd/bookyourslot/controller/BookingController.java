@@ -15,7 +15,6 @@ import java.util.Map;
 import static com.tdd.bookyourslot.util.ResponseUtils.created;
 import static com.tdd.bookyourslot.util.ResponseUtils.ok;
 
-/** The logged-in user's seat bookings. */
 @RestController
 @RequestMapping("/api/v1/booking")
 public class BookingController {

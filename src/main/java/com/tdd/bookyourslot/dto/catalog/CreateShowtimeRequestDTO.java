@@ -11,7 +11,6 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** Input for scheduling a movie on a screen. The end time is worked out from the movie's duration. */
 @Data
 @Builder
 @NoArgsConstructor

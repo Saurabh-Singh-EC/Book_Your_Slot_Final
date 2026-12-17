@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 
-/** 403 for a logged-in user without the permission a route needs. */
 @Component
 public class AccessDeniedHandlerImpl implements AccessDeniedHandler {
 

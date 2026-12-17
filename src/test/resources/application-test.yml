@@ -1,12 +1,6 @@
-# Used by integration tests (@ActiveProfiles("test")). The datasource comes from the Testcontainers MySQL.
+# Integration tests (@ActiveProfiles("test")); the datasource comes from the Testcontainers MySQL.
 jwt:
-  # Test-only value. Never use outside tests.
   secret: test-only-jwt-secret-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJKLMNOPQRSTUVWXYZ
-
-# The schema is built by the same Flyway migrations as in every environment.
-spring:
-  jpa:
-    show-sql: false
 
 logging:
   level:

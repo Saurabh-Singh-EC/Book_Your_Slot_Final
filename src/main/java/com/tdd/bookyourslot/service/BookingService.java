@@ -41,7 +41,6 @@ import static com.tdd.bookyourslot.enumeration.RoleName.ADMIN;
 @Slf4j
 public class BookingService {
 
-    /** A booking can be cancelled up to this long before the show starts. */
     public static final Duration CANCELLATION_CUTOFF = Duration.ofHours(12);
 
     static final String BOOKING_NOT_FOUND_MESSAGE = "Booking not found.";

@@ -10,7 +10,6 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 
-/** Registration, login, profile, refresh tokens and password change. */
 class AccountE2E extends E2ESupport {
 
     private static final String PROFILE = "/api/v1/booking/user/profile";

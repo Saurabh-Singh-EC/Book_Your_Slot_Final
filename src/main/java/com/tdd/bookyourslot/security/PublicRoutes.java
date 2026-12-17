@@ -16,7 +16,6 @@ import java.util.List;
  */
 public final class PublicRoutes {
 
-    /** A public route. A null method means any method. */
     public record Route(HttpMethod method, String pattern) {
 
         boolean matches(HttpServletRequest request) {
@@ -28,7 +27,6 @@ public final class PublicRoutes {
     private static final PathMatcher PATH_MATCHER = new AntPathMatcher();
 
     public static final List<Route> ROUTES = List.of(
-            // Account
             new Route(null, "/api/v1/booking/register"),
             new Route(null, "/api/v1/booking/login"),
             new Route(HttpMethod.POST, "/api/v1/booking/refresh-token"),
@@ -36,10 +34,8 @@ public final class PublicRoutes {
             new Route(null, "/api/v1/booking/verify/password/**"),
             new Route(null, "/api/v1/booking/reset-password/key"),
             new Route(null, "/error"),
-            // Health checks (Kubernetes probes); they answer only UP or DOWN.
             new Route(HttpMethod.GET, "/actuator/health"),
             new Route(HttpMethod.GET, "/actuator/health/*"),
-            // Browsing
             new Route(HttpMethod.GET, "/api/v1/movies"),
             new Route(HttpMethod.GET, "/api/v1/movies/*"),
             new Route(HttpMethod.GET, "/api/v1/showtimes/*/seats")

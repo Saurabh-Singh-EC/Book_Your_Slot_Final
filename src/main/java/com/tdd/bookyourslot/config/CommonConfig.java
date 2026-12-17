@@ -15,7 +15,6 @@ public class CommonConfig {
         return new BCryptPasswordEncoder();
     }
 
-    /** Single source of "now" for business rules (e.g. a showtime has started). Replaceable in tests. */
     @Bean
     Clock clock() {
         return Clock.systemDefaultZone();

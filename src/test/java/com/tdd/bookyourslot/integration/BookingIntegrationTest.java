@@ -34,7 +34,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-/** Booking, listing and cancelling seats over HTTP, against the real database. */
 class BookingIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private MovieService movieService;
@@ -203,8 +202,6 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo("Bookings can only be cancelled at least 12 hours before the show starts.");
         assertThat(statusOf(seatMap(soon), "A1")).isEqualTo("BOOKED");
     }
-
-    // ---- helpers ------------------------------------------------------------------------------
 
     private ShowtimeResponseDTO schedule(LocalDateTime start) {
         return showtimeService.scheduleShowtime(CreateShowtimeRequestDTO.builder()

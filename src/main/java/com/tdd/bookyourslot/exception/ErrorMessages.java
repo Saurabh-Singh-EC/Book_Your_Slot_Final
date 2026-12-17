@@ -1,6 +1,5 @@
 package com.tdd.bookyourslot.exception;
 
-/** Messages used by more than one service, so the same situation always reads the same to the client. */
 public final class ErrorMessages {
 
     public static final String MOVIE_NOT_FOUND = "Movie not found.";

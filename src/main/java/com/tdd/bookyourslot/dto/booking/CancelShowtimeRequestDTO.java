@@ -6,7 +6,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Why the show is cancelled. Customers see it in their bookings and notifications. */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

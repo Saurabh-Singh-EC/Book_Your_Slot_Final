@@ -15,7 +15,6 @@ public interface MovieRepository extends JpaRepository<Movie, Long> {
 
     Optional<Movie> findByIdAndActiveTrue(Long id);
 
-    /** Active movies with at least one scheduled showtime starting after {@code now}, by title. */
     @Query("select m from Movie m where m.active = true " +
             "and exists (select s.id from Showtime s where s.movie = m and s.startTime > :now " +
             "and s.status = SCHEDULED) " +

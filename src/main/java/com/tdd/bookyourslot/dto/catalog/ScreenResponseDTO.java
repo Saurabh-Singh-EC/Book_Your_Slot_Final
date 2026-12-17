@@ -2,7 +2,6 @@ package com.tdd.bookyourslot.dto.catalog;
 
 import com.tdd.bookyourslot.model.Screen;
 
-/** A screen and its seat layout, as admins see it when scheduling shows. */
 public record ScreenResponseDTO(
         Long id,
         String name,

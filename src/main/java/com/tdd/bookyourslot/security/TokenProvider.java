@@ -6,7 +6,7 @@ import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.tdd.bookyourslot.exception.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
-import org.apache.commons.lang3.StringUtils;
+import org.springframework.util.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -25,7 +25,6 @@ import java.util.List;
 import static com.auth0.jwt.algorithms.Algorithm.HMAC512;
 import static java.lang.System.currentTimeMillis;
 
-/** Creates and verifies the JWT access and refresh tokens (HS512). */
 @Component
 public class TokenProvider {
 
@@ -34,7 +33,6 @@ public class TokenProvider {
     // Marks refresh tokens, so an access token cannot be exchanged for new access tokens.
     private static final String TOKEN_USE = "token_use";
     private static final String REFRESH_USE = "refresh";
-    /** Who issued the token: this application. */
     public static final String ISSUER = "bookyourslot";
     /** Who the token is for: this API. A token made for another service is refused here. */
     public static final String AUDIENCE = "bookyourslot-api";
@@ -55,7 +53,7 @@ public class TokenProvider {
     }
 
     private static void validateSecret(String secret) {
-        if (StringUtils.isBlank(secret)) {
+        if (!StringUtils.hasText(secret)) {
             throw new IllegalStateException("jwt.secret is not set. Provide it through the JWT_SECRET environment variable.");
         }
         if (secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
@@ -88,21 +86,10 @@ public class TokenProvider {
                 .sign(HMAC512(secret));
     }
 
-    /**
-     * Checks the signature, issuer, audience and expiry of a token.
-     *
-     * @throws JWTVerificationException if the token is malformed, forged, expired, from another issuer or meant for
-     *                                  another audience
-     */
     public DecodedJWT verify(String token) {
         return JWT.require(HMAC512(secret)).withIssuer(ISSUER).withAudience(AUDIENCE).build().verify(token);
     }
 
-    /**
-     * The permissions carried by a verified access token.
-     *
-     * @throws InvalidClaimException if the token has none, e.g. a refresh token sent where an access token is expected
-     */
     public List<GrantedAuthority> getGrantedAuthorities(DecodedJWT token) {
         String[] authorities = token.getClaim(AUTHORITIES).asArray(String.class);
         if (authorities == null) {
@@ -111,12 +98,6 @@ public class TokenProvider {
         return Arrays.stream(authorities).<GrantedAuthority>map(SimpleGrantedAuthority::new).toList();
     }
 
-    /**
-     * The logged-in user for a verified access token.
-     *
-     * @throws org.springframework.security.core.userdetails.UsernameNotFoundException if the user no longer exists
-     * @throws CredentialsExpiredException if the password changed after the token was issued
-     */
     public Authentication getAuthentication(DecodedJWT token, HttpServletRequest request) {
         List<GrantedAuthority> authorities = getGrantedAuthorities(token);
         UserDetailsImpl user = currentUser(token);
@@ -125,12 +106,7 @@ public class TokenProvider {
         return authentication;
     }
 
-    /**
-     * The user a refresh token belongs to, loaded fresh so a new access token carries their current role.
-     *
-     * @throws ApiException 401 if the token is not a valid, unexpired refresh token of an existing user,
-     *                      or if the password changed after it was issued
-     */
+    /** Loads the user fresh, so the new access token carries their current role. */
     public UserDetailsImpl verifyRefreshToken(String refreshToken) {
         try {
             DecodedJWT token = verify(refreshToken);
@@ -145,7 +121,6 @@ public class TokenProvider {
         }
     }
 
-    /** The token's user, as long as their password has not changed since the token was issued. */
     private UserDetailsImpl currentUser(DecodedJWT token) {
         UserDetailsImpl user = (UserDetailsImpl) userDetailsService.loadUserByUsername(token.getSubject());
         if (tokenVersionOf(token) != user.getUserInfo().getTokenVersion()) {

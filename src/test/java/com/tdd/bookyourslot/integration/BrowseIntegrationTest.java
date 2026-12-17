@@ -33,7 +33,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** The public browsing endpoints over HTTP, against the real database. No token is sent unless stated. */
 class BrowseIntegrationTest extends AbstractIntegrationTest {
 
     private static final String MOVIES = "/api/v1/movies";
@@ -158,8 +157,6 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
         // Booking routes are unchanged.
         getAs(null, "").assertStatus(401);
     }
-
-    // ---- helpers ------------------------------------------------------------------------------
 
     private ApiResponse getPublic(String path) throws Exception {
         return call(get(path));

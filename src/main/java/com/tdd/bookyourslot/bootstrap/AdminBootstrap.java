@@ -6,7 +6,6 @@ import com.tdd.bookyourslot.service.RoleService;
 import com.tdd.bookyourslot.service.UserInfoService;
 import com.tdd.bookyourslot.service.UserRoleService;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -17,12 +16,8 @@ import java.util.Optional;
 import static com.tdd.bookyourslot.enumeration.RoleName.ADMIN;
 
 /**
- * Makes the account named by {@code app.admin-email} (the ADMIN_EMAIL environment variable) an admin at startup,
- * so the first admin can be created without touching the database.
- *
- * <p>The account must already be registered: register it, set ADMIN_EMAIL, then restart. Emails are not verified,
- * so never set ADMIN_EMAIL to an address that has not registered yet: whoever registers it first would become admin.
- * Removing or changing ADMIN_EMAIL later does not take the role away.
+ * Makes the registered account named by ADMIN_EMAIL an admin at startup. Emails are not verified, so only set it to an
+ * account that has already registered: otherwise whoever registers that address first would become admin.
  */
 @Component
 @Slf4j
@@ -37,7 +32,7 @@ public class AdminBootstrap implements ApplicationRunner {
                           UserInfoService userInfoService,
                           RoleService roleService,
                           UserRoleService userRoleService) {
-        this.adminEmail = StringUtils.trimToEmpty(adminEmail);
+        this.adminEmail = adminEmail == null ? "" : adminEmail.strip();
         this.userInfoService = userInfoService;
         this.roleService = roleService;
         this.userRoleService = userRoleService;

@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** A booking as its owner sees it. The booking's showtime must have its movie and screen loaded. */
+/** The booking's showtime must have its movie and screen loaded. */
 public record BookingResponseDTO(
         Long id,
         BookingStatus status,

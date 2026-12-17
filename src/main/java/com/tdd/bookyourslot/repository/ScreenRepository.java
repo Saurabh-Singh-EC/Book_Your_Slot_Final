@@ -11,7 +11,6 @@ public interface ScreenRepository extends JpaRepository<Screen, Long> {
 
     boolean existsByName(String name);
 
-    /** Every screen with its layout, worked out from its seats, by name. */
     @Query("""
             select new com.tdd.bookyourslot.dto.catalog.ScreenResponseDTO(
                 sc.id, sc.name, count(distinct s.rowLabel), max(s.seatNumber), count(s))

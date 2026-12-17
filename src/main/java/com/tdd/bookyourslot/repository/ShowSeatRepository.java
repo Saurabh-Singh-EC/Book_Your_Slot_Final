@@ -40,7 +40,6 @@ public interface ShowSeatRepository extends JpaRepository<ShowSeat, Long> {
             "and ss.status = BOOKED")
     int releaseAllOfShowtime(@Param("showtimeId") Long showtimeId);
 
-    /** Creates an AVAILABLE row for every seat of the showtime's screen, in one statement. */
     @Modifying
     @Query(nativeQuery = true, value = """
             insert into show_seat (fk_showtime_id, fk_seat_id, status)

@@ -5,7 +5,7 @@ import com.tdd.bookyourslot.model.Showtime;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** One upcoming screening of a movie. The showtime must have its screen loaded. */
+/** The showtime must have its screen loaded. */
 public record ShowtimeResponseDTO(
         Long id,
         LocalDateTime startTime,

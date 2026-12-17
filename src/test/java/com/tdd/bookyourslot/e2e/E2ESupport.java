@@ -48,10 +48,7 @@ abstract class E2ESupport {
         RestAssured.enableLoggingOfRequestAndResponseIfValidationFails();
     }
 
-    /** Showtimes scheduled by this test class, cancelled after its tests. */
     private final List<Long> scheduledShowtimes = new ArrayList<>();
-
-    // ---------------------------------------------------------------- requests
 
     static RequestSpecification anonymous() {
         return given().baseUri(BASE_URL).contentType(ContentType.JSON).accept(ContentType.JSON);
@@ -74,8 +71,6 @@ abstract class E2ESupport {
     static List<Long> longs(List<?> values) {
         return values.stream().map(value -> ((Number) value).longValue()).toList();
     }
-
-    // ---------------------------------------------------------------- accounts
 
     record Account(long id, String email, String password, String accessToken, String refreshToken) {
     }
@@ -133,8 +128,6 @@ abstract class E2ESupport {
         return as(adminToken());
     }
 
-    // ---------------------------------------------------------------- catalogue
-
     static long createMovie(String title, int durationMinutes) {
         return asAdmin().body(Map.of("title", title, "durationMinutes", durationMinutes,
                         "language", "English", "certificate", "UA", "description", "Created by the e2e tests."))
@@ -158,7 +151,6 @@ abstract class E2ESupport {
                 .post("/api/v1/admin/showtimes");
     }
 
-    /** Schedules a show and remembers it, so it is cancelled after the test class. */
     long schedule(long movieId, long screenId, LocalDateTime start, String price) {
         long id = scheduleResponse(movieId, screenId, start, price)
                 .then().statusCode(201).extract().jsonPath().getLong("data.showtime.id");

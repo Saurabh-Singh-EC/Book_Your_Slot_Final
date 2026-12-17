@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 
-/** The cinema cancels a show: its bookings are cancelled, seats released and customers notified. */
 class ShowCancellationE2E extends E2ESupport {
 
     private static final String REASON = "Projector failure";

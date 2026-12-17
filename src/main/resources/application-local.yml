@@ -1,7 +1,6 @@
-# Laptop-only extras, enabled with SPRING_PROFILES_ACTIVE=local (docker compose sets it). Never used in a cluster.
+# Laptop-only extras (SPRING_PROFILES_ACTIVE=local; docker compose sets it). Never used in a cluster.
 spring:
   datasource:
-    # Running with Maven: the database is the docker compose MySQL on localhost.
     url: ${DB_URL:jdbc:mysql://localhost:3306/BookYourSlot}
   jpa:
     show-sql: true

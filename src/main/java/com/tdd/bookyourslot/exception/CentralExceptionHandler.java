@@ -53,7 +53,6 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler {
         return new ResponseEntity<>(error(status, clientMessage(exception, status)), headers, status);
     }
 
-    /** Bean Validation failures on a request body: list every field message. */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception, HttpHeaders headers,
                                                                   HttpStatusCode status, WebRequest request) {
@@ -95,7 +94,6 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler {
         return new ResponseEntity<>(error(CONFLICT, CONCURRENT_CHANGE_MESSAGE), CONFLICT);
     }
 
-    /** A database constraint refused the change, e.g. a duplicate value in a unique column. */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Object> dataIntegrityViolation(DataIntegrityViolationException exception) {
         log.warn("Constraint violation: {}", exception.getMostSpecificCause().getMessage());

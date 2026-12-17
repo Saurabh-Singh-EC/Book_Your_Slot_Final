@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
-/** 401 for a request that reaches a protected route without being authenticated. */
 @Component
 public class AuthenticationEntryPointImpl implements AuthenticationEntryPoint {
 

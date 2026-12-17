@@ -68,7 +68,6 @@ public class ShowtimeService {
         return ScheduledShowtimeResponseDTO.from(saved);
     }
 
-    /** Showtimes that have not started yet, scheduled or cancelled, with seat counts: the admin's view. */
     @Transactional(readOnly = true)
     public List<AdminShowtimeResponseDTO> getUpcomingForAdmin() {
         return showtimeRepository.findUpcomingWithSeatCounts(LocalDateTime.now(clock));

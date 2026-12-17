@@ -13,7 +13,6 @@ import java.util.Map;
 
 import static com.tdd.bookyourslot.util.ResponseUtils.ok;
 
-/** Public movie browsing: no login needed. */
 @RestController
 @RequestMapping("/api/v1/movies")
 public class MovieController {
@@ -24,13 +23,11 @@ public class MovieController {
         this.browseService = browseService;
     }
 
-    /** Movies that still have a showtime to book. */
     @GetMapping
     public ResponseEntity<HttpResponse> nowShowing() {
         return ok("Movies retrieved", Map.of("movies", browseService.getNowShowing()));
     }
 
-    /** A movie with its upcoming showtimes. */
     @GetMapping("/{movieId}")
     public ResponseEntity<HttpResponse> movieDetails(@PathVariable Long movieId) {
         MovieDetailsResponseDTO details = browseService.getMovieDetails(movieId);

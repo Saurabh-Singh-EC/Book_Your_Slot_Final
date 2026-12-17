@@ -5,7 +5,6 @@ import com.tdd.bookyourslot.enumeration.ShowtimeStatus;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** An upcoming showtime as admins see it, with how many of its seats are booked. */
 public record AdminShowtimeResponseDTO(
         Long id,
         Long movieId,

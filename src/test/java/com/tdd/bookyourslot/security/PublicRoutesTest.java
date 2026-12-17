@@ -10,7 +10,6 @@ class PublicRoutesTest {
 
     @ParameterizedTest(name = "{0} {1} -> public: {2}")
     @CsvSource({
-            // Account routes: any method, unchanged
             "POST, /api/v1/booking/register,              true",
             "POST, /api/v1/booking/login,                 true",
             "POST, /api/v1/booking/refresh-token,         true",
@@ -18,7 +17,6 @@ class PublicRoutesTest {
             "POST, /api/v1/booking/reset-password,        true",
             "GET,  /api/v1/booking/verify/password/abc,   true",
             "POST, /api/v1/booking/reset-password/key,    true",
-            // Browsing: GET only, one level deep
             "GET,  /api/v1/movies,                        true",
             "GET,  /api/v1/movies/5,                      true",
             "GET,  /api/v1/showtimes/5/seats,             true",
@@ -26,12 +24,10 @@ class PublicRoutesTest {
             "PUT,  /api/v1/movies/5,                      false",
             "GET,  /api/v1/movies/5/admin,                false",
             "GET,  /api/v1/showtimes/5,                   false",
-            // Booking stays protected
             "GET,  /api/v1/booking,                       false",
             "POST, /api/v1/booking/book,                  false",
             "POST, /api/v1/booking/cancel,                false",
             "GET,  /api/v1/booking/user/profile,          false",
-            // Health checks: GET only; other actuator endpoints stay protected
             "GET,  /actuator/health,                      true",
             "GET,  /actuator/health/liveness,             true",
             "GET,  /actuator/health/readiness,            true",

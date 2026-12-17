@@ -10,7 +10,6 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-/** Seats to book for one showtime. Seat ids come from the showtime's seat map. */
 @Data
 @Builder
 @NoArgsConstructor

@@ -18,7 +18,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-/** In-app notifications: creating them, listing a user's, and marking them read. */
 @Service
 public class NotificationService {
 
@@ -48,7 +47,6 @@ public class NotificationService {
                 LocalDateTime.now(clock)));
     }
 
-    /** The user's notifications, newest first, with the unread count. */
     @Transactional(readOnly = true)
     public NotificationListResponseDTO getNotifications(UserInfo user) {
         return NotificationListResponseDTO.of(notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(user.getId()).stream()
@@ -56,7 +54,7 @@ public class NotificationService {
                 .toList());
     }
 
-    /** Marks one of the user's notifications read. Someone else's looks the same as a missing one. */
+    /** Someone else's notification looks the same as a missing one. */
     @Transactional
     public NotificationResponseDTO markRead(Long notificationId, UserInfo user) {
         Notification notification = notificationRepository.findByIdAndUserId(notificationId, user.getId())

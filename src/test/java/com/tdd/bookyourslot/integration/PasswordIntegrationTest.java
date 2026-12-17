@@ -12,7 +12,6 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Changing a password while logged in, and the forgot-password link flow. */
 class PasswordIntegrationTest extends AbstractIntegrationTest {
 
     private static final String NEW_PASSWORD = "N3w!password";

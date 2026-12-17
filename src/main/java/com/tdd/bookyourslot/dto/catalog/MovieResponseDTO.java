@@ -2,7 +2,6 @@ package com.tdd.bookyourslot.dto.catalog;
 
 import com.tdd.bookyourslot.model.Movie;
 
-/** A movie as users see it in listings and on its details page. */
 public record MovieResponseDTO(
         Long id,
         String title,

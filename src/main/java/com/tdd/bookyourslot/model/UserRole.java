@@ -5,7 +5,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** Links a user to their one role. */
 @Getter
 @Setter
 @NoArgsConstructor

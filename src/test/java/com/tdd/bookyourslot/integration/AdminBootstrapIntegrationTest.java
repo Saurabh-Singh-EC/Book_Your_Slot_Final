@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
-/** ADMIN_EMAIL: making the first admin at startup. */
 class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private UserInfoService userInfoService;

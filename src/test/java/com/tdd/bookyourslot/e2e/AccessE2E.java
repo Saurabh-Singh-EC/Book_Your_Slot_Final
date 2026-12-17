@@ -6,7 +6,6 @@ import java.util.Map;
 
 import static org.hamcrest.Matchers.equalTo;
 
-/** Who may call what: public routes, missing or bad tokens, permissions, unknown routes. */
 class AccessE2E extends E2ESupport {
 
     @Test

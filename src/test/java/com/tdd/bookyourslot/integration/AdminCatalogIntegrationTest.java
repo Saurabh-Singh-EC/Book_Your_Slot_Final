@@ -16,7 +16,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
-/** Admins adding movies, screens and showtimes through the API, and who may do it. */
 class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
 
     private static final String ADMIN = "/api/v1/admin";
@@ -101,8 +100,6 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
         assertThat(adminPost(admin, "/showtimes", Map.of("movieId", movieId, "screenId", screenId, "startTime", inTenDays(20).toString()))
                 .assertStatus(400).text()).contains("Price is required");
     }
-
-    // ---- helpers -----------------------------------------------------------------------------
 
     private ApiResponse adminPost(String token, String path, Object body) throws Exception {
         return postUrl(token, ADMIN + path, body);

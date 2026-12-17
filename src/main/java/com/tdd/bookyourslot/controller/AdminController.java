@@ -19,10 +19,7 @@ import java.util.Map;
 import static com.tdd.bookyourslot.util.ResponseUtils.created;
 import static com.tdd.bookyourslot.util.ResponseUtils.ok;
 
-/**
- * Managing the catalogue: movies, screens and showtimes, and cancelling shows. Admins only (see SecurityConfiguration).
- * Showtimes cannot be edited: a show either takes place as scheduled or is cancelled.
- */
+/** Admins only. A showtime is never edited: it runs as scheduled or is cancelled. */
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AdminController {
@@ -47,7 +44,6 @@ public class AdminController {
         return created("Movie created", Map.of("movie", movieService.createMovie(request)));
     }
 
-    /** Creates the screen with all its seats. */
     @PostMapping("/screens")
     public ResponseEntity<HttpResponse> createScreen(@RequestBody @Valid CreateScreenRequestDTO request) {
         return created("Screen created", Map.of("screen", screenService.createScreen(request)));
@@ -58,20 +54,17 @@ public class AdminController {
         return ok("Screens retrieved", Map.of("screens", screenService.listScreens()));
     }
 
-    /** Upcoming showtimes, scheduled or cancelled, with how many seats are booked. */
     @GetMapping("/showtimes")
     public ResponseEntity<HttpResponse> listShowtimes() {
         return ok("Showtimes retrieved", Map.of("showtimes", showtimeService.getUpcomingForAdmin()));
     }
 
-    /** Schedules a movie on a screen; its seats open for booking straight away. */
     @PostMapping("/showtimes")
     public ResponseEntity<HttpResponse> scheduleShowtime(@RequestBody @Valid CreateShowtimeRequestDTO request) {
         ScheduledShowtimeResponseDTO scheduled = showtimeService.scheduleShowtime(request);
         return created("Showtime scheduled", Map.of("showtime", scheduled.showtime(), "movie", scheduled.movie()));
     }
 
-    /** Cancels the show and all its bookings; each customer is notified with the reason. */
     @PostMapping("/showtimes/{showtimeId}/cancel")
     public ResponseEntity<HttpResponse> cancelShowtime(@PathVariable Long showtimeId,
                                                        @RequestBody @Valid CancelShowtimeRequestDTO request) {

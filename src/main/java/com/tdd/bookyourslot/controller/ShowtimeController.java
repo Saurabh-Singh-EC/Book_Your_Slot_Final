@@ -12,7 +12,6 @@ import java.util.Map;
 
 import static com.tdd.bookyourslot.util.ResponseUtils.ok;
 
-/** Public showtime browsing: no login needed. */
 @RestController
 @RequestMapping("/api/v1/showtimes")
 public class ShowtimeController {
@@ -23,7 +22,6 @@ public class ShowtimeController {
         this.browseService = browseService;
     }
 
-    /** The seat map of a showtime, with each seat's status. */
     @GetMapping("/{showtimeId}/seats")
     public ResponseEntity<HttpResponse> seatMap(@PathVariable Long showtimeId) {
         return ok("Seat map retrieved", Map.of("seatMap", browseService.getSeatMap(showtimeId)));

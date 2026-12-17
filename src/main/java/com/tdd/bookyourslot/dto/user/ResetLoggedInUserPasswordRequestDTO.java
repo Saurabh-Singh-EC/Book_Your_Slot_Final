@@ -5,7 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Change of password by a logged-in user. */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

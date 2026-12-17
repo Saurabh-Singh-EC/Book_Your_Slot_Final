@@ -1,4 +1,3 @@
-{{- /* During planned maintenance, Kubernetes stops at most maxUnavailable pods at a time. */ -}}
 {{- if .Values.podDisruptionBudget.enabled -}}
 apiVersion: policy/v1
 kind: PodDisruptionBudget

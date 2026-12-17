@@ -28,7 +28,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The cinema cancelling a show: bookings, seats, browsing and the customers' notifications. */
 class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
 
     private static final String REASON = "Projector failure";
@@ -201,8 +200,6 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         assertThat(notifications(alice).path("unreadCount").asInt()).isEqualTo(1);
         getUrl(null, "/api/v1/notifications").assertStatus(401);
     }
-
-    // ---- helpers -----------------------------------------------------------------------------
 
     private ShowtimeResponseDTO schedule(LocalDateTime start) {
         return showtimeService.scheduleShowtime(CreateShowtimeRequestDTO.builder()

@@ -42,7 +42,6 @@ public class Showtime {
     @Column(name = "end_time", nullable = false)
     private LocalDateTime endTime;
 
-    /** Price of one seat. */
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
@@ -54,7 +53,6 @@ public class Showtime {
     @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
 
-    /** Why the cinema cancelled the show; shown to the customers whose bookings were cancelled. */
     @Column(name = "cancellation_reason", length = 500)
     private String cancellationReason;
 

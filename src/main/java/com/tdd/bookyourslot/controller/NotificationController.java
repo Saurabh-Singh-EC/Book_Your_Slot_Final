@@ -12,7 +12,6 @@ import java.util.Map;
 
 import static com.tdd.bookyourslot.util.ResponseUtils.ok;
 
-/** The logged-in user's in-app notifications. */
 @RestController
 @RequestMapping("/api/v1/notifications")
 public class NotificationController {
@@ -23,7 +22,6 @@ public class NotificationController {
         this.notificationService = notificationService;
     }
 
-    /** Newest first, with the number still unread. */
     @GetMapping
     public ResponseEntity<HttpResponse> notifications(Authentication authentication) {
         UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();

@@ -10,7 +10,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 
-/** Admins create movies and screens and schedule shows; the rules that protect the catalogue. */
 class AdminCatalogE2E extends E2ESupport {
 
     private long movieId;

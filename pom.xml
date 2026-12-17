@@ -6,7 +6,7 @@
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
 		<version>4.2.0</version>
-		<relativePath/> <!-- lookup parent from repository -->
+		<relativePath/>
 	</parent>
 	<groupId>com.tdd</groupId>
 	<artifactId>BookYourSlot</artifactId>
@@ -36,27 +36,24 @@
 			<artifactId>spring-boot-starter-test</artifactId>
 			<scope>test</scope>
 		</dependency>
-		<!-- MockMvc support for the integration tests. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
-		<!-- End-to-end tests call a running deployment over HTTP (see the e2e profile). -->
 		<dependency>
 			<groupId>io.rest-assured</groupId>
 			<artifactId>rest-assured</artifactId>
 			<version>${rest-assured.version}</version>
 			<scope>test</scope>
 		</dependency>
-		<!-- Reading JSON responses (JsonPath, body(...) checks): a separate module since REST Assured 7. -->
+		<!-- JsonPath and body(...) checks: a separate module since REST Assured 7. -->
 		<dependency>
 			<groupId>io.rest-assured</groupId>
 			<artifactId>json-path-gpath</artifactId>
 			<version>${rest-assured.version}</version>
 			<scope>test</scope>
 		</dependency>
-		<!-- Integration tests run against a real, throwaway MySQL in Docker (versions managed by Spring Boot). -->
 		<dependency>
 			<groupId>org.testcontainers</groupId>
 			<artifactId>testcontainers-mysql</artifactId>
@@ -94,10 +91,6 @@
 			<version>4.6.2</version>
 		</dependency>
 		<dependency>
-			<groupId>org.apache.commons</groupId>
-			<artifactId>commons-lang3</artifactId>
-		</dependency>
-		<dependency>
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
 			<optional>true</optional>
@@ -115,10 +108,7 @@
 	</build>
 
 	<profiles>
-		<!--
-			End-to-end tests against a running deployment: ./mvnw verify -Pe2e [-De2e.baseUrl=…]
-			Runs only the *E2E classes (Failsafe); the unit and integration tests (Surefire) are skipped.
-		-->
+		<!-- ./mvnw verify -Pe2e [-De2e.baseUrl=…]: only the *E2E tests, against a running deployment. -->
 		<profile>
 			<id>e2e</id>
 			<build>

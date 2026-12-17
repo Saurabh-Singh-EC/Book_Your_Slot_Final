@@ -6,7 +6,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Input for adding a movie. */
 @Data
 @Builder
 @NoArgsConstructor

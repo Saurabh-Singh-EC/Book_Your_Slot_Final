@@ -4,10 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * The seat layout of one showtime with the status of every seat, grouped by row (A, B, C…) so a UI
- * can draw it directly. {@code bookable} is false once the show has started.
- */
+/** Seats grouped by row, so a UI can draw the map directly. {@code bookable} is false once the show has started. */
 public record SeatMapResponseDTO(
         Long showtimeId,
         Long movieId,

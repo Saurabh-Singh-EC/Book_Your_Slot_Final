@@ -42,7 +42,6 @@ public class MovieService {
         return MovieResponseDTO.from(saved);
     }
 
-    /** The movie entity, for other services that work with it. */
     @Transactional(readOnly = true)
     public Movie getMovie(Long movieId) {
         return movieRepository.findById(movieId)

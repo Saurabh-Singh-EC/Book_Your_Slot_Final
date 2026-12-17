@@ -5,7 +5,6 @@ import com.tdd.bookyourslot.model.Notification;
 
 import java.time.LocalDateTime;
 
-/** A notification as its user sees it. */
 public record NotificationResponseDTO(
         Long id,
         NotificationType type,

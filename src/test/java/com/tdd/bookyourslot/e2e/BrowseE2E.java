@@ -11,7 +11,6 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 
-/** What anyone can see without logging in: movies showing, their shows and live seat maps. */
 class BrowseE2E extends E2ESupport {
 
     private long movieId;

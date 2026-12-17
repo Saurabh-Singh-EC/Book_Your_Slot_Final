@@ -3,7 +3,6 @@ package com.tdd.bookyourslot.dto.user;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** A user as returned by the API: no password. */
 @Data
 @NoArgsConstructor
 public class UserInfoDTO {

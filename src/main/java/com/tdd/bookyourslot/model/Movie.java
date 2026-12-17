@@ -28,7 +28,6 @@ public class Movie {
     @Column(length = 50)
     private String language;
 
-    /** Age certificate, e.g. U, UA, A. */
     @Column(length = 10)
     private String certificate;
 

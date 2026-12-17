@@ -9,7 +9,6 @@ import org.springframework.boot.health.actuate.endpoint.HealthEndpointGroups;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The health endpoints Kubernetes probes: public, status only, and nothing else of Actuator exposed. */
 class HealthIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired

@@ -1,4 +1,3 @@
-{{- /* A stable address inside the cluster that sends traffic only to pods whose readiness probe passes. */ -}}
 apiVersion: v1
 kind: Service
 metadata:

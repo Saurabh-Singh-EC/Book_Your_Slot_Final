@@ -5,7 +5,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** A cinema hall. Its seats are stored as {@link Seat} rows. */
 @Getter
 @Setter
 @NoArgsConstructor

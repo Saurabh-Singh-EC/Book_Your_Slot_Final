@@ -7,12 +7,13 @@ import com.tdd.bookyourslot.dto.user.ResetLoggedInUserPasswordRequestDTO;
 import com.tdd.bookyourslot.dto.user.ResetNotLoggedInUserPasswordDTO;
 import com.tdd.bookyourslot.dto.user.ResetPasswordRequestDTO;
 import com.tdd.bookyourslot.dto.user.UserInfoRegisterDTO;
-import com.tdd.bookyourslot.security.Authenticator;
 import com.tdd.bookyourslot.security.TokenProvider;
 import com.tdd.bookyourslot.security.UserDetailsImpl;
 import com.tdd.bookyourslot.service.UserInfoService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,7 +23,6 @@ import static com.tdd.bookyourslot.dto.user.UserDTOMapper.fromUserInfo;
 import static com.tdd.bookyourslot.util.ResponseUtils.created;
 import static com.tdd.bookyourslot.util.ResponseUtils.ok;
 
-/** Registration, login, profile and passwords. */
 @RestController
 @RequestMapping("/api/v1/booking")
 public class UserController {
@@ -32,12 +32,12 @@ public class UserController {
 
     private final TokenProvider tokenProvider;
     private final UserInfoService userInfoService;
-    private final Authenticator authenticator;
+    private final AuthenticationManager authenticationManager;
 
-    public UserController(TokenProvider tokenProvider, UserInfoService userInfoService, Authenticator authenticator) {
+    public UserController(TokenProvider tokenProvider, UserInfoService userInfoService, AuthenticationManager authenticationManager) {
         this.tokenProvider = tokenProvider;
         this.userInfoService = userInfoService;
-        this.authenticator = authenticator;
+        this.authenticationManager = authenticationManager;
     }
 
     @PostMapping("/register")
@@ -47,7 +47,9 @@ public class UserController {
 
     @PostMapping("/login")
     public ResponseEntity<HttpResponse> login(@RequestBody @Valid LoginRequestDTO request) {
-        Authentication authentication = authenticator.authenticate(request.getEmail(), request.getPassword());
+        // A wrong email or password throws BadCredentialsException, answered by CentralExceptionHandler.
+        Authentication authentication = authenticationManager.authenticate(
+                UsernamePasswordAuthenticationToken.unauthenticated(request.getEmail(), request.getPassword()));
         UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();
 
         return ok("Login Successful", Map.of(
@@ -72,7 +74,6 @@ public class UserController {
         return ok("Profile retrieved", Map.of("user", fromUserInfo(user.getUserInfo(), user.getRole())));
     }
 
-    /** Change the password of the logged-in user. */
     @PostMapping("/user/reset-password")
     public ResponseEntity<HttpResponse> resetLoggedInUserPassword(@RequestBody @Valid ResetLoggedInUserPasswordRequestDTO request,
                                                                   Authentication authentication) {
@@ -81,20 +82,18 @@ public class UserController {
         return ok(RENEW_USER_PASSWORD_MESSAGE);
     }
 
-    /** Forgotten password, step 1: send a reset link. Same answer whether or not the email exists. */
+    /** Same answer whether or not the email exists, so accounts cannot be discovered. */
     @PostMapping("/reset-password")
     public ResponseEntity<HttpResponse> resetNotLoggedInUserPassword(@RequestBody @Valid ResetPasswordRequestDTO request) {
         userInfoService.findUserByEmail(request.getEmail()).ifPresent(userInfoService::generateResetPasswordLink);
         return ok(RESET_PASSWORD_MESSAGE);
     }
 
-    /** Forgotten password, step 2: the link from the email is opened. */
     @GetMapping("/verify/password/{key}")
     public ResponseEntity<HttpResponse> verifyResetPassword(@PathVariable String key) {
         return ok("Please reset your password.", Map.of("user", fromUserInfo(userInfoService.verifyPasswordKey(key))));
     }
 
-    /** Forgotten password, step 3: the new password is submitted with the key from the link. */
     @PostMapping("/reset-password/key")
     public ResponseEntity<HttpResponse> resetNewPassword(@RequestBody @Valid ResetNotLoggedInUserPasswordDTO request) {
         userInfoService.renewNotLoggedInUserPassword(request);

@@ -1,46 +1,36 @@
-# One configuration for every environment. Values that differ per environment come from environment variables
-# (in Kubernetes: a ConfigMap and a Secret). No profile is active by default; `local` adds laptop-only extras.
+# One configuration for every environment: what differs comes from environment variables (ConfigMap and Secret).
 spring:
   application:
     name: BookYourSlot
   jackson:
-    # Keep the JSON the API has always produced. Jackson 3 (Spring Boot 4) changed some defaults, e.g. it would
-    # write "httpStatus":"200 OK" instead of "OK" and reject a request with a missing number field before validation.
+    # Keeps the API's JSON as before Jackson 3 (e.g. "httpStatus":"OK", not "200 OK").
     use-jackson2-defaults: true
   lifecycle:
-    # On shutdown, requests already running get up to 20 seconds to finish (Kubernetes allows 30 by default).
     timeout-per-shutdown-phase: 20s
   datasource:
-    # Required. An empty DB_URL default lets Spring Boot report a missing URL clearly at startup
-    # ("Failed to configure a DataSource: 'url' attribute is not specified").
+    # Empty default: Spring Boot then reports a missing DB_URL clearly at startup.
     url: ${DB_URL:}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:10}
-      # How long a request may wait for a free connection (milliseconds). When the database is down or every
-      # connection is busy, requests fail after 5 seconds instead of Hikari's default 30: no long hangs, no
-      # pile-up of waiting threads. 5 seconds matches the longest normal wait in the app, the seat-lock wait below.
+      # Fail after 5s (Hikari's default is 30s) when no connection is free, e.g. while the database is down.
       connection-timeout: ${DB_CONNECTION_TIMEOUT:5000}
       minimum-idle: 5
       idle-timeout: 30000
-      # A transaction waits at most 5 seconds for a row lock (MySQL's default is 50), then gets 409.
-      # Set per connection: MySQL has no per-query lock timeout, so JPA lock-timeout hints cannot apply it.
+      # Row-lock wait limit (MySQL's default is 50s); a timeout becomes 409. MySQL has no per-query lock timeout.
       connection-init-sql: SET SESSION innodb_lock_wait_timeout = 5
   jpa:
-    # Database work happens only inside service transactions, never while the response is being written.
     open-in-view: false
     hibernate:
-      # Flyway owns the schema (src/main/resources/db/migration); Hibernate only checks that the entities match it.
+      # Flyway owns the schema; Hibernate only checks that the entities match it.
       ddl-auto: validate
 
 server:
   port: ${SERVER_PORT:8080}
-  # Stop accepting new requests and let running ones finish, instead of cutting them off.
   shutdown: graceful
 
-# Health checks for Kubernetes, on the API's own port. Only the health endpoint is exposed, and only its status
-# ({"status":"UP"}), never details about the database or the server.
+# Only the health endpoint is exposed, and only its status, never details.
 management:
   endpoints:
     web:
@@ -49,11 +39,9 @@ management:
   endpoint:
     health:
       probes:
-        # /actuator/health/liveness and /readiness, also outside Kubernetes (e.g. docker compose, tests).
         enabled: true
       group:
-        # Ready for traffic only while the database is reachable. Liveness does not check the database:
-        # restarting the app would not fix a database outage.
+        # Liveness deliberately does not check the database: restarting the app would not fix a database outage.
         readiness:
           include: readinessState, db
 
@@ -63,9 +51,8 @@ logging:
     com.tdd.bookyourslot: ${APP_LOG_LEVEL:INFO}
 
 app:
-  # Optional. At startup, the registered account with this email becomes an admin (see AdminBootstrap).
   admin-email: ${ADMIN_EMAIL:}
 
 jwt:
-  # Required. At least 64 bytes; generate with: openssl rand -base64 64
+  # At least 64 bytes: openssl rand -base64 64
   secret: ${JWT_SECRET}

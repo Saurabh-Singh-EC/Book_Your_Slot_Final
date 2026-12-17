@@ -20,7 +20,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Registration, login, JWT filter and which routes are public. */
 class AuthIntegrationTest extends AbstractIntegrationTest {
 
     @Value("${jwt.secret}")

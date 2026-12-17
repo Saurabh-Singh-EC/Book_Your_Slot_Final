@@ -297,8 +297,6 @@ class BookingServiceTest {
         assertThat(service.getUserBookings(alice)).extracting(BookingResponseDTO::id).containsExactly(5L);
     }
 
-    // ---- helpers ------------------------------------------------------------------------------
-
     private void givenShowtime() {
         when(showtimeRepository.findByIdForShare(3L)).thenReturn(Optional.of(showtime));
     }

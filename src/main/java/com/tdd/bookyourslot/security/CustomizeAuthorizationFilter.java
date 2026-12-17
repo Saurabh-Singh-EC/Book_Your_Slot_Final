@@ -7,7 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
+import org.springframework.util.StringUtils;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -73,7 +73,7 @@ public class CustomizeAuthorizationFilter extends OncePerRequestFilter {
         }
         DecodedJWT token = tokenProvider.verify(header.substring(TOKEN_PREFIX.length()));
         String email = token.getSubject();
-        if (StringUtils.isEmpty(email)) {
+        if (!StringUtils.hasLength(email)) {
             SecurityContextHolder.clearContext();
             return;
         }

@@ -20,7 +20,7 @@ spec:
       labels:
         {{- include "bookyourslot.selectorLabels" . | nindent 8 }}
       annotations:
-        # Changes when the settings change, so pods restart and read the new values (they read them only at start).
+        # Restarts the pods when a setting changes: they read settings only at start.
         checksum/config: {{ .Values.config | toJson | sha256sum }}
     spec:
       {{- with .Values.imagePullSecrets }}
@@ -33,7 +33,7 @@ spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       securityContext:
-        # The image's non-root user (Dockerfile); Kubernetes refuses to start the pod as root.
+        # The image's non-root user; Kubernetes refuses to start the pod as root.
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
@@ -78,13 +78,13 @@ spec:
             failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
           lifecycle:
             preStop:
-              # Keep serving for a moment while Kubernetes stops routing new requests here, then shut down gracefully.
+              # Keep serving while Kubernetes stops routing new requests here, then shut down gracefully.
               sleep:
                 seconds: 5
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
-            # The root filesystem is read-only; the JVM and Tomcat need a writable temporary folder.
+            # The root filesystem is read-only; the JVM and Tomcat need a writable /tmp.
             - name: tmp
               mountPath: /tmp
       volumes:

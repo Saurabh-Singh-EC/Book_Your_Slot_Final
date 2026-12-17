@@ -30,10 +30,7 @@ import static com.tdd.bookyourslot.exception.ErrorMessages.MOVIE_NOT_FOUND;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
 
-/**
- * Read-only queries behind the browsing screens: what's showing, a movie's showtimes, and a showtime's
- * seat map. Inactive movies, their showtimes and cancelled showtimes are hidden (not found), as if they did not exist.
- */
+/** Inactive movies, their showtimes and cancelled showtimes are hidden (not found), as if they did not exist. */
 @Service
 @Transactional(readOnly = true)
 public class BrowseService {
@@ -56,14 +53,12 @@ public class BrowseService {
         this.clock = clock;
     }
 
-    /** Active movies that still have a showtime to book, by title. */
     public List<MovieResponseDTO> getNowShowing() {
         return movieRepository.findShowingAfter(now()).stream()
                 .map(MovieResponseDTO::from)
                 .toList();
     }
 
-    /** The movie and its showtimes that have not started yet, earliest first. */
     public MovieDetailsResponseDTO getMovieDetails(Long movieId) {
         Movie movie = movieRepository.findByIdAndActiveTrue(movieId)
                 .orElseThrow(() -> ApiException.notFound(MOVIE_NOT_FOUND));
@@ -73,7 +68,6 @@ public class BrowseService {
         return new MovieDetailsResponseDTO(MovieResponseDTO.from(movie), showtimes);
     }
 
-    /** Every seat of the showtime's screen with its status, grouped by row. */
     public SeatMapResponseDTO getSeatMap(Long showtimeId) {
         Showtime showtime = showtimeRepository.findWithMovieAndScreenById(showtimeId)
                 .filter(found -> found.getMovie().isActive() && !found.isCancelled())

@@ -13,7 +13,6 @@ import static com.tdd.bookyourslot.security.TokenProvider.AUDIENCE;
 import static com.tdd.bookyourslot.security.TokenProvider.ISSUER;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Getting a new access token with the refresh token from login. */
 class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
 
     private static final String INVALID_MESSAGE = "Your session has expired or is not valid. Please log in again.";

@@ -9,7 +9,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Input for adding a screen with a rectangular seat layout: rows A, B, C… each with seats 1..seatsPerRow. */
 @Data
 @Builder
 @NoArgsConstructor

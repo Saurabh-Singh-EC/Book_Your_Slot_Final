@@ -55,8 +55,6 @@ public abstract class AbstractIntegrationTest {
     @Autowired protected ObjectMapper objectMapper;
     @Autowired protected JdbcTemplate jdbcTemplate;
 
-    // ---- request helpers -------------------------------------------------------------------
-
     /** Sends the request and returns status + parsed JSON body. Never throws on 4xx/5xx. */
     protected ApiResponse call(MockHttpServletRequestBuilder request) throws Exception {
         MvcResult result = mockMvc.perform(request).andReturn();
@@ -64,7 +62,6 @@ public abstract class AbstractIntegrationTest {
         return new ApiResponse(result.getResponse().getStatus(), body.isBlank() ? null : objectMapper.readTree(body));
     }
 
-    /** Sends the request with the access token (if not null) and the body as JSON (if not null). */
     protected ApiResponse send(MockHttpServletRequestBuilder request, String token, Object body) throws Exception {
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
@@ -75,22 +72,18 @@ public abstract class AbstractIntegrationTest {
         return call(request);
     }
 
-    /** GET a full path, e.g. /api/v1/admin/screens. */
     protected ApiResponse getUrl(String token, String path) throws Exception {
         return send(get(path), token, null);
     }
 
-    /** POST to a full path, e.g. /api/v1/admin/movies. */
     protected ApiResponse postUrl(String token, String path, Object body) throws Exception {
         return send(post(path), token, body);
     }
 
-    /** GET a path under {@link #BASE}. */
     protected ApiResponse getAs(String token, String path) throws Exception {
         return getUrl(token, BASE + path);
     }
 
-    /** POST to a path under {@link #BASE}. */
     protected ApiResponse postAs(String token, String path, Object body) throws Exception {
         return postUrl(token, BASE + path, body);
     }
@@ -98,8 +91,6 @@ public abstract class AbstractIntegrationTest {
     protected ApiResponse postPublic(String path, Object body) throws Exception {
         return postAs(null, path, body);
     }
-
-    // ---- user helpers ----------------------------------------------------------------------
 
     protected static String uniqueEmail() {
         return "user-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -114,7 +105,6 @@ public abstract class AbstractIntegrationTest {
         return postPublic("/login", Map.of("email", email, "password", password));
     }
 
-    /** Registers a new user with {@link #PASSWORD} and returns their access token. */
     protected String registerAndLogin(String email) throws Exception {
         register(email).assertStatus(201);
         return login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asString();
@@ -135,7 +125,6 @@ public abstract class AbstractIntegrationTest {
                 where fk_user_id = (select id from user_info where email = ?)""", email);
     }
 
-    /** Status + JSON body of a response, with small assertion helpers. */
     public record ApiResponse(int status, JsonNode json) {
 
         public ApiResponse assertStatus(int expected) {
@@ -145,7 +134,6 @@ public abstract class AbstractIntegrationTest {
             return this;
         }
 
-        /** The user-facing text: "message" on success, "reason" on error. */
         public String text() {
             if (json == null) return "";
             return json.hasNonNull("reason") ? json.get("reason").asString() : json.path("message").asString();

@@ -10,7 +10,6 @@ import static java.time.LocalDateTime.now;
 import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.OK;
 
-/** Builds the standard {@link HttpResponse} envelope for successful responses. */
 public final class ResponseUtils {
 
     private ResponseUtils() {

@@ -59,16 +59,13 @@ public class Booking {
     @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
 
-    /** Set when cancelled. */
     @Enumerated(EnumType.STRING)
     @Column(name = "cancelled_by", length = 20)
     private CancelledBy cancelledBy;
 
-    /** The cinema's reason when it cancelled the show; null for a customer's own cancellation. */
     @Column(name = "cancellation_reason", length = 500)
     private String cancellationReason;
 
-    /** A confirmed booking of the given seats, which must all belong to the showtime's screen. */
     public Booking(UserInfo user, Showtime showtime, List<Seat> seats, LocalDateTime now) {
         this.user = user;
         this.showtime = showtime;

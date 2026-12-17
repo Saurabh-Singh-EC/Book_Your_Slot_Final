@@ -14,7 +14,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** Every error has the standard body, the right status and a message a user can read; never Java internals. */
 class ErrorResponsesIntegrationTest extends AbstractIntegrationTest {
 
     private String token;

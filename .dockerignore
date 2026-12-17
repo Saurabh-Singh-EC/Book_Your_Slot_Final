@@ -1,4 +1,3 @@
-# Docker receives only the built jar. Everything else, above all .env (secrets), .git and the source code,
-# never leaves this folder during an image build.
+# Only the built jar is sent to Docker; never .env, .git or the source code.
 *
 !target/*.jar

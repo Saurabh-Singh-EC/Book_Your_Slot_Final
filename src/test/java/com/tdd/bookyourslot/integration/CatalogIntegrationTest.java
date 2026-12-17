@@ -27,7 +27,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Movies, screens, seats and showtimes against the real database: constraints, overlap query, seat rows. */
 class CatalogIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private MovieService movieService;
