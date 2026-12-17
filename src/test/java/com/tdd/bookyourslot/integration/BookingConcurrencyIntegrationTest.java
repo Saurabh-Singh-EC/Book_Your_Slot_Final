@@ -567,7 +567,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
             if (response.status() == 201 && response.json().at("/data/booking/showtimeId").asLong() == show.id()) {
                 long id = response.json().at("/data/booking/id").asLong();
                 List<String> reported = new ArrayList<>();
-                response.json().at("/data/booking/seats").forEach(node -> reported.add(node.asText()));
+                response.json().at("/data/booking/seats").forEach(node -> reported.add(node.asString()));
                 // A booking that was later cancelled in the same race no longer holds seats.
                 if (confirmed.containsKey(id)) {
                     assertThat(confirmed.get(id)).isEqualTo(String.join(",", reported));
@@ -731,7 +731,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 Long.class, show.id());
     }
 
-    private com.fasterxml.jackson.databind.JsonNode seatMap(ShowtimeResponseDTO show) throws Exception {
+    private tools.jackson.databind.JsonNode seatMap(ShowtimeResponseDTO show) throws Exception {
         return call(get("/api/v1/showtimes/" + show.id() + "/seats")).assertStatus(200).json().at("/data/seatMap");
     }
 

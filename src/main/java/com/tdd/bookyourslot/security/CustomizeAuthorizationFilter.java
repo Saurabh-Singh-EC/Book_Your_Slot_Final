@@ -15,8 +15,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
-import static com.tdd.bookyourslot.security.ExceptionUtils.processError;
-import static com.tdd.bookyourslot.security.ExceptionUtils.writeUnauthorized;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 
 /**
@@ -32,9 +30,11 @@ public class CustomizeAuthorizationFilter extends OncePerRequestFilter {
     private static final String MISSING_TOKEN_MESSAGE = "Invalid or missing authorization token";
 
     private final TokenProvider tokenProvider;
+    private final ErrorResponseWriter errorResponseWriter;
 
-    public CustomizeAuthorizationFilter(TokenProvider tokenProvider) {
+    public CustomizeAuthorizationFilter(TokenProvider tokenProvider, ErrorResponseWriter errorResponseWriter) {
         this.tokenProvider = tokenProvider;
+        this.errorResponseWriter = errorResponseWriter;
     }
 
     @Override
@@ -51,18 +51,18 @@ public class CustomizeAuthorizationFilter extends OncePerRequestFilter {
             // or one issued before the password changed.
             SecurityContextHolder.clearContext();
             log.debug("Rejected request to {}: {}", request.getRequestURI(), e.getMessage());
-            writeUnauthorized(response, e.getMessage());
+            errorResponseWriter.writeUnauthorized(response, e.getMessage());
             return;
         } catch (Exception e) {
             // Unexpected failure while authenticating (e.g. database unavailable): not the client's fault.
-            processError(response, e);
+            errorResponseWriter.processError(response, e);
             return;
         }
 
         try {
             filterChain.doFilter(request, response);
         } catch (Exception e) {
-            processError(response, e);
+            errorResponseWriter.processError(response, e);
         }
     }
 

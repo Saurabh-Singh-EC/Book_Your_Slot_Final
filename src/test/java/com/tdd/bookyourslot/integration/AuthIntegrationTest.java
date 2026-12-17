@@ -33,8 +33,8 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
         ApiResponse profile = getAs(token, "/user/profile").assertStatus(200);
 
-        assertThat(profile.json().at("/data/user/email").asText()).isEqualTo(email);
-        assertThat(profile.json().at("/data/user/roleName").asText()).isEqualTo("USER");
+        assertThat(profile.json().at("/data/user/email").asString()).isEqualTo(email);
+        assertThat(profile.json().at("/data/user/roleName").asString()).isEqualTo("USER");
     }
 
     @Test
@@ -44,8 +44,8 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
         ApiResponse login = login(email, PASSWORD).assertStatus(200);
 
-        assertThat(login.json().at("/data/access_token").asText()).isNotBlank();
-        assertThat(login.json().at("/data/refresh_token").asText()).isNotBlank();
+        assertThat(login.json().at("/data/access_token").asString()).isNotBlank();
+        assertThat(login.json().at("/data/refresh_token").asString()).isNotBlank();
     }
 
     @Test
@@ -73,7 +73,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         ApiResponse response = register(email).assertStatus(201);
 
         assertThat(response.json().path("statusCode").asInt()).isEqualTo(201);
-        assertThat(response.json().at("/data/user/email").asText()).isEqualTo(email);
+        assertThat(response.json().at("/data/user/email").asString()).isEqualTo(email);
         assertThat(response.json().at("/data/user").has("password")).isFalse();
     }
 
@@ -162,7 +162,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         void refreshTokenUsedAsAccessToken() throws Exception {
             String email = uniqueEmail();
             register(email).assertStatus(201);
-            String refreshToken = login(email, PASSWORD).json().at("/data/refresh_token").asText();
+            String refreshToken = login(email, PASSWORD).json().at("/data/refresh_token").asString();
 
             assertThat(getAs(refreshToken, "/user/profile").assertStatus(401).text()).contains("Use an access token");
         }

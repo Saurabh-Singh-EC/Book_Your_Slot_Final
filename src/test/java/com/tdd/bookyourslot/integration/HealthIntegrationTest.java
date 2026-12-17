@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.actuate.health.HealthEndpointGroups;
+import org.springframework.boot.health.actuate.endpoint.HealthEndpointGroups;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,7 +20,7 @@ class HealthIntegrationTest extends AbstractIntegrationTest {
     void answersUpWithoutAToken(String path) throws Exception {
         ApiResponse health = getUrl(null, path).assertStatus(200);
 
-        assertThat(health.json().get("status").asText()).isEqualTo("UP");
+        assertThat(health.json().get("status").asString()).isEqualTo("UP");
     }
 
     @Test
@@ -28,10 +28,10 @@ class HealthIntegrationTest extends AbstractIntegrationTest {
         ApiResponse health = getUrl(null, "/actuator/health").assertStatus(200);
 
         // Spring Boot lists the probe groups' names; the checks behind them (database, disk) are never shown.
-        assertThat(health.json().fieldNames()).toIterable().containsExactlyInAnyOrder("status", "groups");
+        assertThat(health.json().propertyNames()).containsExactlyInAnyOrder("status", "groups");
         assertThat(health.json().get("groups").toString()).isEqualTo("[\"liveness\",\"readiness\"]");
         for (String path : new String[]{"/actuator/health/liveness", "/actuator/health/readiness"}) {
-            assertThat(getUrl(null, path).json().fieldNames()).toIterable().containsExactly("status");
+            assertThat(getUrl(null, path).json().propertyNames()).containsExactly("status");
         }
     }
 

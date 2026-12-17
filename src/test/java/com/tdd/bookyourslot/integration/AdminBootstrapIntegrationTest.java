@@ -28,8 +28,8 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
         assertThat(role(email)).isEqualTo("ADMIN");
         // Existing tokens keep the permissions they were issued with: log in again for admin access.
         getUrl(oldToken, "/api/v1/admin/screens").assertStatus(403);
-        String newToken = login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asText();
-        assertThat(getAs(newToken, "/user/profile").json().at("/data/user/roleName").asText()).isEqualTo("ADMIN");
+        String newToken = login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asString();
+        assertThat(getAs(newToken, "/user/profile").json().at("/data/user/roleName").asString()).isEqualTo("ADMIN");
 
         assertThatCode(() -> bootstrap(email).run(null)).doesNotThrowAnyException();
         assertThat(role(email)).isEqualTo("ADMIN");

@@ -15,7 +15,7 @@ import com.tdd.bookyourslot.repository.ShowtimeRepository;
 import com.tdd.bookyourslot.service.MovieService;
 import com.tdd.bookyourslot.service.ScreenService;
 import com.tdd.bookyourslot.service.ShowtimeService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,7 +71,7 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
         assertThat(ids).contains(upcoming.id())
                 .doesNotContain(onlyPastShows.id(), noShows.id(), inactive.id());
         JsonNode listed = find(response.json().at("/data/movies"), upcoming.id());
-        assertThat(listed.path("title").asText()).isEqualTo(upcoming.title());
+        assertThat(listed.path("title").asString()).isEqualTo(upcoming.title());
         assertThat(listed.path("durationMinutes").asInt()).isEqualTo(120);
     }
 
@@ -84,11 +84,11 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
 
         ApiResponse response = getPublic(MOVIES + "/" + movie.id()).assertStatus(200);
 
-        assertThat(response.json().at("/data/movie/title").asText()).isEqualTo(movie.title());
+        assertThat(response.json().at("/data/movie/title").asString()).isEqualTo(movie.title());
         JsonNode showtimes = response.json().at("/data/showtimes");
         assertThat(ids(showtimes)).containsExactly(earlier.id(), later.id());
-        assertThat(showtimes.get(0).path("screenName").asText()).isEqualTo(screen.name());
-        assertThat(LocalDateTime.parse(showtimes.get(0).path("startTime").asText())).isEqualTo(tomorrowAt(10));
+        assertThat(showtimes.get(0).path("screenName").asString()).isEqualTo(screen.name());
+        assertThat(LocalDateTime.parse(showtimes.get(0).path("startTime").asString())).isEqualTo(tomorrowAt(10));
         assertThat(showtimes.get(0).path("price").decimalValue()).isEqualByComparingTo("200");
     }
 
@@ -110,17 +110,17 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
                 .json().at("/data/seatMap");
 
         assertThat(map.path("showtimeId").asLong()).isEqualTo(showtime.id());
-        assertThat(map.path("screenName").asText()).isEqualTo(screen.name());
+        assertThat(map.path("screenName").asString()).isEqualTo(screen.name());
         assertThat(map.path("bookable").asBoolean()).isTrue();
         assertThat(map.path("totalSeats").asInt()).isEqualTo(12);
         assertThat(map.path("availableSeats").asInt()).isEqualTo(12);
         JsonNode rows = map.path("rows");
         assertThat(rows).hasSize(3);
-        assertThat(rows.get(0).path("row").asText()).isEqualTo("A");
-        assertThat(rows.get(2).path("row").asText()).isEqualTo("C");
+        assertThat(rows.get(0).path("row").asString()).isEqualTo("A");
+        assertThat(rows.get(2).path("row").asString()).isEqualTo("C");
         JsonNode lastSeat = rows.get(2).path("seats").get(3);
-        assertThat(lastSeat.path("label").asText()).isEqualTo("C4");
-        assertThat(lastSeat.path("status").asText()).isEqualTo("AVAILABLE");
+        assertThat(lastSeat.path("label").asString()).isEqualTo("C4");
+        assertThat(lastSeat.path("status").asString()).isEqualTo("AVAILABLE");
         assertThat(lastSeat.path("id").asLong()).isPositive();
     }
 

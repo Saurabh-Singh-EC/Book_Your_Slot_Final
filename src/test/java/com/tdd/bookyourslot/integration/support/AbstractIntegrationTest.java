@@ -1,9 +1,9 @@
 package com.tdd.bookyourslot.integration.support;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -13,7 +13,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 
 import java.util.Map;
 import java.util.UUID;
@@ -38,7 +38,7 @@ public abstract class AbstractIntegrationTest {
     protected static final String PASSWORD = "Passw0rd!";
 
     // Pinned LTS image so test runs are reproducible. Started once, stopped by Testcontainers at JVM exit.
-    private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4");
+    private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
 
     static {
         MYSQL.start();
@@ -117,7 +117,7 @@ public abstract class AbstractIntegrationTest {
     /** Registers a new user with {@link #PASSWORD} and returns their access token. */
     protected String registerAndLogin(String email) throws Exception {
         register(email).assertStatus(201);
-        return login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asText();
+        return login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asString();
     }
 
     /** Registers a new user, makes them admin and returns an access token that carries the admin permissions. */
@@ -125,7 +125,7 @@ public abstract class AbstractIntegrationTest {
         String email = uniqueEmail();
         register(email).assertStatus(201);
         makeAdmin(email);
-        return login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asText();
+        return login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asString();
     }
 
     /** Gives the user the ADMIN role directly in the database (an existing token keeps its old permissions). */
@@ -148,7 +148,7 @@ public abstract class AbstractIntegrationTest {
         /** The user-facing text: "message" on success, "reason" on error. */
         public String text() {
             if (json == null) return "";
-            return json.hasNonNull("reason") ? json.get("reason").asText() : json.path("message").asText();
+            return json.hasNonNull("reason") ? json.get("reason").asString() : json.path("message").asString();
         }
     }
 }

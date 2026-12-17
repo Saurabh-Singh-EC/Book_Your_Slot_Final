@@ -12,7 +12,7 @@ import com.tdd.bookyourslot.repository.SeatRepository;
 import com.tdd.bookyourslot.service.MovieService;
 import com.tdd.bookyourslot.service.ScreenService;
 import com.tdd.bookyourslot.service.ShowtimeService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,27 +65,27 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(result.path("cancelledBookings").asInt()).isEqualTo(2);
         assertThat(result.path("releasedSeats").asInt()).isEqualTo(3);
-        assertThat(result.path("reason").asText()).isEqualTo(REASON);
+        assertThat(result.path("reason").asString()).isEqualTo(REASON);
         assertThat(jdbcTemplate.queryForObject("select count(*) from show_seat where fk_showtime_id = ? and (status <> 'AVAILABLE' or fk_booking_id is not null)",
                 Long.class, show.id())).isZero();
 
         JsonNode aliceView = bookingOf(alice, aliceBooking);
-        assertThat(aliceView.path("status").asText()).isEqualTo("CANCELLED");
-        assertThat(aliceView.path("cancelledBy").asText()).isEqualTo("CINEMA");
-        assertThat(aliceView.path("cancellationReason").asText()).isEqualTo(REASON);
-        assertThat(aliceView.path("seats")).extracting(JsonNode::asText).containsExactly("A1", "A2");
-        assertThat(bookingOf(bob, bobBooking).path("cancelledBy").asText()).isEqualTo("CINEMA");
+        assertThat(aliceView.path("status").asString()).isEqualTo("CANCELLED");
+        assertThat(aliceView.path("cancelledBy").asString()).isEqualTo("CINEMA");
+        assertThat(aliceView.path("cancellationReason").asString()).isEqualTo(REASON);
+        assertThat(aliceView.path("seats")).extracting(JsonNode::asString).containsExactly("A1", "A2");
+        assertThat(bookingOf(bob, bobBooking).path("cancelledBy").asString()).isEqualTo("CINEMA");
         // Carol's own cancellation is kept as hers.
-        assertThat(bookingOf(carol, carolBooking).path("cancelledBy").asText()).isEqualTo("CUSTOMER");
+        assertThat(bookingOf(carol, carolBooking).path("cancelledBy").asString()).isEqualTo("CUSTOMER");
         assertThat(bookingOf(carol, carolBooking).path("cancellationReason").isNull()).isTrue();
 
         JsonNode aliceNotifications = notifications(alice);
         assertThat(aliceNotifications.path("unreadCount").asInt()).isEqualTo(1);
         JsonNode notice = aliceNotifications.at("/notifications/0");
-        assertThat(notice.path("type").asText()).isEqualTo("SHOW_CANCELLED");
+        assertThat(notice.path("type").asString()).isEqualTo("SHOW_CANCELLED");
         assertThat(notice.path("bookingId").asLong()).isEqualTo(aliceBooking);
         assertThat(notice.path("read").asBoolean()).isFalse();
-        assertThat(notice.path("message").asText())
+        assertThat(notice.path("message").asString())
                 .contains(movie.title(), "at 18:00", "seats A1, A2", "Reason: " + REASON);
         assertThat(notifications(bob).path("notifications")).hasSize(1);
         assertThat(notifications(carol).path("notifications")).as("Carol had nothing left to cancel").isEmpty();
@@ -132,7 +132,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         postAs(alice, "/cancel", Map.of("bookingId", booking)).assertStatus(400); // too late for the customer
 
         cancelShow(admin, soon.id(), REASON).assertStatus(200);
-        assertThat(bookingOf(alice, booking).path("cancelledBy").asText()).isEqualTo("CINEMA");
+        assertThat(bookingOf(alice, booking).path("cancelledBy").asString()).isEqualTo("CINEMA");
 
         ShowtimeResponseDTO started = schedule(daysAhead(6, 12));
         jdbcTemplate.update("update showtime set start_time = ? where id = ?", LocalDateTime.now(clock).minusMinutes(1), started.id());
@@ -164,13 +164,13 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         JsonNode list = getUrl(admin, "/api/v1/admin/showtimes").assertStatus(200).json().at("/data/showtimes");
 
         JsonNode first = byId(list, booked.id());
-        assertThat(first.path("status").asText()).isEqualTo("SCHEDULED");
-        assertThat(first.path("movieTitle").asText()).isEqualTo(movie.title());
+        assertThat(first.path("status").asString()).isEqualTo("SCHEDULED");
+        assertThat(first.path("movieTitle").asString()).isEqualTo(movie.title());
         assertThat(first.path("totalSeats").asInt()).isEqualTo(4);
         assertThat(first.path("bookedSeats").asInt()).isEqualTo(2);
         JsonNode second = byId(list, cancelled.id());
-        assertThat(second.path("status").asText()).isEqualTo("CANCELLED");
-        assertThat(second.path("cancellationReason").asText()).isEqualTo(REASON);
+        assertThat(second.path("status").asString()).isEqualTo("CANCELLED");
+        assertThat(second.path("cancellationReason").asString()).isEqualTo(REASON);
         assertThat(second.path("bookedSeats").asInt()).isZero();
     }
 
@@ -186,7 +186,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode list = notifications(alice);
         assertThat(list.path("unreadCount").asInt()).isEqualTo(2);
-        assertThat(list.path("notifications")).extracting(n -> n.path("message").asText())
+        assertThat(list.path("notifications")).extracting(n -> n.path("message").asString())
                 .satisfiesExactly(m -> assertThat(m).endsWith("Reason: Second"), m -> assertThat(m).endsWith("Reason: First"));
         long newest = list.at("/notifications/0/id").asLong();
 
@@ -194,10 +194,10 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         JsonNode read = postUrl(alice, "/api/v1/notifications/" + newest + "/read", null)
                 .assertStatus(200).json().at("/data/notification");
         assertThat(read.path("read").asBoolean()).isTrue();
-        String readAt = read.path("readAt").asText();
+        String readAt = read.path("readAt").asString();
         // Marking it again is harmless and keeps the first time.
         assertThat(postUrl(alice, "/api/v1/notifications/" + newest + "/read", null)
-                .assertStatus(200).json().at("/data/notification/readAt").asText()).isEqualTo(readAt);
+                .assertStatus(200).json().at("/data/notification/readAt").asString()).isEqualTo(readAt);
         assertThat(notifications(alice).path("unreadCount").asInt()).isEqualTo(1);
         getUrl(null, "/api/v1/notifications").assertStatus(401);
     }

@@ -3,6 +3,10 @@
 spring:
   application:
     name: BookYourSlot
+  jackson:
+    # Keep the JSON the API has always produced. Jackson 3 (Spring Boot 4) changed some defaults, e.g. it would
+    # write "httpStatus":"200 OK" instead of "OK" and reject a request with a missing number field before validation.
+    use-jackson2-defaults: true
   lifecycle:
     # On shutdown, requests already running get up to 20 seconds to finish (Kubernetes allows 30 by default).
     timeout-per-shutdown-phase: 20s

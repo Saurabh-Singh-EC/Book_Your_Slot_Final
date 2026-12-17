@@ -97,7 +97,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
     void changingThePasswordSignsOutEveryExistingSession() throws Exception {
         String email = uniqueEmail();
         String laptop = registerAndLogin(email);
-        String phone = login(email, PASSWORD).json().at("/data/access_token").asText();
+        String phone = login(email, PASSWORD).json().at("/data/access_token").asString();
         String someoneElse = registerAndLogin(uniqueEmail());
 
         postAs(laptop, "/user/reset-password", change(PASSWORD, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(200);
@@ -106,7 +106,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
             assertThat(getAs(oldToken, "/user/profile").assertStatus(401).text())
                     .isEqualTo("Your password was changed. Please log in again.");
         }
-        String fresh = login(email, NEW_PASSWORD).assertStatus(200).json().at("/data/access_token").asText();
+        String fresh = login(email, NEW_PASSWORD).assertStatus(200).json().at("/data/access_token").asString();
         getAs(fresh, "/user/profile").assertStatus(200);
         getAs(someoneElse, "/user/profile").assertStatus(200);
     }
@@ -120,7 +120,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         postPublic("/reset-password/key", reset(key, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(200);
 
         getAs(oldToken, "/user/profile").assertStatus(401);
-        String fresh = login(email, NEW_PASSWORD).json().at("/data/access_token").asText();
+        String fresh = login(email, NEW_PASSWORD).json().at("/data/access_token").asString();
         getAs(fresh, "/user/profile").assertStatus(200);
     }
 

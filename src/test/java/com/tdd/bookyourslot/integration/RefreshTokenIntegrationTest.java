@@ -25,13 +25,13 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
     void refreshTokenGivesAWorkingAccessTokenWithoutAnAccessToken() throws Exception {
         String email = uniqueEmail();
         register(email).assertStatus(201);
-        String refreshToken = login(email, PASSWORD).assertStatus(200).json().at("/data/refresh_token").asText();
+        String refreshToken = login(email, PASSWORD).assertStatus(200).json().at("/data/refresh_token").asString();
 
         ApiResponse refreshed = refresh(refreshToken).assertStatus(200);
-        String accessToken = refreshed.json().at("/data/access_token").asText();
+        String accessToken = refreshed.json().at("/data/access_token").asString();
 
         assertThat(refreshed.json().at("/data/refresh_token").isMissingNode()).isTrue();
-        assertThat(getAs(accessToken, "/user/profile").assertStatus(200).json().at("/data/user/email").asText()).isEqualTo(email);
+        assertThat(getAs(accessToken, "/user/profile").assertStatus(200).json().at("/data/user/email").asString()).isEqualTo(email);
         // The refresh token is not used up: it works until it expires.
         refresh(refreshToken).assertStatus(200);
     }
@@ -40,10 +40,10 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
     void newAccessTokenCarriesTheUsersCurrentRole() throws Exception {
         String email = uniqueEmail();
         register(email).assertStatus(201);
-        String refreshToken = login(email, PASSWORD).assertStatus(200).json().at("/data/refresh_token").asText();
+        String refreshToken = login(email, PASSWORD).assertStatus(200).json().at("/data/refresh_token").asString();
         makeAdmin(email);
 
-        String accessToken = refresh(refreshToken).assertStatus(200).json().at("/data/access_token").asText();
+        String accessToken = refresh(refreshToken).assertStatus(200).json().at("/data/access_token").asString();
 
         assertThat(JWT.decode(accessToken).getClaim("authorities").asList(String.class)).contains("ROLE_ADMIN");
     }
@@ -53,8 +53,8 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
         String email = uniqueEmail();
         register(email).assertStatus(201);
         ApiResponse login = login(email, PASSWORD).assertStatus(200);
-        String accessToken = login.json().at("/data/access_token").asText();
-        String refreshToken = login.json().at("/data/refresh_token").asText();
+        String accessToken = login.json().at("/data/access_token").asString();
+        String refreshToken = login.json().at("/data/refresh_token").asString();
 
         assertThat(refresh(accessToken).assertStatus(401).text()).isEqualTo(INVALID_MESSAGE);
         getAs(refreshToken, "/user/profile").assertStatus(401);
@@ -65,9 +65,9 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
         String email = uniqueEmail();
         register(email).assertStatus(201);
         ApiResponse login = login(email, PASSWORD).assertStatus(200);
-        String refreshToken = login.json().at("/data/refresh_token").asText();
+        String refreshToken = login.json().at("/data/refresh_token").asString();
 
-        postAs(login.json().at("/data/access_token").asText(), "/user/reset-password",
+        postAs(login.json().at("/data/access_token").asString(), "/user/reset-password",
                 Map.of("oldPassword", PASSWORD, "newPassword", "N3w!password", "confirmNewPassword", "N3w!password"))
                 .assertStatus(200);
 

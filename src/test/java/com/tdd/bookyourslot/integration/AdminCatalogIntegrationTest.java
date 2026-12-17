@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.integration;
 
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -44,7 +44,7 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode movie = adminPost(admin, "/movies", movie("Admin Film " + UUID.randomUUID())).assertStatus(201).json().at("/data/movie");
         assertThat(movie.path("durationMinutes").asInt()).isEqualTo(120);
-        assertThat(movie.path("language").asText()).isEqualTo("English");
+        assertThat(movie.path("language").asString()).isEqualTo("English");
 
         String screenName = uniqueName();
         JsonNode screen = adminPost(admin, "/screens", screen(screenName, 3, 4)).assertStatus(201).json().at("/data/screen");
@@ -62,7 +62,7 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
         JsonNode scheduled = adminPost(admin, "/showtimes", show(movie.path("id").asLong(), screen.path("id").asLong(), start))
                 .assertStatus(201).json().at("/data");
         long showtimeId = scheduled.at("/showtime/id").asLong();
-        assertThat(LocalDateTime.parse(scheduled.at("/showtime/endTime").asText())).isEqualTo(start.plusMinutes(120));
+        assertThat(LocalDateTime.parse(scheduled.at("/showtime/endTime").asString())).isEqualTo(start.plusMinutes(120));
         assertThat(scheduled.at("/movie/id").asLong()).isEqualTo(movie.path("id").asLong());
 
         // Users see it without logging in...
@@ -131,7 +131,7 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
 
     private static JsonNode findByName(JsonNode screens, String name) {
         for (JsonNode screen : screens) {
-            if (name.equals(screen.path("name").asText())) {
+            if (name.equals(screen.path("name").asString())) {
                 return screen;
             }
         }

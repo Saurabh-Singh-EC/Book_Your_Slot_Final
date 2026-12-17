@@ -14,7 +14,7 @@ import com.tdd.bookyourslot.repository.SeatRepository;
 import com.tdd.bookyourslot.service.MovieService;
 import com.tdd.bookyourslot.service.ScreenService;
 import com.tdd.bookyourslot.service.ShowtimeService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,10 +65,10 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode booking = book(alice, showtime, seat("A2"), seat("A1")).assertStatus(201).json().at("/data/booking");
 
-        assertThat(booking.path("status").asText()).isEqualTo("CONFIRMED");
+        assertThat(booking.path("status").asString()).isEqualTo("CONFIRMED");
         assertThat(texts(booking.path("seats"))).containsExactly("A1", "A2");
         assertThat(booking.path("totalPrice").decimalValue()).isEqualByComparingTo("400.00");
-        assertThat(booking.path("movieTitle").asText()).isEqualTo(movie.title());
+        assertThat(booking.path("movieTitle").asString()).isEqualTo(movie.title());
         assertThat(booking.path("showtimeId").asLong()).isEqualTo(showtime.id());
 
         JsonNode mine = getAs(alice, "").assertStatus(200).json().at("/data/bookings");
@@ -167,11 +167,11 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode cancelled = cancel(alice, bookingId).assertStatus(200).json().at("/data/booking");
 
-        assertThat(cancelled.path("status").asText()).isEqualTo("CANCELLED");
+        assertThat(cancelled.path("status").asString()).isEqualTo("CANCELLED");
         assertThat(cancelled.path("cancelledAt").isNull()).isFalse();
         assertThat(statusOf(seatMap(showtime), "A3")).isEqualTo("AVAILABLE");
         JsonNode history = getAs(alice, "").json().at("/data/bookings").get(0);
-        assertThat(history.path("status").asText()).isEqualTo("CANCELLED");
+        assertThat(history.path("status").asString()).isEqualTo("CANCELLED");
         assertThat(texts(history.path("seats"))).containsExactly("A3", "A4");
 
         assertThat(cancel(alice, bookingId).assertStatus(409).text()).isEqualTo("This booking is already cancelled.");
@@ -230,7 +230,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     private static String statusOf(JsonNode seatMap, String label) {
         for (JsonNode row : seatMap.path("rows")) {
             for (JsonNode seat : row.path("seats")) {
-                if (seat.path("label").asText().equals(label)) return seat.path("status").asText();
+                if (seat.path("label").asString().equals(label)) return seat.path("status").asString();
             }
         }
         throw new AssertionError("No seat " + label);
@@ -238,7 +238,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
 
     private static List<String> texts(JsonNode array) {
         List<String> values = new ArrayList<>();
-        array.forEach(node -> values.add(node.asText()));
+        array.forEach(node -> values.add(node.asString()));
         return values;
     }
 }

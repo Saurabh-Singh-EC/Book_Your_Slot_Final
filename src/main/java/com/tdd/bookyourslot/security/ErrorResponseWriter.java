@@ -2,11 +2,12 @@ package com.tdd.bookyourslot.security;
 
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.tdd.bookyourslot.dto.HttpResponse;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
@@ -18,18 +19,22 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 /**
  * Writes error responses from places that run outside Spring MVC (security filters and handlers), where
- * {@code CentralExceptionHandler} cannot help. The body has the same shape as every other error.
+ * {@code CentralExceptionHandler} cannot help. The body has the same shape as every other error, written with the
+ * application's JSON mapper so it follows the same JSON settings as every other response.
  */
+@Component
 @Slf4j
-public final class ExceptionUtils {
+public class ErrorResponseWriter {
 
     private static final String CUSTOM_ERROR_MESSAGE = "An error occurred. Please try again.";
-    private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private ExceptionUtils() {
+    private final JsonMapper jsonMapper;
+
+    public ErrorResponseWriter(JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
     }
 
-    public static void processError(HttpServletResponse response, Exception exception) {
+    public void processError(HttpServletResponse response, Exception exception) {
         if (exception instanceof IllegalArgumentException
                 || exception instanceof JWTVerificationException
                 || exception instanceof AuthenticationException) {
@@ -45,12 +50,12 @@ public final class ExceptionUtils {
      * 401 for a request whose token is missing or invalid, so clients know to send the user to log in again.
      * The WWW-Authenticate header tells the client which scheme is expected (RFC 6750).
      */
-    public static void writeUnauthorized(HttpServletResponse response, String message) {
+    public void writeUnauthorized(HttpServletResponse response, String message) {
         response.setHeader("WWW-Authenticate", "Bearer");
         writeError(response, UNAUTHORIZED, message);
     }
 
-    public static void writeError(HttpServletResponse response, HttpStatus status, String reason) {
+    public void writeError(HttpServletResponse response, HttpStatus status, String reason) {
         HttpResponse body = HttpResponse.builder()
                 .timeStamp(now().toString())
                 .reason(reason)
@@ -60,7 +65,7 @@ public final class ExceptionUtils {
         response.setContentType(APPLICATION_JSON_VALUE);
         response.setStatus(status.value());
         try {
-            MAPPER.writeValue(response.getOutputStream(), body);
+            jsonMapper.writeValue(response.getOutputStream(), body);
         } catch (IOException e) {
             log.error("Could not write the error response", e);
         }
