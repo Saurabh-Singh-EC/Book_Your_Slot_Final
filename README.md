@@ -4,7 +4,7 @@ A REST API for booking movie tickets at a cinema. Customers browse what's showin
 them; admins manage movies, screens and shows, and can cancel a show, which cancels its bookings and notifies
 the customers.
 
-Built with Spring Boot 3.2, Java 17, Spring Security (JWT), JPA/Hibernate and MySQL.
+Built with Spring Boot 3.5, Java 17, Spring Security (JWT), JPA/Hibernate and MySQL.
 
 ## Contents
 

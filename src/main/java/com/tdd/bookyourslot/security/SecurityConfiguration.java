@@ -3,14 +3,11 @@ package com.tdd.bookyourslot.security;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -23,21 +20,15 @@ import static org.springframework.http.HttpMethod.POST;
 public class SecurityConfiguration {
 
     private final CustomizeAuthorizationFilter customizeAuthorizationFilter;
-    private final PasswordEncoder passwordEncoder;
     private final AccessDeniedHandlerImpl accessDeniedHandler;
     private final AuthenticationEntryPointImpl authenticationEntryPoint;
-    private final UserDetailsServiceImpl userDetailsService;
 
     public SecurityConfiguration(CustomizeAuthorizationFilter customizeAuthorizationFilter,
-                                 PasswordEncoder passwordEncoder,
                                  AccessDeniedHandlerImpl accessDeniedHandler,
-                                 AuthenticationEntryPointImpl authenticationEntryPoint,
-                                 UserDetailsServiceImpl userDetailsService) {
+                                 AuthenticationEntryPointImpl authenticationEntryPoint) {
         this.customizeAuthorizationFilter = customizeAuthorizationFilter;
-        this.passwordEncoder = passwordEncoder;
         this.accessDeniedHandler = accessDeniedHandler;
         this.authenticationEntryPoint = authenticationEntryPoint;
-        this.userDetailsService = userDetailsService;
     }
 
     @Bean
@@ -67,16 +58,7 @@ public class SecurityConfiguration {
                 .exceptionHandling(customizer -> customizer.accessDeniedHandler(accessDeniedHandler).authenticationEntryPoint(authenticationEntryPoint))
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(customizeAuthorizationFilter, UsernamePasswordAuthenticationFilter.class)
-                .authenticationProvider(authenticationProvider())
                 .build();
-    }
-
-    @Bean
-    public AuthenticationProvider authenticationProvider() {
-        DaoAuthenticationProvider daoAuthenticationProvider = new DaoAuthenticationProvider();
-        daoAuthenticationProvider.setUserDetailsService(userDetailsService);
-        daoAuthenticationProvider.setPasswordEncoder(passwordEncoder);
-        return daoAuthenticationProvider;
     }
 
     @Bean
