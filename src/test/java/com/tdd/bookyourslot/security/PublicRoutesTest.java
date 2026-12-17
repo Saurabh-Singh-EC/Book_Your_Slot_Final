@@ -31,6 +31,14 @@ class PublicRoutesTest {
             "POST, /api/v1/booking/book,                  false",
             "POST, /api/v1/booking/cancel,                false",
             "GET,  /api/v1/booking/user/profile,          false",
+            // Health checks: GET only; other actuator endpoints stay protected
+            "GET,  /actuator/health,                      true",
+            "GET,  /actuator/health/liveness,             true",
+            "GET,  /actuator/health/readiness,            true",
+            "POST, /actuator/health,                      false",
+            "GET,  /actuator,                             false",
+            "GET,  /actuator/env,                         false",
+            "GET,  /actuator/health/db/details,           false",
     })
     void matchesOnlyTheIntendedRoutes(String method, String path, boolean expected) {
         assertThat(PublicRoutes.matches(new MockHttpServletRequest(method, path))).isEqualTo(expected);

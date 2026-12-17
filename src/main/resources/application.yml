@@ -3,6 +3,9 @@
 spring:
   application:
     name: BookYourSlot
+  lifecycle:
+    # On shutdown, requests already running get up to 20 seconds to finish (Kubernetes allows 30 by default).
+    timeout-per-shutdown-phase: 20s
   datasource:
     # Required. An empty DB_URL default lets Spring Boot report a missing URL clearly at startup
     # ("Failed to configure a DataSource: 'url' attribute is not specified").
@@ -25,6 +28,26 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Stop accepting new requests and let running ones finish, instead of cutting them off.
+  shutdown: graceful
+
+# Health checks for Kubernetes, on the API's own port. Only the health endpoint is exposed, and only its status
+# ({"status":"UP"}), never details about the database or the server.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        # /actuator/health/liveness and /readiness, also outside Kubernetes (e.g. docker compose, tests).
+        enabled: true
+      group:
+        # Ready for traffic only while the database is reachable. Liveness does not check the database:
+        # restarting the app would not fix a database outage.
+        readiness:
+          include: readinessState, db
 
 logging:
   level:

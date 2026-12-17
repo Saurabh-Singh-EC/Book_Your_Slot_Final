@@ -632,7 +632,7 @@ container or a pipeline stage), e.g. to use a more privileged DB user for schema
 
 1. Config reshape: one `application.yml` + `application-local.yml`, profile chosen at runtime. (done)
 2. Flyway migrations, `ddl-auto: validate`. (done)
-3. Actuator health probes and graceful shutdown.
+3. Actuator health probes and graceful shutdown. (done)
 4. Dockerfile hardening (multi-stage, non-root), pinned MySQL version (`mysql:latest` is currently MySQL 26.10,
    while tests use 8.4).
 5. Remove the old name from the JWT issuer and DB user.

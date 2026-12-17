@@ -270,6 +270,21 @@ Profiles only switch extra behaviour on; they never hold environment values:
 The app refuses to start if a required variable is missing; Spring Boot's startup error names it. How the settings are supplied per environment
 (Kubernetes ConfigMaps and Secrets via Helm) is described in [docs/deployment-notes.md](docs/deployment-notes.md).
 
+## Health checks and shutdown
+
+| Endpoint | Answers | Used for |
+|---|---|---|
+| `GET /actuator/health/liveness` | `UP` while the app is running | Kubernetes restarts the app when this fails |
+| `GET /actuator/health/readiness` | `UP` while the app can serve requests, including reaching the database | Kubernetes sends traffic only while this is `UP` |
+| `GET /actuator/health` | overall status | quick manual check |
+
+They need no token and return only the status (`{"status":"UP"}`, or `DOWN` with HTTP 503), never details about
+the database or server. No other Actuator endpoint is exposed. A database outage makes readiness `DOWN` but not
+liveness, so the app is taken out of traffic instead of being restarted, and comes back by itself.
+
+On stop (for example `docker stop`, or Kubernetes replacing a pod), the app stops accepting new requests and gives
+the ones already running up to 20 seconds to finish (`server.shutdown: graceful`).
+
 ## Database migrations
 
 The schema is owned by [Flyway](https://documentation.red-gate.com/flyway). Every change is a numbered SQL file in
