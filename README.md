@@ -69,13 +69,14 @@ across restarts. Stop with `docker compose down` (add `-v` to also delete the da
 ```bash
 docker compose up -d mysql
 set -a; source .env; set +a
-SPRING_DATASOURCE_USERNAME=CodeWithSrb SPRING_DATASOURCE_PASSWORD=$MYSQL_PASSWORD ./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=local DB_USERNAME=CodeWithSrb DB_PASSWORD=$MYSQL_PASSWORD ./mvnw spring-boot:run
 ```
 
 The API is at **http://localhost:8080**. If that port is taken, add `SERVER_PORT=8081` (or any free port) in front
 of `./mvnw`.
 
-Both ways use the `dev` profile: the database tables are created and updated automatically.
+Both ways use the `local` profile (SQL and security debug logging), and the database tables are created and
+updated automatically.
 
 ## First steps: create an admin and a show
 
@@ -222,13 +223,29 @@ consistent.
 
 ## Configuration
 
-| Profile | When | Database settings | Schema |
-|---|---|---|---|
-| `dev` (default) | local and Docker | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | created and updated automatically |
-| `prod` | build with `./mvnw package -Pprod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | validated only, never changed |
-| `test` | integration tests | provided by Testcontainers | recreated for each test run |
+The same jar and image run in every environment. Everything that differs between environments is set with
+environment variables, read by `src/main/resources/application.yml`:
 
-`JWT_SECRET` is required in every profile except `test`. `ADMIN_EMAIL` is optional everywhere.
+| Variable | Required | Default | Meaning |
+|---|---|---|---|
+| `DB_URL` | yes | (none) | JDBC URL of the MySQL database |
+| `DB_USERNAME`, `DB_PASSWORD` | yes | (none) | Database account |
+| `JWT_SECRET` | yes | (none) | Signing key for tokens, at least 64 bytes |
+| `ADMIN_EMAIL` | no | (none) | Registered account to make admin at startup |
+| `DB_POOL_SIZE` | no | 10 | Maximum database connections |
+| `SERVER_PORT` | no | 8080 | HTTP port |
+| `LOG_LEVEL`, `APP_LOG_LEVEL` | no | INFO | Log level of everything / of this app's own code |
+
+Profiles only switch extra behaviour on; they never hold environment values:
+
+| Profile | When | Adds |
+|---|---|---|
+| (none) | servers and clusters | nothing |
+| `local` | laptop (`SPRING_PROFILES_ACTIVE=local`; docker compose sets it) | SQL and security debug logging; `DB_URL` defaults to `localhost:3306` |
+| `test` | integration tests | Testcontainers database, test JWT secret, schema recreated per run |
+
+The app refuses to start if a required variable is missing; Spring Boot's startup error names it. How the settings are supplied per environment
+(Kubernetes ConfigMaps and Secrets via Helm) is described in [docs/deployment-notes.md](docs/deployment-notes.md).
 
 ## Project structure
 
@@ -237,7 +254,7 @@ src/main/java/com/tdd/bookyourslot
 ├── bootstrap/     startup tasks (making the ADMIN_EMAIL account an admin)
 ├── config/        general beans (clock, password encoder)
 ├── controller/    REST endpoints
-├── dto/           request and response objects (admin/, browse/)
+├── dto/           request and response objects by area (user/, catalog/, booking/, notification/)
 ├── enumeration/   statuses and roles
 ├── exception/     error types and the central error handler
 ├── model/         JPA entities
@@ -253,6 +270,6 @@ Tests mirror this layout; `integration/` holds the tests that run against MySQL.
 
 - No email is sent yet: a password-reset link is written to the application log.
 - No payments: a booking is confirmed straight away.
-- The `prod` profile does not create the database schema; database migrations (Flyway) are planned.
+- Hibernate creates and updates the database schema itself; versioned migrations (Flyway) are planned.
 - Lists are not paginated yet.
 - No CORS configuration yet, so a browser frontend on another address cannot call the API.

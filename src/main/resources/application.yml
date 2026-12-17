@@ -1,16 +1,35 @@
+# One configuration for every environment. Values that differ per environment come from environment variables
+# (in Kubernetes: a ConfigMap and a Secret). No profile is active by default; `local` adds laptop-only extras.
 spring:
   application:
     name: BookYourSlot
-  profiles:
-    active: @spring.profiles.active@
   datasource:
+    # Required. An empty DB_URL default lets Spring Boot report a missing URL clearly at startup
+    # ("Failed to configure a DataSource: 'url' attribute is not specified").
+    url: ${DB_URL:}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: 5
+      idle-timeout: 30000
       # A transaction waits at most 5 seconds for a row lock (MySQL's default is 50), then gets 409.
       # Set per connection: MySQL has no per-query lock timeout, so JPA lock-timeout hints cannot apply it.
       connection-init-sql: SET SESSION innodb_lock_wait_timeout = 5
   jpa:
     # Database work happens only inside service transactions, never while the response is being written.
     open-in-view: false
+    hibernate:
+      # Temporary: Hibernate creates and updates the schema until database migrations (Flyway) are added.
+      ddl-auto: update
+
+server:
+  port: ${SERVER_PORT:8080}
+
+logging:
+  level:
+    root: ${LOG_LEVEL:INFO}
+    com.tdd.bookyourslot: ${APP_LOG_LEVEL:INFO}
 
 app:
   # Optional. At startup, the registered account with this email becomes an admin (see AdminBootstrap).

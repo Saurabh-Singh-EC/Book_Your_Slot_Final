@@ -12,4 +12,5 @@ spring:
 logging:
   level:
     root: WARN
+    com.tdd.bookyourslot: WARN
     org.testcontainers: INFO
