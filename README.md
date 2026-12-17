@@ -224,6 +224,26 @@ in a container (Testcontainers) and call the API through the full security and w
 concurrency tests that fire many bookings and cancellations at the same moment and check that the data stays
 consistent.
 
+### End-to-end tests
+
+The end-to-end suite (`src/test/java/.../e2e`, classes named `*E2E`) calls a **running deployment** over HTTP,
+exactly like a client. It checks what the tests above cannot: the real jar and Docker image, configuration from
+environment variables, startup with Flyway, and the network. It is not part of `./mvnw test`.
+
+```bash
+./mvnw verify -Pe2e                                      # against docker compose (http://localhost:9080)
+./mvnw verify -Pe2e -De2e.baseUrl=https://dev.example.com \
+                    -De2e.adminEmail=… -De2e.adminPassword=…   # against another environment
+```
+
+It needs an admin account on that deployment (default `e2e-admin@bookyourslot.local` /
+`E2e-admin-password1`). On a fresh local deployment, run the suite once: it registers that account and stops
+with the instructions, which are: set `ADMIN_EMAIL=e2e-admin@bookyourslot.local` (for example in `.env`), restart
+the app with `docker compose up -d`, and run it again.
+
+Every run creates its own users, movies and screens with unique names and cancels the shows it scheduled, so it
+can run repeatedly against an environment that already has data. Do not run it against production.
+
 ## Configuration
 
 The same jar and image run in every environment. Everything that differs between environments is set with

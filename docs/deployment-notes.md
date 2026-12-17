@@ -639,6 +639,9 @@ container or a pipeline stage), e.g. to use a more privileged DB user for schema
 6. Upgrade Spring Boot from 3.2 (no longer receiving free security updates). It brings a Flyway that supports
    current MySQL and removes the "MySQL 8.4 is newer than this version of Flyway" warning.
 
+Done alongside: an end-to-end test suite (REST Assured, `./mvnw verify -Pe2e -De2e.baseUrl=…`) that runs against
+any deployment; in CD it becomes the smoke test after each deploy to dev and UAT.
+
 **Then:**
 
 - Helm charts: the app plus MySQL, with values files for dev, UAT and prod.
