@@ -730,9 +730,11 @@ instead of 30s when no database connection is available (`DB_CONNECTION_TIMEOUT`
 2. Local kind cluster with `local-up.sh` / `local-down.sh`, verified with the e2e suite, self-healing, a database
    outage and a zero-downtime update.
 
+**CI:** GitHub Actions (`.github/workflows/ci.yml`): tests, Helm chart checks, then an image built from the
+tested jar, scanned with Trivy and pushed to ghcr.io, tagged with the commit.
+
 **Then:**
 
-- CI: build, test, image, push to a registry (e.g. GitHub Actions or GitLab and ghcr.io or Artifactory).
 - CD: a cloud cluster with dev, UAT and prod, managed databases, secrets from a vault, the e2e suite as smoke test.
 - Remaining audit items: Spring Security's resource-server JWT support, RFC 9457 error responses, 503 when the
   database is unavailable.

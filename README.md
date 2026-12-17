@@ -17,6 +17,7 @@ Built with Spring Boot 4.2, Java 21, Spring Security (JWT), JPA/Hibernate and My
 - [Configuration](#configuration)
 - [Health checks and shutdown](#health-checks-and-shutdown)
 - [Database migrations](#database-migrations)
+- [Continuous integration](#continuous-integration)
 - [Deployment](#deployment)
 - [Project structure](#project-structure)
 - [Known limitations](#known-limitations)
@@ -325,6 +326,18 @@ To change the schema, add the next file, e.g. `V3__add_ticket_price.sql`, and ch
   earlier statements applied.
 - Keep changes backward compatible with the running version (add, migrate data, and drop only in a later
   release), so a rolling update never breaks the old pods.
+
+## Continuous integration
+
+GitHub Actions runs `.github/workflows/ci.yml` on every push and pull request:
+
+| Job | When | What |
+|---|---|---|
+| Build and test | always | Java 21, `./mvnw verify`: all unit and integration tests (MySQL via Testcontainers); keeps the tested jar |
+| Check Helm chart | always | `helm lint` and strict Kubernetes validation (kubeconform) for local, UAT and prod |
+| Build, scan and push image | pushes to `main`, after both pass | image built from the tested jar, scanned with Trivy (stops on a fixable critical vulnerability), pushed to `ghcr.io/<owner>/bookyourslot:<short commit>` |
+
+Deploying from the pipeline (CD) is not set up yet.
 
 ## Deployment
 
