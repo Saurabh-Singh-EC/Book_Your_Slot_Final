@@ -553,7 +553,7 @@ that environment's values), `dev-up.sh` / `dev-down.sh` (local convenience). A M
 
 ## 11. Why Flyway migrations?
 
-Today Hibernate changes the schema itself (`ddl-auto: update`). That breaks down for real environments:
+Before migrations, Hibernate changed the schema itself (`ddl-auto: update`). That breaks down for real environments:
 
 - It only **adds**: it never renames, drops or changes a column type. (Example from this project: the MySQL
   enum `booking.status` could not get a new value, so a separate `cancelled_by` column was added instead; the old
@@ -566,16 +566,17 @@ With Flyway, schema changes are **numbered SQL files in git**:
 
 ```
 src/main/resources/db/migration/
-├── V1__init.sql
-├── V2__add_ticket_price.sql
-└── V3__drop_booked_seat.sql
+├── V1__create_schema.sql       (in place: all tables, keys, indexes)
+├── V2__seed_roles.sql          (in place: ADMIN and USER roles)
+└── V3__add_ticket_price.sql    (example of a future change)
 ```
 
 Hibernate switches to `validate`: it only checks that the entities match the schema and fails startup if not.
 
 Benefits: every schema change is reviewed like code; dev, UAT and prod are guaranteed to match; tests run against
-the real schema; renames, enum changes and data migrations are possible. An existing database that Hibernate
-created is adopted with a **baseline** ("already at V1"), so only newer migrations run on it.
+the real schema; renames, enum changes and data migrations are possible. An existing database that was created
+some other way can be adopted with an explicit one-off **baseline** ("already at V1"). This project had no such
+database to keep, so every database is built from V1.
 
 ### Where Flyway fits in the pipeline and how it runs
 
@@ -629,11 +630,14 @@ container or a pipeline stage), e.g. to use a more privileged DB user for schema
 
 **Phase 0, app ready to deploy:**
 
-1. Config reshape: one `application.yml` + `application-local.yml`, profile chosen at runtime.
-2. Flyway migrations, `ddl-auto: validate`.
+1. Config reshape: one `application.yml` + `application-local.yml`, profile chosen at runtime. (done)
+2. Flyway migrations, `ddl-auto: validate`. (done)
 3. Actuator health probes and graceful shutdown.
-4. Dockerfile hardening (multi-stage, non-root), pinned MySQL version.
+4. Dockerfile hardening (multi-stage, non-root), pinned MySQL version (`mysql:latest` is currently MySQL 26.10,
+   while tests use 8.4).
 5. Remove the old name from the JWT issuer and DB user.
+6. Upgrade Spring Boot from 3.2 (no longer receiving free security updates). It brings a Flyway that supports
+   current MySQL and removes the "MySQL 8.4 is newer than this version of Flyway" warning.
 
 **Then:**
 

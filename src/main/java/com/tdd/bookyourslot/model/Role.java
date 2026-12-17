@@ -5,7 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** USER or ADMIN, with its comma-separated permissions (see RolePermission). */
+/** USER or ADMIN, with its comma-separated permissions. Both rows are inserted by migration V2__seed_roles.sql. */
 @Getter
 @Setter
 @NoArgsConstructor

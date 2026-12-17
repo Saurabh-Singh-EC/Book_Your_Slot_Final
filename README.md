@@ -75,8 +75,11 @@ SPRING_PROFILES_ACTIVE=local DB_USERNAME=CodeWithSrb DB_PASSWORD=$MYSQL_PASSWORD
 The API is at **http://localhost:8080**. If that port is taken, add `SERVER_PORT=8081` (or any free port) in front
 of `./mvnw`.
 
-Both ways use the `local` profile (SQL and security debug logging), and the database tables are created and
-updated automatically.
+Both ways use the `local` profile (SQL and security debug logging). At startup Flyway creates or updates the
+database tables (see [Database migrations](#database-migrations)).
+
+> A database created by a version before migrations were added does not match; recreate it once with
+> `docker compose down -v`.
 
 ## First steps: create an admin and a show
 
@@ -242,10 +245,34 @@ Profiles only switch extra behaviour on; they never hold environment values:
 |---|---|---|
 | (none) | servers and clusters | nothing |
 | `local` | laptop (`SPRING_PROFILES_ACTIVE=local`; docker compose sets it) | SQL and security debug logging; `DB_URL` defaults to `localhost:3306` |
-| `test` | integration tests | Testcontainers database, test JWT secret, schema recreated per run |
+| `test` | integration tests | Testcontainers database (a fresh one per run, built by the migrations), test JWT secret |
 
 The app refuses to start if a required variable is missing; Spring Boot's startup error names it. How the settings are supplied per environment
 (Kubernetes ConfigMaps and Secrets via Helm) is described in [docs/deployment-notes.md](docs/deployment-notes.md).
+
+## Database migrations
+
+The schema is owned by [Flyway](https://documentation.red-gate.com/flyway). Every change is a numbered SQL file in
+`src/main/resources/db/migration`:
+
+| File | Contents |
+|---|---|
+| `V1__create_schema.sql` | all tables, keys and indexes |
+| `V2__seed_roles.sql` | the `ADMIN` and `USER` roles |
+
+At startup Flyway applies, in order, the files the database has not had yet, and records them in the
+`flyway_schema_history` table. Hibernate then only checks that the entities match the tables
+(`ddl-auto: validate`) and stops the app if they do not; it never changes the schema itself. The tests build
+their database with the same files.
+
+To change the schema, add the next file, e.g. `V3__add_ticket_price.sql`, and change the entity to match.
+
+- Never edit a migration that has already run anywhere: Flyway refuses to start when an applied file's checksum
+  changes. Fix mistakes with a new migration.
+- Keep one logical change per file: MySQL cannot roll back schema statements, so a failure part-way leaves the
+  earlier statements applied.
+- Keep changes backward compatible with the running version (add, migrate data, and drop only in a later
+  release), so a rolling update never breaks the old pods.
 
 ## Project structure
 
@@ -270,6 +297,5 @@ Tests mirror this layout; `integration/` holds the tests that run against MySQL.
 
 - No email is sent yet: a password-reset link is written to the application log.
 - No payments: a booking is confirmed straight away.
-- Hibernate creates and updates the database schema itself; versioned migrations (Flyway) are planned.
 - Lists are not paginated yet.
 - No CORS configuration yet, so a browser frontend on another address cannot call the API.

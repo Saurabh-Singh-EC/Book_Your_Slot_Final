@@ -2,15 +2,9 @@ package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.model.Role;
 import com.tdd.bookyourslot.repository.RoleRepository;
-import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
-
-import static com.tdd.bookyourslot.enumeration.RoleName.ADMIN;
-import static com.tdd.bookyourslot.enumeration.RoleName.USER;
-import static com.tdd.bookyourslot.enumeration.RolePermission.ROLE_ADMIN;
-import static com.tdd.bookyourslot.enumeration.RolePermission.ROLE_USER;
 
 @Service
 public class RoleService {
@@ -19,16 +13,6 @@ public class RoleService {
 
     public RoleService(RoleRepository roleRepository) {
         this.roleRepository = roleRepository;
-    }
-
-    @PostConstruct
-    public void initRoles() {
-        if (roleRepository.findByName(ADMIN.name()).isEmpty()) {
-            roleRepository.save(new Role(ADMIN.name(), ROLE_ADMIN.getPermission()));
-        }
-        if (roleRepository.findByName(USER.name()).isEmpty()) {
-            roleRepository.save(new Role(USER.name(), ROLE_USER.getPermission()));
-        }
     }
 
     public Role getRoleByUserId(int id) {

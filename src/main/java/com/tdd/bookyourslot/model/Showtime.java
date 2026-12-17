@@ -5,7 +5,6 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.ColumnDefault;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -47,9 +46,8 @@ public class Showtime {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
-    /** A show is never moved: it runs as scheduled or is cancelled. The default fills rows created before this column. */
+    /** A show is never moved: it runs as scheduled or is cancelled. */
     @Enumerated(EnumType.STRING)
-    @ColumnDefault("'SCHEDULED'")
     @Column(nullable = false, length = 20)
     private ShowtimeStatus status = ShowtimeStatus.SCHEDULED;
 

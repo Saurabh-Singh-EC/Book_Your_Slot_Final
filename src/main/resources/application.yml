@@ -20,8 +20,8 @@ spring:
     # Database work happens only inside service transactions, never while the response is being written.
     open-in-view: false
     hibernate:
-      # Temporary: Hibernate creates and updates the schema until database migrations (Flyway) are added.
-      ddl-auto: update
+      # Flyway owns the schema (src/main/resources/db/migration); Hibernate only checks that the entities match it.
+      ddl-auto: validate
 
 server:
   port: ${SERVER_PORT:8080}
