@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "BookYourSlot chart values",
+  "description": "Helm checks every values file against this before rendering anything.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["replicaCount", "image", "config", "secret", "resources", "service", "probes"],
+  "properties": {
+    "replicaCount": { "type": "integer", "minimum": 1 },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "tag"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string" },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "imagePullSecrets": { "type": "array", "items": { "type": "string" } },
+    "config": {
+      "description": "Environment variables for the app. Values must be strings: quote numbers, e.g. \"10\".",
+      "type": "object",
+      "required": ["DB_URL", "DB_USERNAME"],
+      "properties": {
+        "DB_URL": { "type": "string", "pattern": "^(jdbc:mysql://.+)?$" },
+        "DB_USERNAME": { "type": "string" },
+        "DB_POOL_SIZE": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+        "DB_CONNECTION_TIMEOUT": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+        "LOG_LEVEL": { "enum": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "OFF"] },
+        "APP_LOG_LEVEL": { "enum": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "OFF"] },
+        "DB_PASSWORD": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
+        "JWT_SECRET": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." }
+      },
+      "additionalProperties": { "type": "string" }
+    },
+    "secret": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": { "name": { "type": "string" } }
+    },
+    "resources": { "type": "object" },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "port": { "type": "integer", "minimum": 1, "maximum": 65535 } }
+    },
+    "probes": { "type": "object" },
+    "terminationGracePeriodSeconds": { "type": "integer", "minimum": 1 },
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "maxUnavailable": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "type": "string" },
+        "host": { "type": "string" },
+        "annotations": { "type": "object" },
+        "tls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "secretName": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{{- /* During planned maintenance, Kubernetes stops at most maxUnavailable pods at a time. */ -}}
+{{- if .Values.podDisruptionBudget.enabled -}}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "bookyourslot.fullname" . }}
+  labels:
+    {{- include "bookyourslot.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "bookyourslot.selectorLabels" . | nindent 6 }}
+{{- end }}

@@ -1,0 +1,15 @@
+{{- /* A stable address inside the cluster that sends traffic only to pods whose readiness probe passes. */ -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "bookyourslot.fullname" . }}
+  labels:
+    {{- include "bookyourslot.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "bookyourslot.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http

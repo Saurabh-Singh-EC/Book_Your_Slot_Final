@@ -1,0 +1,8 @@
+apiVersion: v2
+name: bookyourslot
+description: BookYourSlot movie seat-booking API (Spring Boot). The database runs outside the cluster.
+type: application
+# The chart's own version: raise it when the templates change.
+version: 0.1.0
+# The application version this chart was written for. The image tag deployed is set per deploy (image.tag).
+appVersion: "0.0.1-SNAPSHOT"

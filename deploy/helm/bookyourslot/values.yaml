@@ -1,0 +1,74 @@
+# Defaults shared by every environment. Each values-<env>.yaml holds only what differs there.
+# Deploy: helm upgrade --install bookyourslot deploy/helm/bookyourslot -n <namespace> \
+#           -f deploy/helm/bookyourslot/values-<env>.yaml --set image.tag=<tag>
+
+replicaCount: 1
+
+image:
+  repository: bookyourslot
+  # Required, set at deploy time (--set image.tag=...): in a pipeline the git commit, so every deploy is traceable.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# For a private registry: names of existing docker-registry Secrets.
+imagePullSecrets: []
+
+# Settings the app reads as environment variables (src/main/resources/application.yml), rendered into a ConfigMap.
+# Values must be strings. Never put passwords here: they belong in the Secret below.
+config:
+  DB_URL: ""          # required
+  DB_USERNAME: ""     # required
+  DB_POOL_SIZE: "10"
+  DB_CONNECTION_TIMEOUT: "5000"
+  LOG_LEVEL: INFO
+  APP_LOG_LEVEL: INFO
+  ADMIN_EMAIL: ""
+  # Lets the JVM use 75% of the container's memory limit for its heap.
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
+
+# An existing Secret in the namespace with the keys DB_PASSWORD and JWT_SECRET. It is created outside this chart
+# (from a vault, or by hand), so secret values never appear in git or in Helm's release history.
+secret:
+  name: ""            # required
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 768Mi
+
+service:
+  port: 80
+
+# Health checks against the endpoints added in Phase 0 step 3. The startup probe gives the app time to start and
+# run its database migrations before liveness is checked.
+probes:
+  startup:
+    periodSeconds: 3
+    failureThreshold: 40      # up to 2 minutes to start
+  liveness:
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 2
+
+# Seconds Kubernetes waits after asking a pod to stop. Covers the preStop pause (5s) plus graceful shutdown (20s).
+terminationGracePeriodSeconds: 30
+
+# During planned maintenance (node upgrades, scale-down), Kubernetes stops at most maxUnavailable pods at a time and
+# waits for their replacements to be ready. Enable it where the app runs 2 or more replicas.
+podDisruptionBudget:
+  enabled: false
+  maxUnavailable: 1
+
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  annotations: {}
+  tls:
+    enabled: false
+    secretName: ""

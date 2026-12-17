@@ -1,0 +1,13 @@
+{{- /* The app's non-secret settings, read as environment variables. Deploy stops if a required one is missing. */ -}}
+{{- $_ := required "config.DB_URL is required: the JDBC URL of this environment's database" .Values.config.DB_URL -}}
+{{- $_ := required "config.DB_USERNAME is required: the database user of this environment" .Values.config.DB_USERNAME -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "bookyourslot.fullname" . }}
+  labels:
+    {{- include "bookyourslot.labels" . | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.config }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

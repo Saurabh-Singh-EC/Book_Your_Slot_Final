@@ -1,0 +1,20 @@
+# local: a kind cluster on your own machine (Docker Desktop), reached with kubectl port-forward; no Ingress, nothing
+# from the internet. The database is the docker compose MySQL on the host, reached through Docker Desktop's host
+# address. The image is loaded into kind directly (no registry), as bookyourslot:<tag>.
+# A shared dev environment in the cloud would get its own values-dev.yaml (registry image, cloud database, Ingress).
+
+config:
+  DB_URL: jdbc:mysql://host.docker.internal:3306/BookYourSlot
+  DB_USERNAME: bookyourslot
+  APP_LOG_LEVEL: DEBUG
+  ADMIN_EMAIL: e2e-admin@bookyourslot.local
+
+secret:
+  name: bookyourslot-local
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    memory: 768Mi

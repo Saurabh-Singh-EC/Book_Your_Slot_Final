@@ -1,0 +1,27 @@
+# UAT: a cloud cluster and a small managed MySQL. Not deployed yet: replace the example.com placeholders with the
+# real registry, database and hostname once they exist.
+
+replicaCount: 2
+
+image:
+  repository: registry.example.com/bookyourslot
+  pullPolicy: IfNotPresent
+
+config:
+  DB_URL: jdbc:mysql://bookyourslot-uat.mysql.example.com:3306/bookyourslot?sslMode=REQUIRED
+  DB_USERNAME: bookyourslot
+
+secret:
+  name: bookyourslot-uat
+
+podDisruptionBudget:
+  enabled: true
+
+ingress:
+  enabled: true
+  # The cluster's ingress class; empty uses its default. Set once the cloud cluster and its controller exist.
+  className: ""
+  host: uat.bookyourslot.example.com
+  tls:
+    enabled: true
+    secretName: bookyourslot-uat-tls
