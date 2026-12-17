@@ -1,6 +1,7 @@
 services:
   mysql:
-    image: mysql:latest
+    # The MySQL line the tests use (8.4 LTS, still receiving patches). Never "latest": it changes by itself.
+    image: mysql:8.4
     container_name: mysql_db
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in your shell or in a .env file}

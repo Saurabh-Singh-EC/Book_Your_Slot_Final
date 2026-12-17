@@ -626,15 +626,137 @@ container or a pipeline stage), e.g. to use a more privileged DB user for schema
 
 ---
 
-## 12. Roadmap
+## 12. Why liveness and readiness probes (in plain words)
+
+Kubernetes runs the app and keeps it healthy by itself, with nobody watching. But it cannot see inside the app:
+from the outside it only knows "the process is running". A running process can still be useless: frozen, still
+starting up, or unable to reach its database. So Kubernetes regularly asks the app two simple questions. Those are
+the two probes.
+
+### Liveness: "Are you still alive?" (`/actuator/health/liveness`)
+
+- If the app answers yes, nothing happens.
+- If it stops answering, Kubernetes assumes it is stuck and **restarts it**.
+
+Without it, a frozen app would stay frozen forever: the process is "running", so Kubernetes would leave it alone,
+and every customer request would fail until someone noticed and restarted it by hand.
+
+### Readiness: "Can you handle customers right now?" (`/actuator/health/readiness`)
+
+- If yes, Kubernetes sends it requests.
+- If no, Kubernetes **stops sending it requests**, but does not restart it. When it says yes again, traffic comes
+  back automatically.
+
+Without it, two things go wrong:
+
+1. **At startup:** the app needs a few seconds to start and run the database migrations. Without readiness,
+   Kubernetes would send customers to it immediately and they would get errors.
+2. **When the database is down:** the app is alive but cannot do anything useful. Readiness says "not ready", so
+   traffic stops instead of hanging. When the database is back, everything recovers by itself.
+
+### Why two questions, not one
+
+They lead to different actions, and mixing them up causes damage:
+
+| Situation | Right action | Which probe does it |
+|---|---|---|
+| App is frozen | Restart it | Liveness |
+| App is starting up | Wait, do not send traffic yet | Readiness |
+| Database is down | Stop traffic, but do **not** restart (it would not fix the database) | Readiness only |
+
+That is why liveness deliberately does **not** check the database: otherwise a database outage would make
+Kubernetes restart every copy of the app again and again, fixing nothing and slowing the recovery.
+
+Tested on 2026-12-17 by stopping MySQL: liveness stayed UP (200), readiness went DOWN (503); after MySQL came back,
+readiness returned to UP by itself, with no container restart.
+
+### Where they matter most: updates without downtime
+
+When a new version is deployed, Kubernetes starts the new copy, **waits until its readiness probe says ready**, and
+only then moves customers to it and stops the old copy. If the new version is broken and never becomes ready,
+customers simply stay on the old version.
+
+### Graceful shutdown
+
+The partner of the probes. When Kubernetes stops the old copy, a customer in the middle of a request (say, booking
+seats) gets to finish instead of being cut off (`server.shutdown: graceful`, up to 20 seconds). Tested: with the old
+behaviour a booking in progress got no answer at all; with graceful shutdown it got its proper response.
+
+**In short:** liveness restarts the app when it is stuck, readiness keeps customers away while it cannot serve them,
+and graceful shutdown lets it stop politely. Together they let Kubernetes keep the app running and update it without
+anyone noticing.
+
+---
+
+## 13. The Docker image and MySQL version (step 4, in plain words)
+
+Step 4 changed how the app is packed into a Docker container, and fixed which database version is used. Four
+changes, each fixing a real problem.
+
+### 1. The app no longer runs as "root"
+
+Inside the container, the app used to run as the all-powerful administrator account (root). It now runs as a normal,
+limited user (`app`, UID 10001).
+
+Why: it is like giving a shop assistant the master key to the whole building when they only need the key to the
+till. If someone ever tricked the app through a security hole, as root they could do anything in the container; as a
+normal user they are very limited. Many company Kubernetes clusters refuse to run containers as root at all.
+
+### 2. Docker only packages the jar the build produced
+
+Maven builds and tests the jar (`./mvnw package`, in the pipeline after the tests); the Dockerfile only packages that
+jar into the image. It does not compile anything itself.
+
+Why this way (decided 2026-12-17): the strongest rule in CI/CD is **"build once, test it, ship exactly that"**. The
+jar that passed the tests is literally the jar in the image, and the code is compiled only once. The other standard
+way (a multi-stage Dockerfile that compiles the app again inside Docker) was tried first; it is convenient for people
+who have only Docker, but it compiles twice and the image would not hold the exact tested file.
+
+The cost is local only: run `./mvnw package -DskipTests` before `docker compose up --build`. In a pipeline that step
+always happens anyway. (Alternatives some Java teams use: Jib or `mvn spring-boot:build-image`, which build the image
+from Maven without a Dockerfile.)
+
+Not done for now (decided 2026-12-17): **layering**. A Docker image is a stack of layers, and only changed layers are
+uploaded and downloaded. Unpacking the jar into Spring Boot's layers (libraries, about 58 MB, separate from our code,
+about 0.3 MB) would make each release move 0.3 MB instead of 58 MB. It is Spring Boot's recommendation and tools
+like Jib do it automatically, but it makes the Dockerfile more complex and the saving is modest for a small app with
+few deploys. Simple first; revisit with the pipeline (for example by switching to Jib) when deploys become frequent.
+
+### 3. A `.dockerignore` file
+
+A list of what Docker may receive while building; everything else stays out, above all the `.env` file with
+passwords and the git history.
+
+Why: before, Docker received the whole project folder, including `.env`. The secrets did not end up in the image,
+but one careless line in the Dockerfile could have put passwords into an image uploaded to a registry. Now that is
+impossible. Docker receives only the built jar: no `.env`, no `.git`, no source code.
+
+### 4. MySQL is pinned to 8.4
+
+docker compose used to say "use the **latest** MySQL", which was a brand-new version (26.10) while all tests run on
+8.4. It now says 8.4, the long-term-support version, which still receives security fixes.
+
+Why: "latest" changes by itself whenever a new MySQL is released, so the app could break one day without anyone
+changing the code. Pinning means we run exactly what we tested. The same rule applies in Kubernetes: never "latest",
+always a known version. (A data volume created by a newer MySQL cannot be opened by 8.4; recreate it once with
+`docker compose down -v`.)
+
+### What stayed the same
+
+The app behaves exactly as before: same features, same API, and the same local commands:
+`./mvnw package -DskipTests`, then `docker compose up -d --build`.
+
+---
+
+## 14. Roadmap
 
 **Phase 0, app ready to deploy:**
 
 1. Config reshape: one `application.yml` + `application-local.yml`, profile chosen at runtime. (done)
 2. Flyway migrations, `ddl-auto: validate`. (done)
 3. Actuator health probes and graceful shutdown. (done)
-4. Dockerfile hardening (multi-stage, non-root), pinned MySQL version (`mysql:latest` is currently MySQL 26.10,
-   while tests use 8.4).
+4. Dockerfile hardening (multi-stage, non-root), pinned MySQL version (was `mysql:latest`, MySQL 26.10, while
+   tests use 8.4). (done)
 5. Remove the old name from the JWT issuer and DB user.
 6. Upgrade Spring Boot from 3.2 (no longer receiving free security updates). It brings a Flyway that supports
    current MySQL and removes the "MySQL 8.4 is newer than this version of Flyway" warning.
