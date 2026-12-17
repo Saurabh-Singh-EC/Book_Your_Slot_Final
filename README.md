@@ -356,21 +356,33 @@ The database always runs outside Kubernetes. Background and decisions: [docs/dep
 Needs Docker, [kind](https://kind.sigs.k8s.io/), [helm](https://helm.sh/) and kubectl (`brew install kind helm`;
 kubectl comes with Docker Desktop), Java 21 and a filled-in `.env`.
 
+The environment and the app are set up separately:
+
 ```bash
 docker compose up -d mysql               # the database stays outside the cluster
-./deploy/scripts/local-up.sh             # builds, loads and deploys; creates the cluster the first time
+./deploy/scripts/local-env-up.sh         # once: kind cluster, registry localhost:5001, namespace, Secret (from .env)
+```
+
+Deploying the app (what the CI/CD pipeline does), with the image tagged by commit:
+
+```bash
+TAG=$(git rev-parse --short HEAD)
+./mvnw package -DskipTests
+docker build -t localhost:5001/bookyourslot:$TAG . && docker push localhost:5001/bookyourslot:$TAG
+helm upgrade --install bookyourslot deploy/helm/bookyourslot --kube-context kind-bookyourslot \
+  -n bookyourslot-local -f deploy/helm/bookyourslot/values-local.yaml --set image.tag=$TAG --wait
 kubectl --context kind-bookyourslot -n bookyourslot-local port-forward svc/bookyourslot 9081:80
 ```
 
-The API is at **http://localhost:9081**. `local-up.sh` can run again after a change: it rebuilds and redeploys.
-Inside the cluster the app reaches the compose MySQL at `host.docker.internal:3306`.
+The API is at **http://localhost:9081**. The cluster pulls the image from the local registry; inside the cluster the
+app reaches the compose MySQL at `host.docker.internal:3306`.
 
 ```bash
 kubectl --context kind-bookyourslot -n bookyourslot-local get pods
 kubectl --context kind-bookyourslot -n bookyourslot-local logs deploy/bookyourslot
 kubectl --context kind-bookyourslot -n bookyourslot-local get configmap bookyourslot -o yaml
 ./mvnw verify -Pe2e -De2e.baseUrl=http://localhost:9081   # end-to-end tests against the cluster
-./deploy/scripts/local-down.sh             # remove the app (add --cluster to delete the cluster too)
+./deploy/scripts/local-env-down.sh         # remove the cluster and the registry (MySQL data stays)
 ```
 
 `values-local.yaml` already sets `ADMIN_EMAIL` to the end-to-end tests' admin. On a new cluster the first

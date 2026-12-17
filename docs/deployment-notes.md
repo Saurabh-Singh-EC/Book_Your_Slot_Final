@@ -75,8 +75,8 @@ deploy/
 │   └── templates/               deployment, service, configmap, ingress, poddisruptionbudget, _helpers
 ├── kind/cluster.yaml            local cluster definition
 └── scripts/
-    ├── local-up.sh              build, load, deploy to the local cluster
-    └── local-down.sh            remove it (--cluster: delete the cluster)
+    ├── local-env-up.sh          create the local environment: cluster, registry, namespace, Secret
+    └── local-env-down.sh        remove it
 ```
 
 The database always runs **outside** Kubernetes: the docker compose MySQL locally, a managed database in the cloud.
@@ -190,7 +190,7 @@ spec:
 ```
 
 The Secret `bookyourslot` (`DB_PASSWORD`, `JWT_SECRET`) is created in the namespace outside the chart: locally by
-`local-up.sh` from `.env`, in the cloud from a vault. Each environment has its own, in its own namespace, so a
+`local-env-up.sh` (from Jenkins credentials or `.env`), in the cloud from a vault. Each environment has its own, in its own namespace, so a
 UAT token never works in prod.
 
 See the real ones on a running cluster:
@@ -279,7 +279,7 @@ ENTRYPOINT ["java","-jar","/app/app.jar"]   # what runs on start
 | Where | How | When |
 |---|---|---|
 | Local Docker image store | `docker build` puts it there; `docker images` lists it | always |
-| Inside kind | `kind load docker-image bookyourslot:<commit>` | the local cluster (`local-up.sh`) |
+| Local registry | `docker push localhost:5001/bookyourslot:<commit>` | the local cluster pulls it from there |
 | Registry (ghcr.io) | `docker push ghcr.io/<owner>/bookyourslot:<commit>` | with CI |
 
 A registry is "GitHub for images": versioned, shared storage that any cluster can pull from.
@@ -316,7 +316,7 @@ Kubernetes constantly compares **desired** with **actual** state and fixes the d
 ```
 Deployment says 1 pod   →  none exists      →  create a pod
 Scheduler               →  picks a node
-kubelet (node agent)    →  finds the image locally (kind load) or pulls it from the registry
+kubelet (node agent)    →  pulls the image from the registry (locally: localhost:5001)
                         →  starts the container with env from ConfigMap + Secret
 Spring Boot starts      →  reads env → connects to MySQL → Flyway migrates the schema
 ```
@@ -350,7 +350,7 @@ Spring Boot starts      →  reads env → connects to MySQL → Flyway migrates
 
 | Piece | Local (free) | Cloud |
 |---|---|---|
-| Registry | a local registry container, or none (`kind load`) | ghcr.io (free), Docker Hub, ECR, Artifact Registry |
+| Registry | a local registry container (`localhost:5001`) | ghcr.io (free), Docker Hub, ECR, Artifact Registry |
 | Kubernetes | kind, Docker Desktop Kubernetes, k3d, minikube | EKS, GKE, AKS, DigitalOcean (paid) |
 | MySQL | outside the cluster: the docker compose MySQL | managed DB per environment: RDS, Cloud SQL, Azure (backups, failover) |
 
@@ -376,7 +376,7 @@ Mac
 
 - Real, standard Kubernetes; the same charts work in the cloud.
 - Free, disposable (`kind delete cluster`), defined in a file (`deploy/kind/cluster.yaml`).
-- `kind load docker-image` puts local images in the cluster without a registry.
+- A local registry container (`localhost:5001`) on kind's Docker network lets the cluster pull local images.
 - Used by the Kubernetes project itself and in CI.
 
 Alternatives: Docker Desktop Kubernetes (UI checkbox, one fixed cluster), minikube (heavier),
@@ -388,20 +388,19 @@ k3d (runs k3s, a lighter non-standard edition).
 
 One-time setup: `brew install kind helm` (kubectl comes with Docker Desktop). Then:
 
-```bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-docker compose up -d mysql               # the database stays outside the cluster
-./deploy/scripts/local-up.sh             # build, load and deploy; creates the cluster the first time
-kubectl --context kind-bookyourslot -n bookyourslot-local port-forward svc/bookyourslot 9081:80
-curl http://localhost:9081/api/v1/movies
-./deploy/scripts/local-down.sh           # remove the app; --cluster deletes the cluster too
-```
+The **environment** and the **app** are separate, as in the cloud:
 
-`local-up.sh` does, in order: check the prerequisites (tools, `.env`, MySQL on port 3306); create the cluster from
-`deploy/kind/cluster.yaml` if missing, keeping your default kubectl context; `./mvnw package`; `docker build` tagged
-with the commit (plus `-dirty` with uncommitted changes); `kind load docker-image`; create the namespace and the
-Secret `bookyourslot` from `.env`; `helm upgrade --install … -f values-local.yaml --wait`. Every command names the
-kind context, so no other cluster is touched.
+- `./deploy/scripts/local-env-up.sh` (rarely) creates what the app is deployed into: the kind cluster (keeping your
+  default kubectl context), a local registry container on `localhost:5001` connected to the cluster (kind's documented
+  setup), the namespace and the Secret `bookyourslot` (`DB_PASSWORD`, `JWT_SECRET` from the environment, e.g.
+  Jenkins credentials, or else from `.env`). It only creates what is missing. `local-env-down.sh` removes the cluster
+  and the registry; the compose MySQL is not touched.
+- Deploying the app (every release, the job of the CI/CD pipeline): build the jar, `docker build` and
+  `docker push localhost:5001/bookyourslot:<commit>`, then
+  `helm upgrade --install … -f values-local.yaml --set image.tag=<commit> --wait`; the cluster pulls the image from
+  the registry. The README lists the commands.
+
+Every command names the kind context, so no other cluster is touched.
 
 Inside the cluster the app reaches the MySQL on the host at `host.docker.internal:3306`.
 
@@ -498,9 +497,9 @@ the cluster); prod always uses a managed DB with backups and high availability.
 
 ## 10. Why `.sh` scripts?
 
-`deploy/scripts/local-up.sh` and `local-down.sh` are a **local convenience only**: they bundle the steps that only
-make sense on a laptop (create a kind cluster, `kind load` instead of a registry, the Secret from `.env`,
-port-forward) into one repeatable command, so nobody has to remember eight steps in the right order.
+`deploy/scripts/local-env-up.sh` and `local-env-down.sh` only **create and remove the local environment** (cluster,
+registry, namespace, Secret): the laptop equivalent of what Terraform or a platform team does in the cloud. They do
+not build or deploy the app; that is the pipeline's job.
 
 A CI/CD pipeline does **not** run them. Its steps differ (push to a registry, secrets from a vault, approvals) and
 are written in the pipeline file itself, calling Maven, Docker and Helm directly. What local runs and the pipeline
@@ -727,7 +726,7 @@ instead of 30s when no database connection is available (`DB_CONNECTION_TIMEOUT`
 **Phase 1, Kubernetes (done):**
 
 1. Helm chart for the app with values for local, UAT and prod; the database stays outside Kubernetes.
-2. Local kind cluster with `local-up.sh` / `local-down.sh`, verified with the e2e suite, self-healing, a database
+2. Local kind cluster (now created by `local-env-up.sh`, with a local registry), verified with the e2e suite, self-healing, a database
    outage and a zero-downtime update.
 
 **CI:** GitHub Actions (`.github/workflows/ci.yml`): tests, Helm chart checks, then an image built from the

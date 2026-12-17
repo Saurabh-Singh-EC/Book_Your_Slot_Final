@@ -1,5 +1,8 @@
-# kind on your own machine, reached with kubectl port-forward. The database is the docker compose MySQL on the host.
-# A shared cloud dev environment would get its own values-dev.yaml.
+# kind on your own machine, reached with kubectl port-forward. The database is the docker compose MySQL on the host;
+# images come from the local registry (deploy/scripts/local-env-up.sh). A shared cloud dev gets its own values-dev.yaml.
+
+image:
+  repository: localhost:5001/bookyourslot
 
 config:
   DB_URL: jdbc:mysql://host.docker.internal:3306/BookYourSlot
