@@ -17,7 +17,7 @@ Built with Spring Boot 4.2, Java 21, Spring Security (JWT), JPA/Hibernate and My
 - [Configuration](#configuration)
 - [Health checks and shutdown](#health-checks-and-shutdown)
 - [Database migrations](#database-migrations)
-- [Continuous integration](#continuous-integration)
+- [CI/CD with Jenkins](#cicd-with-jenkins)
 - [Deployment](#deployment)
 - [Project structure](#project-structure)
 - [Known limitations](#known-limitations)
@@ -327,17 +327,32 @@ To change the schema, add the next file, e.g. `V3__add_ticket_price.sql`, and ch
 - Keep changes backward compatible with the running version (add, migrate data, and drop only in a later
   release), so a rolling update never breaks the old pods.
 
-## Continuous integration
+## CI/CD with Jenkins
 
-GitHub Actions runs `.github/workflows/ci.yml` on every push and pull request:
+Two Jenkins pipelines, both started by hand (no automatic triggers), run everything on your machine:
 
-| Job | When | What |
+| Jenkins job | Pipeline file | What it does |
 |---|---|---|
-| Build and test | always | Java 21, `./mvnw verify`: all unit and integration tests (MySQL via Testcontainers); keeps the tested jar |
-| Check Helm chart | always | `helm lint` and strict Kubernetes validation (kubeconform) for local, UAT and prod |
-| Build, scan and push image | pushes to `main`, after both pass | image built from the tested jar, scanned with Trivy (stops on a fixable critical vulnerability), pushed to `ghcr.io/<owner>/bookyourslot:<short commit>` |
+| `bookyourslot-environment` | `deploy/jenkins/environment.Jenkinsfile` | `ACTION=up`: kind cluster, local registry `localhost:5001`, namespace and Secret (`local-env-up.sh`); `ACTION=down`: removes them |
+| `bookyourslot` | `Jenkinsfile` | checks the environment → build and test (`./mvnw clean verify` in a Linux Java 21 container) → Helm chart check (lint, kubeconform) → image (build from the tested jar, Trivy scan, push to the local registry, tagged with the commit) → `helm upgrade` into kind → end-to-end tests against the deployed app |
 
-Deploying from the pipeline (CD) is not set up yet.
+Each run shows its stages, logs, test results and the kept jar. A failing stage stops the rest: failing tests
+publish no image, and a failing scan deploys nothing. The app pipeline needs MySQL running
+(`docker compose up -d mysql`) and the environment from the first job.
+
+### One-time setup in Jenkins
+
+1. **Tools on Jenkins' PATH:** Manage Jenkins → System → Global properties → Environment variables: add
+   `PATH+EXTRA` = `/opt/homebrew/bin:/usr/local/bin` (where Homebrew's kind, helm and kubectl and Docker Desktop's
+   docker are).
+2. **Credentials:** Manage Jenkins → Credentials → (global) → Add credentials, kind *Secret text*, twice:
+   ID `bookyourslot-db-password` (the value of `MYSQL_PASSWORD` in `.env`) and ID `bookyourslot-jwt-secret`
+   (the value of `JWT_SECRET`).
+3. **The two jobs:** New Item → *Pipeline*, then under *Pipeline*: Definition *Pipeline script from SCM*, SCM *Git*,
+   repository URL of this repository, branch `*/main`, Script Path `Jenkinsfile` (job `bookyourslot`) or
+   `deploy/jenkins/environment.Jenkinsfile` (job `bookyourslot-environment`). Leave all build triggers off.
+
+Then: run `bookyourslot-environment` with `ACTION=up` once, and `bookyourslot` whenever you want to release.
 
 ## Deployment
 

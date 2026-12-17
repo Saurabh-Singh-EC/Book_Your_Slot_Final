@@ -356,8 +356,9 @@ Spring Boot starts      →  reads env → connects to MySQL → Flyway migrates
 
 - Environments do not need separate clusters: one cluster with three **namespaces** is enough to start.
   Companies usually give prod its own cluster.
-- **GitHub cannot reach a laptop cluster.** CI (build, test, push) runs on GitHub Actions; deploying needs
-  either **pull-based GitOps** (Argo CD inside the cluster watches git) or a **self-hosted runner** / Jenkins.
+- **GitHub cannot reach a laptop cluster**, so locally CI/CD runs on **Jenkins on the same machine** (two
+  pipelines, see the README). In the cloud: a hosted CI/CD (Jenkins on a server, Azure DevOps, GitLab) or
+  **pull-based GitOps** (Argo CD inside the cluster watches git).
 - Moving to the cloud later: create a managed cluster and managed databases, point each environment's `DB_URL` at
   its database. App, image and chart stay the same.
 
@@ -416,14 +417,16 @@ Ports: 8080 is taken by another local service, 9080 is docker compose, 9081 is t
 | Stop MySQL | not ready after 6s, removed from the Service, no restart; ready again 7s after MySQL returned |
 | Rolling update while an in-cluster client sends requests | 595/595 requests succeeded |
 
-### Later, with CI/CD
+### With Jenkins (now, locally)
 
 ```
-git push → GitHub Actions: mvn test, docker build, docker push ghcr.io/…:<commit>
-         → update image.tag in values-dev.yaml → Argo CD sees the git change
-         → Helm rendering → Kubernetes pulls the image from ghcr.io and runs it
-promote to UAT = change image.tag in values-uat.yaml (reviewed, approved) → same flow
+Jenkins "bookyourslot-environment" (ACTION=up, once): cluster, registry localhost:5001, namespace, Secret
+Jenkins "bookyourslot" (Build Now): build and test in a Linux container → chart check → image, Trivy, push
+      → helm upgrade into kind → e2e suite against the deployed app
 ```
+
+In the cloud the same pipeline shape deploys to dev, then UAT and prod after approval, with a real registry
+(e.g. Artifactory) and secrets from a vault.
 
 ---
 
@@ -729,8 +732,10 @@ instead of 30s when no database connection is available (`DB_CONNECTION_TIMEOUT`
 2. Local kind cluster (now created by `local-env-up.sh`, with a local registry), verified with the e2e suite, self-healing, a database
    outage and a zero-downtime update.
 
-**CI:** GitHub Actions (`.github/workflows/ci.yml`): tests, Helm chart checks, then an image built from the
-tested jar, scanned with Trivy and pushed to ghcr.io, tagged with the commit.
+**CI/CD with Jenkins (local):** two manual Jenkins pipelines (environment and app): tests in a Linux container,
+Helm chart checks, an image built from the tested jar, scanned with Trivy and pushed to the local registry, a Helm
+deploy to kind and the e2e suite. (A GitHub Actions CI existed before: it caught the Linux-only clock-precision bug
+and published images to ghcr.io; it was replaced by Jenkins.)
 
 **Then:**
 
