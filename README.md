@@ -265,6 +265,7 @@ environment variables, read by `src/main/resources/application.yml`:
 | `JWT_SECRET` | yes | (none) | Signing key for tokens, at least 64 bytes |
 | `ADMIN_EMAIL` | no | (none) | Registered account to make admin at startup |
 | `DB_POOL_SIZE` | no | 10 | Maximum database connections |
+| `DB_CONNECTION_TIMEOUT` | no | 5000 | Milliseconds a request waits for a free database connection before failing |
 | `SERVER_PORT` | no | 8080 | HTTP port |
 | `LOG_LEVEL`, `APP_LOG_LEVEL` | no | INFO | Log level of everything / of this app's own code |
 

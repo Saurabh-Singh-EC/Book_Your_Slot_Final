@@ -18,6 +18,10 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:10}
+      # How long a request may wait for a free connection (milliseconds). When the database is down or every
+      # connection is busy, requests fail after 5 seconds instead of Hikari's default 30: no long hangs, no
+      # pile-up of waiting threads. 5 seconds matches the longest normal wait in the app, the seat-lock wait below.
+      connection-timeout: ${DB_CONNECTION_TIMEOUT:5000}
       minimum-idle: 5
       idle-timeout: 30000
       # A transaction waits at most 5 seconds for a row lock (MySQL's default is 50), then gets 409.
