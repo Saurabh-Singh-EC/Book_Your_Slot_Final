@@ -4,7 +4,7 @@ A REST API for booking movie tickets at a cinema. Customers browse what's showin
 them; admins manage movies, screens and shows, and can cancel a show, which cancels its bookings and notifies
 the customers.
 
-Built with Spring Boot 4.2, Java 17, Spring Security (JWT), JPA/Hibernate and MySQL.
+Built with Spring Boot 4.2, Java 21, Spring Security (JWT), JPA/Hibernate and MySQL.
 
 ## Contents
 
@@ -34,7 +34,9 @@ Built with Spring Boot 4.2, Java 17, Spring Security (JWT), JPA/Hibernate and My
 
 ### Prerequisites
 
-- Java 17
+- Java 21 (JDK), for building and testing. Maven uses the Java your terminal points to; check with `java -version`.
+  On macOS, with several JDKs installed: `export JAVA_HOME=$(/usr/libexec/java_home -v 21)` (add it to `~/.zshrc`
+  to keep it). The Docker image brings its own Java 21 runtime.
 - Docker (for MySQL, for running the whole app in containers, and for the tests)
 
 The Maven wrapper (`./mvnw`) is included, so Maven does not need to be installed.

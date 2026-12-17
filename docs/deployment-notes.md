@@ -290,17 +290,17 @@ Pod starts ──► kubelet reads ConfigMap + Secret ──► real env variabl
 ### 1. Build the app (Maven)
 
 `./mvnw package` compiles, runs tests, and packs classes plus all libraries into one jar. It runs anywhere
-Java 17 is installed, but the server needs the right Java and OS setup. Containers solve that.
+Java 21 is installed, but the server needs the right Java and OS setup. Containers solve that.
 
 ### 2. Containerize (Dockerfile → image)
 
-An **image** is a sealed, read-only package with everything needed to run: minimal Linux, Java 17, the jar.
+An **image** is a sealed, read-only package with everything needed to run: minimal Linux, Java 21, the jar.
 
 ```dockerfile
-FROM eclipse-temurin:17-jre             # Linux + Java 17
-COPY app.jar /app.jar                   # our jar
-USER 1000                               # not root
-ENTRYPOINT ["java","-jar","/app.jar"]   # what runs on start
+FROM eclipse-temurin:21-jre-noble       # Linux + Java 21
+COPY target/*.jar app.jar               # our jar
+USER 10001:10001                        # not root
+ENTRYPOINT ["java","-jar","/app/app.jar"]   # what runs on start
 ```
 
 - **Layers:** Linux → Java → jar. Cached and shared; a code change only rebuilds the small jar layer.
@@ -755,11 +755,13 @@ The app behaves exactly as before: same features, same API, and the same local c
 1. Config reshape: one `application.yml` + `application-local.yml`, profile chosen at runtime. (done)
 2. Flyway migrations, `ddl-auto: validate`. (done)
 3. Actuator health probes and graceful shutdown. (done)
-4. Dockerfile hardening (multi-stage, non-root), pinned MySQL version (was `mysql:latest`, MySQL 26.10, while
-   tests use 8.4). (done)
-5. Remove the old name from the JWT issuer and DB user.
-6. Upgrade Spring Boot from 3.2 (no longer receiving free security updates). It brings a Flyway that supports
-   current MySQL and removes the "MySQL 8.4 is newer than this version of Flyway" warning.
+4. Non-root image that packages the pipeline-built jar, pinned MySQL version (was `mysql:latest`, MySQL 26.10,
+   while tests use 8.4). (done)
+5. Remove the old name from the JWT issuer and DB user; verify the token audience. (done)
+6. Upgrade Spring Boot 3.2 (no longer receiving free security updates) to 4.2 (free support until Dec 2027), via
+   3.5, and Java 17 to 21 (LTS). Flyway 12 removed the "MySQL 8.4 is newer than this version of Flyway" warning.
+   Jackson 3 would have changed the API's JSON; `spring.jackson.use-jackson2-defaults` keeps it identical, checked
+   by running old and new side by side. (done)
 
 Done alongside: an end-to-end test suite (REST Assured, `./mvnw verify -Pe2e -De2e.baseUrl=…`) that runs against
 any deployment; in CD it becomes the smoke test after each deploy to dev and UAT.

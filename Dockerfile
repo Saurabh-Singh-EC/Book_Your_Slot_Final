@@ -2,7 +2,7 @@
 #   ./mvnw package             (the pipeline: after the tests passed, so the image holds exactly the tested jar)
 #   ./mvnw package -DskipTests (locally)
 # then: docker build .   or   docker compose up --build
-FROM eclipse-temurin:17-jre-noble
+FROM eclipse-temurin:21-jre-noble
 
 RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
