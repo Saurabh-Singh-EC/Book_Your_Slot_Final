@@ -1,8 +1,13 @@
-# kind on your own machine, reached with kubectl port-forward. The database is the docker compose MySQL on the host;
+# kind on your own machine, reached at http://localhost:9081. The database is the docker compose MySQL on the host;
 # images come from the local registry (deploy/scripts/local-env-up.sh). A shared cloud dev gets its own values-dev.yaml.
 
 image:
   repository: localhost:5001/bookyourslot
+
+# Always reachable at http://localhost:9081: kind maps that port to this NodePort (deploy/kind/cluster.yaml).
+service:
+  type: NodePort
+  nodePort: 30081
 
 config:
   DB_URL: jdbc:mysql://host.docker.internal:3306/BookYourSlot

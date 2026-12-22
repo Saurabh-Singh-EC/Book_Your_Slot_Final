@@ -1,4 +1,4 @@
-# Local Kubernetes cluster (kind) for running the app on your own machine: deploy/scripts/local-up.sh creates it.
+# Local Kubernetes cluster (kind) for running the app on your own machine: deploy/scripts/local-env-up.sh creates it.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: bookyourslot
@@ -6,3 +6,10 @@ nodes:
   - role: control-plane
     # Pinned so every machine gets the same Kubernetes (kind v0.33's default node image).
     image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    # The app's fixed entry: http://localhost:9081 on this machine only, to the Service's NodePort (values-local.yaml).
+    # Port mappings only apply when the cluster is created.
+    extraPortMappings:
+      - containerPort: 30081
+        hostPort: 9081
+        listenAddress: "127.0.0.1"
+        protocol: TCP

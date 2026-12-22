@@ -55,6 +55,9 @@ i=0
 until kubectl --context "$CONTEXT" get --raw /readyz >/dev/null 2>&1; do
   i=$((i + 1)); [ "$i" -lt 60 ] || fail "The cluster did not become ready."; sleep 2
 done
+# The app's fixed port (deploy/kind/cluster.yaml) can only be added when the cluster is created.
+docker port "$CLUSTER-control-plane" 30081/tcp >/dev/null 2>&1 ||
+  fail "This cluster has no fixed app port (localhost:9081). Recreate it: run this pipeline with ACTION=down, then ACTION=up."
 
 # 3. Inside the node, localhost:5001 is the node itself: pull those images from the registry container instead.
 #    (kind's documented local-registry setup: https://kind.sigs.k8s.io/docs/user/local-registry/)

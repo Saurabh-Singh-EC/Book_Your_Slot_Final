@@ -95,7 +95,7 @@ is different about one environment**:
 |---|---|---|---|
 | Replicas | 1 | 2 | 3 |
 | CPU / memory | small | default | larger |
-| Hostname | none (port-forward) | uat.… | … |
+| Hostname | none (`localhost:9081`, NodePort) | uat.… | … |
 | Database | compose MySQL on the host | managed UAT DB | managed prod DB |
 | App log level | DEBUG | INFO | INFO (root WARN) |
 | Secret `bookyourslot` | from `.env` | from a vault | from a vault |
@@ -330,7 +330,8 @@ Spring Boot starts      →  reads env → connects to MySQL → Flyway migrates
 - **Rolling update:** a new pod starts and becomes ready before the old one stops, so there is no downtime.
 - **Service:** stable name (`bookyourslot`, `mysql`) routing to healthy pods; `DB_URL` points at the `mysql`
   service.
-- From the Mac: `kubectl port-forward`; in the cloud, an **Ingress** gives a real hostname.
+- From the Mac: `http://localhost:9081` (kind maps it to the Service's NodePort); in the cloud, an **Ingress** gives a
+  real hostname.
 
 ### Who does what
 

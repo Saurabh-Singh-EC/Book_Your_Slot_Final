@@ -93,42 +93,33 @@ pipeline {
         stage('Smoke test') {
             when { expression { params.RUN_E2E } }
             steps {
-                // One step: Jenkins stops background processes (the port-forward) when a step ends.
+                // The app stays reachable at http://localhost:9081 (a fixed NodePort mapped by kind), also after the run.
                 sh '''
-                    k() { kubectl --context "$CONTEXT" -n "$NAMESPACE" "$@"; }
                     url=http://localhost:9081
-                    start_port_forward() {
-                      # Only once a single pod is left, so the tunnel does not attach to one being replaced.
-                      until [ "$(k get pods -l app.kubernetes.io/name=bookyourslot -o name | wc -l | tr -d ' ')" = 1 ]; do sleep 2; done
-                      kubectl --context "$CONTEXT" -n "$NAMESPACE" port-forward svc/bookyourslot 9081:80 > port-forward.log 2>&1 &
-                      echo $! > port-forward.pid
+                    wait_ready() {
                       i=0
                       until curl -sf -o /dev/null "$url/actuator/health/readiness"; do
-                        i=$((i + 1)); [ "$i" -lt 60 ] || { cat port-forward.log; exit 1; }; sleep 1
+                        i=$((i + 1)); [ "$i" -lt 60 ] || { echo "The app is not reachable at $url."; exit 1; }; sleep 2
                       done
                     }
                     admin='{"email":"e2e-admin@bookyourslot.local","password":"E2e-admin-password1"}'
 
-                    start_port_forward
+                    wait_ready
                     # The end-to-end tests need their admin (ADMIN_EMAIL in values-local.yaml). On a new database it is
                     # registered here, and a restart promotes it.
                     curl -s -o /dev/null -X POST "$url/api/v1/booking/register" -H 'Content-Type: application/json' \
                       -d '{"firstName":"E2E","lastName":"Admin","email":"e2e-admin@bookyourslot.local","password":"E2e-admin-password1","address":"1 Test Street"}'
                     if ! curl -s -X POST "$url/api/v1/booking/login" -H 'Content-Type: application/json' -d "$admin" | grep -q '"roleName":"ADMIN"'; then
-                      kill "$(cat port-forward.pid)"
-                      k rollout restart deployment/bookyourslot
-                      k rollout status deployment/bookyourslot --timeout=180s
-                      start_port_forward
+                      kubectl --context "$CONTEXT" -n "$NAMESPACE" rollout restart deployment/bookyourslot
+                      kubectl --context "$CONTEXT" -n "$NAMESPACE" rollout status deployment/bookyourslot --timeout=180s
+                      wait_ready
                     fi
 
                     ./deploy/jenkins/maven-in-container.sh verify -Pe2e -De2e.baseUrl=http://host.docker.internal:9081
                 '''
             }
             post {
-                always {
-                    sh 'if [ -f port-forward.pid ]; then kill "$(cat port-forward.pid)" 2>/dev/null || true; rm -f port-forward.pid; fi'
-                    junit allowEmptyResults: true, testResults: 'target/failsafe-reports/*.xml'
-                }
+                always { junit allowEmptyResults: true, testResults: 'target/failsafe-reports/*.xml' }
             }
         }
     }

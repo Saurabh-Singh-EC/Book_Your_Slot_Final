@@ -26,7 +26,7 @@ Background and decisions: [deployment-notes.md](deployment-notes.md). How to run
 Pipeline `bookyourslot` (every release): check tools and environment → build and test in a Linux Java 21
 container (227 tests, jar) → check the Helm chart (lint, kubeconform) → build the image from the tested jar, scan it
 with Trivy, push it to the registry tagged with the commit → `helm upgrade` (Kubernetes pulls the image, starts the
-new pod, waits until it is ready, removes the old one) → smoke test (port-forward, 54 e2e tests against the running
+new pod, waits until it is ready, removes the old one) → smoke test (54 e2e tests against the running
 app). A failing stage stops everything after it.
 
 Pipeline `bookyourslot-environment` (rarely): `ACTION=up` creates the cluster, registry, namespace and Secret;
@@ -61,7 +61,7 @@ Jenkins itself is a Homebrew service and does start at login.
 ### Why do we need an Ingress?
 
 Inside Kubernetes the Service is only reachable inside the cluster. An Ingress connects a public hostname (and
-HTTPS) to it. Local runs on your Mac need none (port-forward instead); UAT and prod do.
+HTTPS) to it. Local runs on your Mac need none (the fixed port `localhost:9081` instead); UAT and prod do.
 
 ### What is the PodDisruptionBudget, and what does "enough pods during maintenance" mean?
 
@@ -89,7 +89,7 @@ only in the cluster. Each environment runs in its own namespace, so all use the 
 
 ### Why `values-local.yaml` and not `values-dev.yaml`?
 
-It describes your machine (kind, port-forward, the compose MySQL via `host.docker.internal`). A shared dev
+It describes your machine (kind, the fixed port `localhost:9081`, the compose MySQL via `host.docker.internal`). A shared dev
 environment in the cloud would get its own `values-dev.yaml` with a registry image, a cloud database and an Ingress.
 
 ### Why do we check the Helm chart in the pipeline before deploying?
@@ -132,7 +132,7 @@ container that kind creates directly. Compose only runs MySQL (and the app in th
 ### What is kubectl and why do we use it?
 
 Kubernetes' official command-line tool: the remote control for a cluster. We use it to look (`get pods`, `logs`,
-`describe`) and for small actions outside the chart: the namespace, the Secret, port-forward, restarts.
+`describe`) and for small actions outside the chart: the namespace, the Secret, restarts.
 
 ### What is Helm, and how does `helm upgrade` get the app into the cluster?
 
@@ -267,6 +267,14 @@ New Item → name → Pipeline → OK. Under *Pipeline*: Definition *Pipeline sc
 URL, branch `*/main`, Script Path (`Jenkinsfile` or `deploy/jenkins/environment.Jenkinsfile`). No build triggers.
 The first "Build Now" reads the Jenkinsfile; afterwards the button is "Build with Parameters".
 
+### Why does the app stay reachable after the pipeline finishes?
+
+The app keeps running in the cluster after every deploy; only a way in is needed. kind maps `127.0.0.1:9081` on
+your Mac to port 30081 of the cluster node (`deploy/kind/cluster.yaml`, set when the cluster is created), and locally
+the Service is a NodePort on 30081 (`values-local.yaml`). Earlier the smoke test used a `kubectl port-forward`
+tunnel, which Jenkins closed at the end of the run, so the app was running but unreachable. UAT and prod keep a
+ClusterIP Service behind their Ingress.
+
 ### Do I start MySQL myself?
 
 Yes, from the project folder: `docker compose up -d mysql` (only the `mysql` service; the compose `app` service
@@ -332,9 +340,7 @@ Argo CD inside the cluster (pull-based GitOps), or Jenkins on the Mac, which is 
 
 ### How do I test an endpoint from Postman?
 
-Open a tunnel and keep it running:
-`kubectl --context kind-bookyourslot -n bookyourslot-local port-forward svc/bookyourslot 9081:80`.
-Then call `http://localhost:9081`, e.g. `GET /api/v1/movies`. Log in with `POST /api/v1/booking/login` (the e2e
+After a deploy the app is always at `http://localhost:9081` (no tunnel needed), e.g. `GET /api/v1/movies`. Log in with `POST /api/v1/booking/login` (the e2e
 admin: `e2e-admin@bookyourslot.local` / `E2e-admin-password1`, a test account for this local environment), copy
 `data.access_token`, and use it as a *Bearer Token* in the Authorization tab. A Postman post-response script can save
 it: `pm.environment.set("token", pm.response.json().data.access_token);`.

@@ -36,7 +36,10 @@ resources:
   limits:
     memory: 768Mi
 
+# ClusterIP: reachable inside the cluster (UAT and prod are reached through the Ingress). NodePort: a fixed port on
+# the cluster's nodes (30000-32767), used locally.
 service:
+  type: ClusterIP
   port: 80
 
 # The startup probe gives the app time to start and migrate the database before liveness is checked.

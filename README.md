@@ -391,11 +391,11 @@ TAG=$(git rev-parse --short HEAD)
 docker build -t localhost:5001/bookyourslot:$TAG . && docker push localhost:5001/bookyourslot:$TAG
 helm upgrade --install bookyourslot deploy/helm/bookyourslot --kube-context kind-bookyourslot \
   -n bookyourslot-local -f deploy/helm/bookyourslot/values-local.yaml --set image.tag=$TAG --wait
-kubectl --context kind-bookyourslot -n bookyourslot-local port-forward svc/bookyourslot 9081:80
 ```
 
-The API is at **http://localhost:9081**. The cluster pulls the image from the local registry; inside the cluster the
-app reaches the compose MySQL at `host.docker.internal:3306`.
+After a deploy the API stays available at **http://localhost:9081** (only from this machine): kind maps that port to
+the Service's fixed NodePort, so no tunnel is needed. The cluster pulls the image from the local registry; inside the
+cluster the app reaches the compose MySQL at `host.docker.internal:3306`.
 
 ```bash
 kubectl --context kind-bookyourslot -n bookyourslot-local get pods

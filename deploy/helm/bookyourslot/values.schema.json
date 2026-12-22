@@ -44,7 +44,11 @@
     "service": {
       "type": "object",
       "additionalProperties": false,
-      "properties": { "port": { "type": "integer", "minimum": 1, "maximum": 65535 } }
+      "properties": {
+        "type": { "enum": ["ClusterIP", "NodePort"] },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "nodePort": { "type": "integer", "minimum": 30000, "maximum": 32767 }
+      }
     },
     "probes": { "type": "object" },
     "terminationGracePeriodSeconds": { "type": "integer", "minimum": 1 },
