@@ -80,9 +80,9 @@ class BookingE2E extends E2ESupport {
         Account bob = newUser();
         long alicesBooking = bookOk(alice, show, seats.subList(0, 1));
 
-        assertThat(longs(as(alice.accessToken()).get("/api/v1/booking").then().statusCode(200)
+        assertThat(longs(as(alice.accessToken()).get("/api/v1/bookings").then().statusCode(200)
                 .extract().jsonPath().getList("data.bookings.id"))).containsExactly(alicesBooking);
-        assertThat(as(bob.accessToken()).get("/api/v1/booking").then().statusCode(200)
+        assertThat(as(bob.accessToken()).get("/api/v1/bookings").then().statusCode(200)
                 .extract().jsonPath().getList("data.bookings")).isEmpty();
     }
 
@@ -92,13 +92,13 @@ class BookingE2E extends E2ESupport {
         Account user = newUser();
         long booking = bookOk(user, show, seatIds(show).subList(0, 3));
 
-        as(user.accessToken()).body(Map.of("bookingId", booking)).post("/api/v1/booking/cancel")
+        as(user.accessToken()).post("/api/v1/bookings/" + booking + "/cancel")
                 .then().statusCode(200)
                 .body("data.booking.status", equalTo("CANCELLED"))
                 .body("data.booking.cancelledBy", equalTo("CUSTOMER"));
 
         assertThat(seatMap(show).getInt("data.seatMap.availableSeats")).isEqualTo(15);
-        as(user.accessToken()).body(Map.of("bookingId", booking)).post("/api/v1/booking/cancel")
+        as(user.accessToken()).post("/api/v1/bookings/" + booking + "/cancel")
                 .then().statusCode(409);
     }
 
@@ -107,7 +107,7 @@ class BookingE2E extends E2ESupport {
         long show = newShow();
         long booking = bookOk(newUser(), show, seatIds(show).subList(0, 1));
 
-        as(newUser().accessToken()).body(Map.of("bookingId", booking)).post("/api/v1/booking/cancel")
+        as(newUser().accessToken()).post("/api/v1/bookings/" + booking + "/cancel")
                 .then().statusCode(404);
     }
 
@@ -117,7 +117,7 @@ class BookingE2E extends E2ESupport {
         Account user = newUser();
         long booking = bookOk(user, soon, seatIds(soon).subList(0, 1));
 
-        as(user.accessToken()).body(Map.of("bookingId", booking)).post("/api/v1/booking/cancel")
+        as(user.accessToken()).post("/api/v1/bookings/" + booking + "/cancel")
                 .then().statusCode(400);
     }
 

@@ -107,7 +107,7 @@ Docker port 9080; use 8080 if you run with Maven.
 **1. Register the account that will be the admin**
 
 ```bash
-curl -X POST http://localhost:9080/api/v1/booking/register -H 'Content-Type: application/json' \
+curl -X POST http://localhost:9080/api/v1/auth/register -H 'Content-Type: application/json' \
   -d '{"firstName":"Ada","lastName":"Admin","email":"admin@example.com","password":"Choose-a-password1","address":"1 Main Street"}'
 ```
 
@@ -121,7 +121,7 @@ curl -X POST http://localhost:9080/api/v1/booking/register -H 'Content-Type: app
 **3. Log in** and copy `access_token` from the response:
 
 ```bash
-curl -X POST http://localhost:9080/api/v1/booking/login -H 'Content-Type: application/json' \
+curl -X POST http://localhost:9080/api/v1/auth/login -H 'Content-Type: application/json' \
   -d '{"email":"admin@example.com","password":"Choose-a-password1"}'
 ```
 
@@ -175,18 +175,23 @@ Errors never contain stack traces or database details. When the database cannot 
 one with the refresh token from login (valid 5 days). After a password change, all earlier tokens are refused
 with 401.
 
-### Accounts: `/api/v1/booking`
+### Login and password reset: `/api/v1/auth` (no login)
 
-| Method | Path | Access | Description |
-|---|---|---|---|
-| POST | `/register` | public | Create an account (201) |
-| POST | `/login` | public | Returns `access_token`, `refresh_token` and the user |
-| POST | `/refresh-token` | public | Body `{"refresh_token": "..."}`; returns a new `access_token` |
-| GET | `/user/profile` | logged in | The current user |
-| POST | `/user/reset-password` | logged in | Change password: `oldPassword`, `newPassword`, `confirmNewPassword` |
-| POST | `/reset-password` | public | Forgotten password: body `{"email": "..."}`. Same answer whether or not the email exists |
-| GET | `/verify/password/{key}` | public | Check a reset link (valid 30 minutes) |
-| POST | `/reset-password/key` | public | Set the new password: `key`, `newPassword`, `confirmNewPassword` |
+| Method | Path | Description |
+|---|---|---|
+| POST | `/register` | Create an account (201) |
+| POST | `/login` | Returns `access_token`, `refresh_token` and the user |
+| POST | `/refresh-token` | Body `{"refresh_token": "..."}`; returns a new `access_token` |
+| POST | `/password-reset` | Forgotten password: body `{"email": "..."}`. Same answer whether or not the email exists |
+| GET | `/password-reset/{key}` | Check a reset link (valid 30 minutes) |
+| POST | `/password-reset/confirm` | Set the new password: `key`, `newPassword`, `confirmNewPassword` |
+
+### My account: `/api/v1/users/me` (logged in)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | *(base path)* | The current user |
+| POST | `/password` | Change password: `oldPassword`, `newPassword`, `confirmNewPassword` |
 
 ### Browsing (no login)
 
@@ -196,13 +201,13 @@ with 401.
 | GET | `/api/v1/movies/{movieId}` | A movie and its upcoming shows |
 | GET | `/api/v1/showtimes/{showtimeId}/seats` | Seat map: every seat, row by row, with `AVAILABLE` or `BOOKED` |
 
-### Bookings: `/api/v1/booking` (logged in)
+### Bookings: `/api/v1/bookings` (logged in)
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/book` | Body `{"showtimeId": 3, "seatIds": [17, 18]}` (201) |
+| POST | *(base path)* | Book seats: body `{"showtimeId": 3, "seatIds": [17, 18]}` (201) |
 | GET | *(base path)* | My bookings, newest first |
-| POST | `/cancel` | Body `{"bookingId": 5}` |
+| POST | `/{bookingId}/cancel` | Cancel one of my bookings (admins: any booking) |
 
 ### Notifications: `/api/v1/notifications` (logged in)
 

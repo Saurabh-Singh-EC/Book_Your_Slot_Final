@@ -25,7 +25,7 @@ class JsonFormatIntegrationTest extends AbstractIntegrationTest {
     @Test
     void errorsWrittenBySecurityUseTheSameFormat() throws Exception {
         // Written by ErrorResponseWriter (outside Spring MVC), not by the controllers' exception handler.
-        ApiResponse unauthorized = getUrl(null, "/api/v1/booking").assertStatus(401);
+        ApiResponse unauthorized = getUrl(null, "/api/v1/bookings").assertStatus(401);
 
         assertThat(unauthorized.json().get("httpStatus").asString()).isEqualTo("UNAUTHORIZED");
         assertThat(unauthorized.json().get("statusCode").asInt()).isEqualTo(401);

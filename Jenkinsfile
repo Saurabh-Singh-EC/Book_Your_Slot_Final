@@ -107,9 +107,9 @@ pipeline {
                     wait_ready
                     # The end-to-end tests need their admin (ADMIN_EMAIL in values-local.yaml). On a new database it is
                     # registered here, and a restart promotes it.
-                    curl -s -o /dev/null -X POST "$url/api/v1/booking/register" -H 'Content-Type: application/json' \
+                    curl -s -o /dev/null -X POST "$url/api/v1/auth/register" -H 'Content-Type: application/json' \
                       -d '{"firstName":"E2E","lastName":"Admin","email":"e2e-admin@bookyourslot.local","password":"E2e-admin-password1","address":"1 Test Street"}'
-                    if ! curl -s -X POST "$url/api/v1/booking/login" -H 'Content-Type: application/json' -d "$admin" | grep -q '"roleName":"ADMIN"'; then
+                    if ! curl -s -X POST "$url/api/v1/auth/login" -H 'Content-Type: application/json' -d "$admin" | grep -q '"roleName":"ADMIN"'; then
                       kubectl --context "$CONTEXT" -n "$NAMESPACE" rollout restart deployment/bookyourslot
                       kubectl --context "$CONTEXT" -n "$NAMESPACE" rollout status deployment/bookyourslot --timeout=180s
                       wait_ready

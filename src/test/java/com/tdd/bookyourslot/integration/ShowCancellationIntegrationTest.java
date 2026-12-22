@@ -58,7 +58,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         long aliceBooking = bookingId(book(alice, show, "A1", "A2"));
         long bobBooking = bookingId(book(bob, show, "A3"));
         long carolBooking = bookingId(book(carol, show, "A4"));
-        postAs(carol, "/cancel", Map.of("bookingId", carolBooking)).assertStatus(200); // Carol cancelled herself earlier
+        postAs(carol, "/bookings/" + carolBooking + "/cancel", null).assertStatus(200); // Carol cancelled herself earlier
 
         JsonNode result = cancelShow(admin, show.id(), "  " + REASON + " ").assertStatus(200).json().at("/data/cancellation");
 
@@ -93,7 +93,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         assertThat(cancelShow(admin, show.id(), "Again").assertStatus(409).text()).isEqualTo("This show is already cancelled.");
         assertThat(notifications(alice).path("notifications")).hasSize(1);
         // Alice cannot cancel what the cinema already cancelled.
-        postAs(alice, "/cancel", Map.of("bookingId", aliceBooking)).assertStatus(409);
+        postAs(alice, "/bookings/" + aliceBooking + "/cancel", null).assertStatus(409);
     }
 
     @Test
@@ -128,7 +128,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         ShowtimeResponseDTO soon = schedule(LocalDateTime.now(clock).plusHours(2).truncatedTo(ChronoUnit.MINUTES));
         String alice = registerAndLogin(uniqueEmail());
         long booking = bookingId(book(alice, soon, "A1"));
-        postAs(alice, "/cancel", Map.of("bookingId", booking)).assertStatus(400); // too late for the customer
+        postAs(alice, "/bookings/" + booking + "/cancel", null).assertStatus(400); // too late for the customer
 
         cancelShow(admin, soon.id(), REASON).assertStatus(200);
         assertThat(bookingOf(alice, booking).path("cancelledBy").asString()).isEqualTo("CINEMA");
@@ -215,7 +215,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         for (String label : labels) {
             ids.add(seats.stream().filter(seat -> seat.getLabel().equals(label)).findFirst().orElseThrow().getId());
         }
-        return postAs(token, "/book", Map.of("showtimeId", show.id(), "seatIds", ids));
+        return postAs(token, "/bookings", Map.of("showtimeId", show.id(), "seatIds", ids));
     }
 
     private static long bookingId(ApiResponse response) {
@@ -227,7 +227,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode bookingOf(String token, long bookingId) throws Exception {
-        return byId(getAs(token, "").assertStatus(200).json().at("/data/bookings"), bookingId);
+        return byId(getAs(token, "/bookings").assertStatus(200).json().at("/data/bookings"), bookingId);
     }
 
     private JsonNode notifications(String token) throws Exception {

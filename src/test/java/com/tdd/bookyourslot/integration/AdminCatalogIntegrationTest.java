@@ -73,7 +73,7 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
         // ...and can book it.
         long seatId = seatMap.at("/rows/0/seats/0/id").asLong();
         String user = registerAndLogin(uniqueEmail());
-        postAs(user, "/book", Map.of("showtimeId", showtimeId, "seatIds", List.of(seatId))).assertStatus(201);
+        postAs(user, "/bookings", Map.of("showtimeId", showtimeId, "seatIds", List.of(seatId))).assertStatus(201);
         assertThat(getUrl(null, "/api/v1/showtimes/" + showtimeId + "/seats").json().at("/data/seatMap/availableSeats").asInt()).isEqualTo(11);
     }
 

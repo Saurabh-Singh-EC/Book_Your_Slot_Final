@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @TestMethodOrder(OrderAnnotation.class)
 class DatabaseUnavailableIntegrationTest {
 
-    private static final String BASE = "/api/v1/booking";
+    private static final String BASE = "/api/v1";
     private static final String EMAIL = "outage@test.com";
     private static final String PASSWORD = "Passw0rd!";
     private static final String UNAVAILABLE = "The service is temporarily unavailable. Please try again shortly.";
@@ -72,8 +72,8 @@ class DatabaseUnavailableIntegrationTest {
     void registerUserWhileTheDatabaseIsUp() throws Exception {
         Map<String, String> registration = Map.of(
                 "firstName", "Out", "lastName", "Age", "email", EMAIL, "password", PASSWORD, "address", "1 Test Street");
-        assertThat(call(json(post(BASE + "/register"), registration)).status()).isEqualTo(201);
-        token = call(json(post(BASE + "/login"), Map.of("email", EMAIL, "password", PASSWORD)))
+        assertThat(call(json(post(BASE + "/auth/register"), registration)).status()).isEqualTo(201);
+        token = call(json(post(BASE + "/auth/login"), Map.of("email", EMAIL, "password", PASSWORD)))
                 .json().at("/data/access_token").asString();
     }
 
@@ -86,14 +86,14 @@ class DatabaseUnavailableIntegrationTest {
         try {
             long start = System.nanoTime();
             assertUnavailable(get("/api/v1/movies"));
-            assertUnavailable(get(BASE).header("Authorization", "Bearer " + token));
+            assertUnavailable(get(BASE + "/bookings").header("Authorization", "Bearer " + token));
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(30));
         } finally {
             MYSQL.getDockerClient().unpauseContainerCmd(MYSQL.getContainerId()).exec();
         }
 
         assertThat(call(get("/api/v1/movies")).status()).isEqualTo(200);
-        assertThat(call(get(BASE).header("Authorization", "Bearer " + token)).status()).isEqualTo(200);
+        assertThat(call(get(BASE + "/bookings").header("Authorization", "Bearer " + token)).status()).isEqualTo(200);
     }
 
     @Test
@@ -102,9 +102,9 @@ class DatabaseUnavailableIntegrationTest {
         MYSQL.stop();
 
         assertUnavailable(get("/api/v1/movies"));
-        assertUnavailable(get(BASE).header("Authorization", "Bearer " + token));
-        assertUnavailable(json(post(BASE + "/login"), Map.of("email", EMAIL, "password", PASSWORD)));
-        assertUnavailable(json(post(BASE + "/register"), Map.of(
+        assertUnavailable(get(BASE + "/bookings").header("Authorization", "Bearer " + token));
+        assertUnavailable(json(post(BASE + "/auth/login"), Map.of("email", EMAIL, "password", PASSWORD)));
+        assertUnavailable(json(post(BASE + "/auth/register"), Map.of(
                 "firstName", "New", "lastName", "User", "email", "new@test.com", "password", PASSWORD, "address", "1 Test Street")));
     }
 

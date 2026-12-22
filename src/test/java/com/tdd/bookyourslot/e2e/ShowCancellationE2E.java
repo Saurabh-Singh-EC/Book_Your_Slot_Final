@@ -44,7 +44,7 @@ class ShowCancellationE2E extends E2ESupport {
                 .body("data.cancellation.releasedSeats", equalTo(3))
                 .body("data.cancellation.reason", equalTo(REASON));
 
-        as(alice.accessToken()).get("/api/v1/booking").then().statusCode(200)
+        as(alice.accessToken()).get("/api/v1/bookings").then().statusCode(200)
                 .body("data.bookings.find { it.id == " + alicesBooking + " }.status", equalTo("CANCELLED"))
                 .body("data.bookings.find { it.id == " + alicesBooking + " }.cancelledBy", equalTo("CINEMA"))
                 .body("data.bookings.find { it.id == " + alicesBooking + " }.cancellationReason", equalTo(REASON));

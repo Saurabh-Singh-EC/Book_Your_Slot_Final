@@ -15,14 +15,14 @@ class AccessE2E extends E2ESupport {
 
     @Test
     void aMissingTokenGets401WithTheBearerChallenge() {
-        anonymous().get("/api/v1/booking").then().statusCode(401)
+        anonymous().get("/api/v1/bookings").then().statusCode(401)
                 .header("WWW-Authenticate", "Bearer")
                 .body("statusCode", equalTo(401));
     }
 
     @Test
     void aMalformedTokenGets401() {
-        as("not-a-token").get("/api/v1/booking").then().statusCode(401);
+        as("not-a-token").get("/api/v1/bookings").then().statusCode(401);
     }
 
     @Test
@@ -30,7 +30,7 @@ class AccessE2E extends E2ESupport {
         String token = newUser().accessToken();
         String forged = token.substring(0, token.lastIndexOf('.') + 1) + "Zm9yZ2Vk";
 
-        as(forged).get("/api/v1/booking").then().statusCode(401);
+        as(forged).get("/api/v1/bookings").then().statusCode(401);
     }
 
     @Test

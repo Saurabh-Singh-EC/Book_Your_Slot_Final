@@ -155,7 +155,7 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
         call(post(MOVIES).contentType(MediaType.APPLICATION_JSON).content("{}")).assertStatus(401);
         call(get("/api/v1/showtimes/1")).assertStatus(401);
         // Booking routes are unchanged.
-        getAs(null, "").assertStatus(401);
+        getAs(null, "/bookings").assertStatus(401);
     }
 
     private ApiResponse getPublic(String path) throws Exception {

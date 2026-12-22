@@ -70,7 +70,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         assertThat(booking.path("movieTitle").asString()).isEqualTo(movie.title());
         assertThat(booking.path("showtimeId").asLong()).isEqualTo(showtime.id());
 
-        JsonNode mine = getAs(alice, "").assertStatus(200).json().at("/data/bookings");
+        JsonNode mine = getAs(alice, "/bookings").assertStatus(200).json().at("/data/bookings");
         assertThat(mine).hasSize(1);
         assertThat(mine.get(0).path("id").asLong()).isEqualTo(booking.path("id").asLong());
 
@@ -91,7 +91,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         assertThat(refused.text()).isEqualTo("Seat B2 is already booked. Please choose other seats.");
         assertThat(statusOf(seatMap(showtime), "B1")).isEqualTo("AVAILABLE");
         assertThat(statusOf(seatMap(showtime), "B3")).isEqualTo("AVAILABLE");
-        assertThat(getAs(bob, "").json().at("/data/bookings")).isEmpty();
+        assertThat(getAs(bob, "/bookings").json().at("/data/bookings")).isEmpty();
     }
 
     @Test
@@ -134,19 +134,19 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(book(alice, showtime).assertStatus(400).text()).isEqualTo("Select at least one seat");
         List<Long> eleven = new ArrayList<>(LongStream.rangeClosed(1, 11).boxed().toList());
-        assertThat(postAs(alice, "/book", Map.of("showtimeId", showtime.id(), "seatIds", eleven)).assertStatus(400).text())
+        assertThat(postAs(alice, "/bookings", Map.of("showtimeId", showtime.id(), "seatIds", eleven)).assertStatus(400).text())
                 .isEqualTo("You can book at most 10 seats at a time");
         assertThat(book(alice, showtime, seat("A1"), seat("A1")).assertStatus(400).text()).isEqualTo("Each seat can only be selected once.");
-        assertThat(postAs(alice, "/book", Map.of("seatIds", List.of(seat("A1")))).assertStatus(400).text()).isEqualTo("Showtime is required");
+        assertThat(postAs(alice, "/bookings", Map.of("seatIds", List.of(seat("A1")))).assertStatus(400).text()).isEqualTo("Showtime is required");
 
         ScreenResponseDTO other = screenService.createScreen(CreateScreenRequestDTO.builder()
                 .name("Other screen " + UUID.randomUUID()).rows(1).seatsPerRow(1).build());
         Long otherSeat = seatRepository.findByScreenIdOrderByRowLabelAscSeatNumberAsc(other.id()).get(0).getId();
         book(alice, showtime, otherSeat).assertStatus(400);
 
-        postAs(alice, "/book", Map.of("showtimeId", 999_999_999L, "seatIds", List.of(seat("A1")))).assertStatus(404);
-        getAs(null, "").assertStatus(401);
-        call(get(BASE)).assertStatus(401);
+        postAs(alice, "/bookings", Map.of("showtimeId", 999_999_999L, "seatIds", List.of(seat("A1")))).assertStatus(404);
+        getAs(null, "/bookings").assertStatus(401);
+        call(get(BASE + "/bookings")).assertStatus(401);
     }
 
     @Test
@@ -169,7 +169,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         assertThat(cancelled.path("status").asString()).isEqualTo("CANCELLED");
         assertThat(cancelled.path("cancelledAt").isNull()).isFalse();
         assertThat(statusOf(seatMap(showtime), "A3")).isEqualTo("AVAILABLE");
-        JsonNode history = getAs(alice, "").json().at("/data/bookings").get(0);
+        JsonNode history = getAs(alice, "/bookings").json().at("/data/bookings").get(0);
         assertThat(history.path("status").asString()).isEqualTo("CANCELLED");
         assertThat(texts(history.path("seats"))).containsExactly("A3", "A4");
 
@@ -209,11 +209,11 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ApiResponse book(String token, ShowtimeResponseDTO showtime, Long... seatIds) throws Exception {
-        return postAs(token, "/book", Map.of("showtimeId", showtime.id(), "seatIds", List.of(seatIds)));
+        return postAs(token, "/bookings", Map.of("showtimeId", showtime.id(), "seatIds", List.of(seatIds)));
     }
 
     private ApiResponse cancel(String token, long bookingId) throws Exception {
-        return postAs(token, "/cancel", Map.of("bookingId", bookingId));
+        return postAs(token, "/bookings/" + bookingId + "/cancel", null);
     }
 
     private Long seat(String label) {

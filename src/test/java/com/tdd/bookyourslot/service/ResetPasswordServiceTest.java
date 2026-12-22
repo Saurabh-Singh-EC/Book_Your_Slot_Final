@@ -58,7 +58,7 @@ class ResetPasswordServiceTest {
         inOrder.verify(repository).save(saved.capture());
 
         assertThat(saved.getValue().getEmail()).isEqualTo(EMAIL);
-        assertThat(saved.getValue().getResetUrl()).isEqualTo(url).contains("/api/v1/booking/verify/password/");
+        assertThat(saved.getValue().getResetUrl()).isEqualTo(url).contains("/api/v1/auth/password-reset/");
         assertThat(saved.getValue().getExpiresAt()).isEqualTo(NOW.plusMinutes(30));
     }
 

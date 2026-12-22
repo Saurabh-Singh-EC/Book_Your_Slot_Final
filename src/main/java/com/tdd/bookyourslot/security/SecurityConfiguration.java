@@ -39,11 +39,11 @@ public class SecurityConfiguration {
                     PublicRoutes.ROUTES.forEach(route -> configurer.requestMatchers(route.method(), route.pattern()).permitAll());
 
                     configurer
-                            .requestMatchers(GET, "/api/v1/booking/user/profile").hasAnyAuthority("USER:READ","ADMIN:READ")
-                            .requestMatchers(POST, "/api/v1/booking/user/reset-password").hasAnyAuthority("USER:WRITE","ADMIN:WRITE")
-                            .requestMatchers(POST, "/api/v1/booking/book").hasAnyAuthority("USER:CREATE","ADMIN:CREATE")
-                            .requestMatchers(POST, "/api/v1/booking/cancel").hasAnyAuthority("USER:DELETE","ADMIN:DELETE")
-                            .requestMatchers(GET, "/api/v1/booking").hasAnyAuthority("USER:READ","ADMIN:READ")
+                            .requestMatchers(GET, "/api/v1/users/me").hasAnyAuthority("USER:READ","ADMIN:READ")
+                            .requestMatchers(POST, "/api/v1/users/me/password").hasAnyAuthority("USER:WRITE","ADMIN:WRITE")
+                            .requestMatchers(POST, "/api/v1/bookings").hasAnyAuthority("USER:CREATE","ADMIN:CREATE")
+                            .requestMatchers(POST, "/api/v1/bookings/*/cancel").hasAnyAuthority("USER:DELETE","ADMIN:DELETE")
+                            .requestMatchers(GET, "/api/v1/bookings").hasAnyAuthority("USER:READ","ADMIN:READ")
                             .requestMatchers(GET, "/api/v1/notifications").hasAnyAuthority("USER:READ","ADMIN:READ")
                             .requestMatchers(POST, "/api/v1/notifications/*/read").hasAnyAuthority("USER:WRITE","ADMIN:WRITE")
                             .requestMatchers(GET, "/api/v1/admin/**").hasAuthority("ADMIN:READ")

@@ -30,7 +30,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
         String accessToken = refreshed.json().at("/data/access_token").asString();
 
         assertThat(refreshed.json().at("/data/refresh_token").isMissingNode()).isTrue();
-        assertThat(getAs(accessToken, "/user/profile").assertStatus(200).json().at("/data/user/email").asString()).isEqualTo(email);
+        assertThat(getAs(accessToken, "/users/me").assertStatus(200).json().at("/data/user/email").asString()).isEqualTo(email);
         // The refresh token is not used up: it works until it expires.
         refresh(refreshToken).assertStatus(200);
     }
@@ -56,7 +56,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
         String refreshToken = login.json().at("/data/refresh_token").asString();
 
         assertThat(refresh(accessToken).assertStatus(401).text()).isEqualTo(INVALID_MESSAGE);
-        getAs(refreshToken, "/user/profile").assertStatus(401);
+        getAs(refreshToken, "/users/me").assertStatus(401);
     }
 
     @Test
@@ -66,7 +66,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
         ApiResponse login = login(email, PASSWORD).assertStatus(200);
         String refreshToken = login.json().at("/data/refresh_token").asString();
 
-        postAs(login.json().at("/data/access_token").asString(), "/user/reset-password",
+        postAs(login.json().at("/data/access_token").asString(), "/users/me/password",
                 Map.of("oldPassword", PASSWORD, "newPassword", "N3w!password", "confirmNewPassword", "N3w!password"))
                 .assertStatus(200);
 
@@ -87,10 +87,10 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
             assertThat(response.text()).isEqualTo(INVALID_MESSAGE);
             assertThat(response.json().toString()).doesNotContain("Exception", "java.", "does not exist");
         }
-        assertThat(postPublic("/refresh-token", Map.of()).assertStatus(400).text()).isEqualTo("Refresh token is required");
+        assertThat(postPublic("/auth/refresh-token", Map.of()).assertStatus(400).text()).isEqualTo("Refresh token is required");
     }
 
     private ApiResponse refresh(String refreshToken) throws Exception {
-        return postPublic("/refresh-token", Map.of("refresh_token", refreshToken));
+        return postPublic("/auth/refresh-token", Map.of("refresh_token", refreshToken));
     }
 }

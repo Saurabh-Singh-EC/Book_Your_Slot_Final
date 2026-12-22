@@ -12,9 +12,9 @@ import static org.hamcrest.Matchers.nullValue;
 
 class AccountE2E extends E2ESupport {
 
-    private static final String PROFILE = "/api/v1/booking/user/profile";
-    private static final String REFRESH = "/api/v1/booking/refresh-token";
-    private static final String CHANGE_PASSWORD = "/api/v1/booking/user/reset-password";
+    private static final String PROFILE = "/api/v1/users/me";
+    private static final String REFRESH = "/api/v1/auth/refresh-token";
+    private static final String CHANGE_PASSWORD = "/api/v1/users/me/password";
 
     @Test
     void registersAUserWithTheUserRoleAndNoPasswordInTheResponse() {

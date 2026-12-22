@@ -118,7 +118,7 @@ class UserInfoServiceTest {
     @Nested
     class ResetPasswordWithLink {
 
-        private final ResetPassword link = new ResetPassword(EMAIL, "http://localhost/api/v1/booking/verify/password/" + KEY, LocalDateTime.now().plusMinutes(30));
+        private final ResetPassword link = new ResetPassword(EMAIL, "http://localhost/api/v1/auth/password-reset/" + KEY, LocalDateTime.now().plusMinutes(30));
 
         @Test
         void rejectsUnknownKey() {

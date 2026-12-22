@@ -4,6 +4,9 @@ import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -13,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 class ErrorResponsesIntegrationTest extends AbstractIntegrationTest {
 
@@ -31,17 +35,37 @@ class ErrorResponsesIntegrationTest extends AbstractIntegrationTest {
         assertNoInternals(response);
     }
 
+    // The URLs from before the move to /auth, /users/me and /bookings: nothing may still depend on them.
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({
+            "POST, /api/v1/booking/register",
+            "POST, /api/v1/booking/login",
+            "POST, /api/v1/booking/refresh-token",
+            "POST, /api/v1/booking/reset-password",
+            "GET,  /api/v1/booking/verify/password/abc",
+            "POST, /api/v1/booking/reset-password/key",
+            "GET,  /api/v1/booking/user/profile",
+            "POST, /api/v1/booking/user/reset-password",
+            "GET,  /api/v1/booking",
+            "POST, /api/v1/booking/book",
+            "POST, /api/v1/booking/cancel",
+    })
+    void oldUrlsAreGone(String method, String path) throws Exception {
+        call(request(HttpMethod.valueOf(method), path).header("Authorization", "Bearer " + token)).assertStatus(404);
+    }
+
     @Test
     void wrongParameterTypeIs400NamingTheParameter() throws Exception {
         ApiResponse response = call(get("/api/v1/movies/abc")).assertStatus(400);
 
         assertThat(response.text()).isEqualTo("Invalid value for 'movieId'.");
         assertNoInternals(response);
+        assertThat(postAs(token, "/bookings/abc/cancel", null).assertStatus(400).text()).isEqualTo("Invalid value for 'bookingId'.");
     }
 
     @Test
     void unreadableBodyIs400() throws Exception {
-        ApiResponse response = call(post(BASE + "/book").header("Authorization", "Bearer " + token)
+        ApiResponse response = call(post(BASE + "/bookings").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content("{not json")).assertStatus(400);
 
         assertThat(response.text()).isEqualTo("The request body is missing or is not valid JSON.");
@@ -50,7 +74,7 @@ class ErrorResponsesIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void wrongMethodIs405AndSaysWhichMethodsWork() throws Exception {
-        MvcResult result = mockMvc.perform(delete(BASE + "/book").header("Authorization", "Bearer " + token)).andReturn();
+        MvcResult result = mockMvc.perform(delete(BASE + "/bookings").header("Authorization", "Bearer " + token)).andReturn();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(405);
         assertThat(result.getResponse().getHeader("Allow")).contains("POST");

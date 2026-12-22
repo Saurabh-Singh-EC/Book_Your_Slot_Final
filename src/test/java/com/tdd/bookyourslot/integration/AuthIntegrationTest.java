@@ -30,7 +30,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         String email = uniqueEmail();
         String token = registerAndLogin(email);
 
-        ApiResponse profile = getAs(token, "/user/profile").assertStatus(200);
+        ApiResponse profile = getAs(token, "/users/me").assertStatus(200);
 
         assertThat(profile.json().at("/data/user/email").asString()).isEqualTo(email);
         assertThat(profile.json().at("/data/user/roleName").asString()).isEqualTo("USER");
@@ -59,7 +59,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void registrationValidatesTheBody() throws Exception {
-        ApiResponse response = postPublic("/register", Map.of(
+        ApiResponse response = postPublic("/auth/register", Map.of(
                 "firstName", "", "lastName", "User", "email", "not-an-email", "password", "x", "address", "x")).assertStatus(400);
 
         assertThat(response.text()).contains("First name cannot be empty").contains("Invalid email");
@@ -122,7 +122,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
         @Test
         void missingToken() throws Exception {
-            ApiResponse response = getAs(null, "/user/profile").assertStatus(401);
+            ApiResponse response = getAs(null, "/users/me").assertStatus(401);
 
             assertThat(response.text()).contains("Invalid or missing authorization token");
         }
@@ -131,12 +131,12 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         void headerWithoutBearerPrefix() throws Exception {
             String token = registerAndLogin(uniqueEmail());
 
-            call(get(BASE + "/user/profile").header("Authorization", token)).assertStatus(401);
+            call(get(BASE + "/users/me").header("Authorization", token)).assertStatus(401);
         }
 
         @Test
         void malformedToken() throws Exception {
-            getAs("not-a-jwt", "/user/profile").assertStatus(401);
+            getAs("not-a-jwt", "/users/me").assertStatus(401);
         }
 
         @Test
@@ -146,7 +146,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
             // Signed with the literal value the app used by mistake before the @Value fix.
             String forged = accessToken(email, Instant.now().plusSeconds(600), "&{jwt.secret}");
 
-            getAs(forged, "/user/profile").assertStatus(401);
+            getAs(forged, "/users/me").assertStatus(401);
         }
 
         @Test
@@ -154,7 +154,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
             String email = uniqueEmail();
             register(email).assertStatus(201);
 
-            getAs(accessToken(email, Instant.now().minusSeconds(60), jwtSecret), "/user/profile").assertStatus(401);
+            getAs(accessToken(email, Instant.now().minusSeconds(60), jwtSecret), "/users/me").assertStatus(401);
         }
 
         @Test
@@ -163,17 +163,17 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
             register(email).assertStatus(201);
             String refreshToken = login(email, PASSWORD).json().at("/data/refresh_token").asString();
 
-            assertThat(getAs(refreshToken, "/user/profile").assertStatus(401).text()).contains("Use an access token");
+            assertThat(getAs(refreshToken, "/users/me").assertStatus(401).text()).contains("Use an access token");
         }
 
         @Test
         void validTokenForAUserThatDoesNotExist() throws Exception {
-            getAs(accessToken(uniqueEmail(), Instant.now().plusSeconds(600), jwtSecret), "/user/profile").assertStatus(401);
+            getAs(accessToken(uniqueEmail(), Instant.now().plusSeconds(600), jwtSecret), "/users/me").assertStatus(401);
         }
 
         @Test
         void responseTellsTheClientToUseBearerAuth() throws Exception {
-            mockMvc.perform(get(BASE + "/user/profile"))
+            mockMvc.perform(get(BASE + "/users/me"))
                     .andExpect(status().isUnauthorized())
                     .andExpect(header().string("WWW-Authenticate", "Bearer"));
         }
@@ -191,10 +191,10 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     @Test
     void passwordResetRoutesArePublic() throws Exception {
         // Reaching the service (400 "Unable to reset password") proves security let the request through without a token.
-        ApiResponse response = postPublic("/reset-password/key",
+        ApiResponse response = postPublic("/auth/password-reset/confirm",
                 Map.of("key", "unknown-key", "newPassword", "New1!", "confirmNewPassword", "New1!")).assertStatus(400);
         assertThat(response.text()).contains("Unable to reset password");
 
-        postPublic("/reset-password", Map.of("email", uniqueEmail())).assertStatus(200);
+        postPublic("/auth/password-reset", Map.of("email", uniqueEmail())).assertStatus(200);
     }
 }

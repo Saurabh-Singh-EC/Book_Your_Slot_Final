@@ -305,7 +305,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
             book(token, showtime, "A2").assertStatus(201);
             try (HeldLock ignored = HeldLock.bookingInProgress(dataSource, showtime, seatId("A1"), seatId("A2"))) {
                 Timed map = timed(() -> call(get("/api/v1/showtimes/" + showtime.id() + "/seats")));
-                Timed mine = timed(() -> getAs(token, ""));
+                Timed mine = timed(() -> getAs(token, "/bookings"));
 
                 assertThat(map.response().status()).isEqualTo(200);
                 assertThat(mine.response().status()).isEqualTo(200);
@@ -696,11 +696,11 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
     private ApiResponse book(String token, ShowtimeResponseDTO show, String... labels) throws Exception {
         List<Long> ids = Arrays.stream(labels).map(this::seatId).toList();
-        return postAs(token, "/book", Map.of("showtimeId", show.id(), "seatIds", ids));
+        return postAs(token, "/bookings", Map.of("showtimeId", show.id(), "seatIds", ids));
     }
 
     private ApiResponse cancel(String token, long bookingId) throws Exception {
-        return postAs(token, "/cancel", Map.of("bookingId", bookingId));
+        return postAs(token, "/bookings/" + bookingId + "/cancel", null);
     }
 
     private ApiResponse cancelShow(ShowtimeResponseDTO show) throws Exception {

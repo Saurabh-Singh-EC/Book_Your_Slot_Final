@@ -83,11 +83,11 @@ abstract class E2ESupport {
         return anonymous().body(Map.of(
                         "firstName", "E2E", "lastName", "User", "email", email,
                         "password", password, "address", "1 Test Street"))
-                .post("/api/v1/booking/register");
+                .post("/api/v1/auth/register");
     }
 
     static Response loginResponse(String email, String password) {
-        return anonymous().body(Map.of("email", email, "password", password)).post("/api/v1/booking/login");
+        return anonymous().body(Map.of("email", email, "password", password)).post("/api/v1/auth/login");
     }
 
     static Account login(String email, String password) {
@@ -173,7 +173,7 @@ abstract class E2ESupport {
 
     static Response book(Account user, long showtimeId, List<Long> seatIds) {
         return as(user.accessToken()).body(Map.of("showtimeId", showtimeId, "seatIds", seatIds))
-                .post("/api/v1/booking/book");
+                .post("/api/v1/bookings");
     }
 
     static long bookOk(Account user, long showtimeId, List<Long> seatIds) {

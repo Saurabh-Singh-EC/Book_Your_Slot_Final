@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @ActiveProfiles("test")
 public abstract class AbstractIntegrationTest {
 
-    protected static final String BASE = "/api/v1/booking";
+    protected static final String BASE = "/api/v1";
     protected static final String PASSWORD = "Passw0rd!";
 
     // Pinned LTS image so test runs are reproducible. Started once, stopped by Testcontainers at JVM exit.
@@ -97,12 +97,12 @@ public abstract class AbstractIntegrationTest {
     }
 
     protected ApiResponse register(String email) throws Exception {
-        return postPublic("/register", Map.of(
+        return postPublic("/auth/register", Map.of(
                 "firstName", "Test", "lastName", "User", "email", email, "password", PASSWORD, "address", "1 Test Street"));
     }
 
     protected ApiResponse login(String email, String password) throws Exception {
-        return postPublic("/login", Map.of("email", email, "password", password));
+        return postPublic("/auth/login", Map.of("email", email, "password", password));
     }
 
     protected String registerAndLogin(String email) throws Exception {

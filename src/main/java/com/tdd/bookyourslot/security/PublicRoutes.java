@@ -27,12 +27,12 @@ public final class PublicRoutes {
     private static final PathMatcher PATH_MATCHER = new AntPathMatcher();
 
     public static final List<Route> ROUTES = List.of(
-            new Route(null, "/api/v1/booking/register"),
-            new Route(null, "/api/v1/booking/login"),
-            new Route(HttpMethod.POST, "/api/v1/booking/refresh-token"),
-            new Route(null, "/api/v1/booking/reset-password"),
-            new Route(null, "/api/v1/booking/verify/password/**"),
-            new Route(null, "/api/v1/booking/reset-password/key"),
+            new Route(null, "/api/v1/auth/register"),
+            new Route(null, "/api/v1/auth/login"),
+            new Route(HttpMethod.POST, "/api/v1/auth/refresh-token"),
+            new Route(null, "/api/v1/auth/password-reset"),
+            new Route(HttpMethod.GET, "/api/v1/auth/password-reset/*"),
+            new Route(null, "/api/v1/auth/password-reset/confirm"),
             new Route(null, "/error"),
             new Route(HttpMethod.GET, "/actuator/health"),
             new Route(HttpMethod.GET, "/actuator/health/*"),

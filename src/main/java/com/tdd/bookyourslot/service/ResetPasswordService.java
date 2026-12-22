@@ -22,7 +22,7 @@ import java.util.UUID;
 public class ResetPasswordService {
 
     static final Duration LINK_VALIDITY = Duration.ofMinutes(30);
-    private static final String VERIFY_PATH = "api/v1/booking/verify/password/";
+    private static final String VERIFY_PATH = "api/v1/auth/password-reset/";
 
     private final ResetPasswordRepository resetPasswordRepository;
     private final Clock clock;
