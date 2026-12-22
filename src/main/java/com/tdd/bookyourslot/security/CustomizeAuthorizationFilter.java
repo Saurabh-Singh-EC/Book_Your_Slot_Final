@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.StringUtils;
+import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -51,7 +52,7 @@ public class CustomizeAuthorizationFilter extends OncePerRequestFilter {
             // or one issued before the password changed.
             SecurityContextHolder.clearContext();
             log.debug("Rejected request to {}: {}", request.getRequestURI(), e.getMessage());
-            errorResponseWriter.writeUnauthorized(response, e.getMessage());
+            errorResponseWriter.writeUnauthorized(response, clientMessage(e));
             return;
         } catch (Exception e) {
             // Unexpected failure while authenticating (e.g. database unavailable): not the client's fault.
@@ -64,6 +65,13 @@ public class CustomizeAuthorizationFilter extends OncePerRequestFilter {
         } catch (Exception e) {
             errorResponseWriter.processError(response, e);
         }
+    }
+
+    /** Our own messages say what to do; any other reason (the JWT library's wording) stays in the log. */
+    private static String clientMessage(Exception exception) {
+        return exception instanceof IllegalArgumentException || exception instanceof CredentialsExpiredException
+                ? exception.getMessage()
+                : TokenProvider.INVALID_TOKEN_MESSAGE;
     }
 
     private void authenticate(HttpServletRequest request) {

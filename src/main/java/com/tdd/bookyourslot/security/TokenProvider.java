@@ -41,7 +41,7 @@ public class TokenProvider {
     // HS512 needs a key of at least 512 bits (RFC 7518 §3.2).
     private static final int MIN_SECRET_BYTES = 64;
     static final String PASSWORD_CHANGED_MESSAGE = "Your password was changed. Please log in again.";
-    static final String INVALID_REFRESH_TOKEN_MESSAGE = "Your session has expired or is not valid. Please log in again.";
+    static final String INVALID_TOKEN_MESSAGE = "Your session has expired or is not valid. Please log in again.";
 
     private final String secret;
     private final UserDetailsServiceImpl userDetailsService;
@@ -115,7 +115,7 @@ public class TokenProvider {
             }
             return currentUser(token);
         } catch (JWTVerificationException | UsernameNotFoundException e) {
-            throw ApiException.unauthorized(INVALID_REFRESH_TOKEN_MESSAGE);
+            throw ApiException.unauthorized(INVALID_TOKEN_MESSAGE);
         } catch (CredentialsExpiredException e) {
             throw ApiException.unauthorized(PASSWORD_CHANGED_MESSAGE);
         }

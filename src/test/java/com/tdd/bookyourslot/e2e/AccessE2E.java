@@ -31,7 +31,9 @@ class AccessE2E extends E2ESupport {
         String token = newUser().accessToken();
         String forged = token.substring(0, token.lastIndexOf('.') + 1) + "Zm9yZ2Vk";
 
-        as(forged).get("/api/v1/bookings").then().statusCode(401);
+        // The library's reason (it names the signing algorithm) must not reach the client.
+        as(forged).get("/api/v1/bookings").then().statusCode(401)
+                .body("detail", equalTo("Your session has expired or is not valid. Please log in again."));
     }
 
     @Test

@@ -120,6 +120,9 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     @Nested
     class RejectedTokensGet401 {
 
+        // One message for every invalid token: the JWT library's reason (format, signature, expiry) stays in the log.
+        private static final String INVALID_TOKEN = "Your session has expired or is not valid. Please log in again.";
+
         @Test
         void missingToken() throws Exception {
             ApiResponse response = getAs(null, "/users/me").assertStatus(401);
@@ -136,7 +139,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
         @Test
         void malformedToken() throws Exception {
-            getAs("not-a-jwt", "/users/me").assertStatus(401);
+            assertThat(getAs("not-a-jwt", "/users/me").assertStatus(401).text()).isEqualTo(INVALID_TOKEN);
         }
 
         @Test
@@ -146,7 +149,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
             // Signed with the literal value the app used by mistake before the @Value fix.
             String forged = accessToken(email, Instant.now().plusSeconds(600), "&{jwt.secret}");
 
-            getAs(forged, "/users/me").assertStatus(401);
+            assertThat(getAs(forged, "/users/me").assertStatus(401).text()).isEqualTo(INVALID_TOKEN);
         }
 
         @Test
@@ -154,7 +157,8 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
             String email = uniqueEmail();
             register(email).assertStatus(201);
 
-            getAs(accessToken(email, Instant.now().minusSeconds(60), jwtSecret), "/users/me").assertStatus(401);
+            assertThat(getAs(accessToken(email, Instant.now().minusSeconds(60), jwtSecret), "/users/me").assertStatus(401).text())
+                    .isEqualTo(INVALID_TOKEN);
         }
 
         @Test
@@ -163,12 +167,13 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
             register(email).assertStatus(201);
             String refreshToken = login(email, PASSWORD).json().at("/data/refresh_token").asString();
 
-            assertThat(getAs(refreshToken, "/users/me").assertStatus(401).text()).contains("Use an access token");
+            assertThat(getAs(refreshToken, "/users/me").assertStatus(401).text()).isEqualTo(INVALID_TOKEN);
         }
 
         @Test
         void validTokenForAUserThatDoesNotExist() throws Exception {
-            getAs(accessToken(uniqueEmail(), Instant.now().plusSeconds(600), jwtSecret), "/users/me").assertStatus(401);
+            assertThat(getAs(accessToken(uniqueEmail(), Instant.now().plusSeconds(600), jwtSecret), "/users/me").assertStatus(401).text())
+                    .isEqualTo(INVALID_TOKEN);
         }
 
         @Test
