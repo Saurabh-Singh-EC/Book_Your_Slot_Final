@@ -17,7 +17,8 @@ class AccessE2E extends E2ESupport {
     void aMissingTokenGets401WithTheBearerChallenge() {
         anonymous().get("/api/v1/bookings").then().statusCode(401)
                 .header("WWW-Authenticate", "Bearer")
-                .body("statusCode", equalTo(401));
+                .contentType("application/problem+json")
+                .body("status", equalTo(401));
     }
 
     @Test
@@ -38,7 +39,7 @@ class AccessE2E extends E2ESupport {
         String token = newUser().accessToken();
 
         as(token).get("/api/v1/admin/screens").then().statusCode(403)
-                .body("reason", equalTo("You don't have enough permission."));
+                .body("detail", equalTo("You don't have enough permission."));
         as(token).body(Map.of("title", unique("Not allowed"), "durationMinutes", 90))
                 .post("/api/v1/admin/movies").then().statusCode(403);
     }
@@ -49,9 +50,10 @@ class AccessE2E extends E2ESupport {
     }
 
     @Test
-    void anUnknownRouteGetsAJson404() {
+    void anUnknownRouteGetsAProblem404() {
         as(newUser().accessToken()).get("/api/v1/no-such-route").then().statusCode(404)
-                .body("statusCode", equalTo(404))
-                .body("reason", equalTo("The requested resource was not found."));
+                .contentType("application/problem+json")
+                .body("status", equalTo(404))
+                .body("detail", equalTo("The requested resource was not found."));
     }
 }

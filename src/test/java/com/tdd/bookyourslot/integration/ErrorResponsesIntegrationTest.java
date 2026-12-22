@@ -92,7 +92,7 @@ class ErrorResponsesIntegrationTest extends AbstractIntegrationTest {
         assertThat(badRequest.text()).isEqualTo("Bad Request.");
         assertThat(direct.text()).isEqualTo("The requested resource was not found.");
         for (ApiResponse response : List.of(serverError, badRequest, direct)) {
-            assertThat(response.json().path("statusCode").asInt()).isEqualTo(response.status());
+            assertThat(response.json().path("status").asInt()).isEqualTo(response.status());
         }
     }
 

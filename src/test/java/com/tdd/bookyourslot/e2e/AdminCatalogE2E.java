@@ -44,7 +44,7 @@ class AdminCatalogE2E extends E2ESupport {
     void refusesAnInvalidMovie() {
         asAdmin().body(Map.of("title", unique("E2E Bad Movie"), "durationMinutes", 0))
                 .post("/api/v1/admin/movies").then().statusCode(400)
-                .body("reason", equalTo("Duration must be at least 1 minute"));
+                .body("detail", equalTo("Duration must be at least 1 minute"));
     }
 
     @Test

@@ -1,19 +1,17 @@
 package com.tdd.bookyourslot.controller;
 
-import com.tdd.bookyourslot.dto.HttpResponse;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import static java.time.LocalDateTime.now;
 
 /**
- * Answers errors that happen outside Spring MVC (the servlet container forwards them to /error), with the
- * same JSON body as every other error and the real status code. Replaces Spring Boot's default error page.
+ * Answers errors that happen outside Spring MVC (the servlet container forwards them to /error) as an RFC 9457
+ * problem like every other error, with the real status code. Replaces Spring Boot's default error page.
  */
 @RestController
 public class ApiErrorController implements ErrorController {
@@ -22,17 +20,12 @@ public class ApiErrorController implements ErrorController {
     static final String GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
 
     @RequestMapping("/error")
-    public ResponseEntity<HttpResponse> error(HttpServletRequest request) {
+    public ProblemDetail error(HttpServletRequest request) {
         HttpStatus status = statusOf(request);
-        String reason = status == HttpStatus.NOT_FOUND ? NOT_FOUND_MESSAGE
+        String detail = status == HttpStatus.NOT_FOUND ? NOT_FOUND_MESSAGE
                 : status.is5xxServerError() ? GENERIC_ERROR_MESSAGE
                 : status.getReasonPhrase() + ".";
-        return ResponseEntity.status(status).body(HttpResponse.builder()
-                .timeStamp(now().toString())
-                .httpStatus(status)
-                .statusCode(status.value())
-                .reason(reason)
-                .build());
+        return ProblemDetail.forStatusAndDetail(status, detail);
     }
 
     /** The status of the forwarded error; 404 when /error is requested directly. */

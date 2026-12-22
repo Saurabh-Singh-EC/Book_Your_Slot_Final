@@ -136,7 +136,7 @@ public abstract class AbstractIntegrationTest {
 
         public String text() {
             if (json == null) return "";
-            return json.hasNonNull("reason") ? json.get("reason").asString() : json.path("message").asString();
+            return json.hasNonNull("detail") ? json.get("detail").asString() : json.path("message").asString();
         }
     }
 }

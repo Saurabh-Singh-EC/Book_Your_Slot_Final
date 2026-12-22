@@ -81,7 +81,7 @@ class ShowCancellationE2E extends E2ESupport {
         JsonPath movie = anonymous().get("/api/v1/movies/{id}", movieId).then().statusCode(200).extract().jsonPath();
         assertThat(longs(movie.getList("data.showtimes.id"))).doesNotContain(show);
         book(newUser(), show, seats.subList(0, 1)).then().statusCode(400)
-                .body("reason", equalTo("This show has been cancelled. Booking is closed."));
+                .body("detail", equalTo("This show has been cancelled. Booking is closed."));
     }
 
     @Test

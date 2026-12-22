@@ -111,7 +111,7 @@ class DatabaseUnavailableIntegrationTest {
     private void assertUnavailable(MockHttpServletRequestBuilder request) throws Exception {
         Response response = call(request);
         assertThat(response.status()).as(response.json().toString()).isEqualTo(503);
-        assertThat(response.json().get("reason").asString()).isEqualTo(UNAVAILABLE);
+        assertThat(response.json().get("detail").asString()).isEqualTo(UNAVAILABLE);
     }
 
     private MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, Object body) {

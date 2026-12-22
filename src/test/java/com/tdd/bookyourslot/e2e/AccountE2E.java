@@ -32,21 +32,21 @@ class AccountE2E extends E2ESupport {
         register(email, PASSWORD).then().statusCode(201);
 
         register(email, PASSWORD).then().statusCode(409)
-                .body("reason", equalTo("Email already used. Please use a new email and try again."));
+                .body("detail", equalTo("Email already used. Please use a new email and try again."));
     }
 
     @Test
     void refusesAnInvalidEmail() {
         register("not-an-email", PASSWORD).then().statusCode(400)
-                .body("reason", equalTo("Invalid email. Please enter a valid email address"));
+                .body("detail", equalTo("Invalid email. Please enter a valid email address"));
     }
 
     @Test
     void answersAWrongPasswordAndAnUnknownEmailTheSameWay() {
         Account user = newUser();
 
-        String wrongPassword = loginResponse(user.email(), "wrong-password").then().statusCode(400).extract().path("reason");
-        String unknownEmail = loginResponse(newEmail(), PASSWORD).then().statusCode(400).extract().path("reason");
+        String wrongPassword = loginResponse(user.email(), "wrong-password").then().statusCode(400).extract().path("detail");
+        String unknownEmail = loginResponse(newEmail(), PASSWORD).then().statusCode(400).extract().path("detail");
 
         assertThat(wrongPassword).isEqualTo(unknownEmail);
     }
@@ -116,7 +116,7 @@ class AccountE2E extends E2ESupport {
 
         as(user.accessToken()).body(Map.of("oldPassword", "wrong", "newPassword", "Another-1", "confirmNewPassword", "Another-1"))
                 .post(CHANGE_PASSWORD).then().statusCode(400)
-                .body("reason", equalTo("The old password is incorrect. Please try again."));
+                .body("detail", equalTo("The old password is incorrect. Please try again."));
     }
 
     @Test
@@ -125,6 +125,6 @@ class AccountE2E extends E2ESupport {
 
         as(user.accessToken()).body(Map.of("oldPassword", PASSWORD, "newPassword", "Another-1", "confirmNewPassword", "Another-2"))
                 .post(CHANGE_PASSWORD).then().statusCode(400)
-                .body("reason", equalTo("The new password and confirmation password do not match. Please try again."));
+                .body("detail", equalTo("The new password and confirmation password do not match. Please try again."));
     }
 }

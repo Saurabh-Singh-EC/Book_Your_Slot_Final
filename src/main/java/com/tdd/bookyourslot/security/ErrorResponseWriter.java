@@ -1,26 +1,25 @@
 package com.tdd.bookyourslot.security;
 
 import com.auth0.jwt.exceptions.JWTVerificationException;
-import com.tdd.bookyourslot.dto.HttpResponse;
 import com.tdd.bookyourslot.exception.DatabaseUnavailable;
 import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-import static java.time.LocalDateTime.now;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
-import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
+import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 
-/** Writes errors from security filters and handlers (outside Spring MVC) with the app's JSON mapper, like every other error. */
+/** Writes errors from security filters and handlers (outside Spring MVC) as RFC 9457 problems, like every other error. */
 @Component
 @Slf4j
 public class ErrorResponseWriter {
@@ -49,22 +48,17 @@ public class ErrorResponseWriter {
     }
 
     /** The WWW-Authenticate header tells the client which scheme is expected (RFC 6750). */
-    public void writeUnauthorized(HttpServletResponse response, String message) {
+    public void writeUnauthorized(HttpServletResponse response, String detail) {
         response.setHeader("WWW-Authenticate", "Bearer");
-        writeError(response, UNAUTHORIZED, message);
+        writeError(response, UNAUTHORIZED, detail);
     }
 
-    public void writeError(HttpServletResponse response, HttpStatus status, String reason) {
-        HttpResponse body = HttpResponse.builder()
-                .timeStamp(now().toString())
-                .reason(reason)
-                .statusCode(status.value())
-                .httpStatus(status)
-                .build();
-        response.setContentType(APPLICATION_JSON_VALUE);
+    public void writeError(HttpServletResponse response, HttpStatus status, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        response.setContentType(APPLICATION_PROBLEM_JSON_VALUE);
         response.setStatus(status.value());
         try {
-            jsonMapper.writeValue(response.getOutputStream(), body);
+            jsonMapper.writeValue(response.getOutputStream(), problem);
         } catch (IOException e) {
             log.error("Could not write the error response", e);
         }

@@ -73,8 +73,8 @@ class BrowseE2E extends E2ESupport {
     @Test
     void anUnknownMovieOrShowIs404() {
         anonymous().get("/api/v1/movies/{id}", Long.MAX_VALUE).then().statusCode(404)
-                .body("reason", equalTo("Movie not found."));
+                .body("detail", equalTo("Movie not found."));
         anonymous().get("/api/v1/showtimes/{id}/seats", Long.MAX_VALUE).then().statusCode(404)
-                .body("reason", equalTo("Showtime not found."));
+                .body("detail", equalTo("Showtime not found."));
     }
 }

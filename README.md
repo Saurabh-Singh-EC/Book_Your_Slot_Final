@@ -157,17 +157,19 @@ All responses use the same JSON envelope. A success has `message` and `data`:
 }
 ```
 
-An error has `reason` instead, a message meant for the user:
+An error is a standard RFC 9457 problem (`Content-Type: application/problem+json`); `detail` is a message meant for
+the user:
 
 ```json
 {
-  "timeStamp": "2030-01-15T10:00:00.000",
-  "statusCode": 409,
-  "httpStatus": "CONFLICT",
-  "reason": "Seat A2 is already booked. Please choose other seats."
+  "title": "Conflict",
+  "status": 409,
+  "detail": "Seat A2 is already booked. Please choose other seats."
 }
 ```
 
+A validation error also lists each field, so a form can show the message next to it:
+`"errors": [{"field": "email", "message": "Invalid email. Please enter a valid email address"}]`.
 Errors never contain stack traces or database details. When the database cannot be reached the answer is 503
 ("temporarily unavailable, try again shortly"), not 500: the request can succeed later.
 

@@ -64,9 +64,9 @@ class BookingE2E extends E2ESupport {
         Account user = newUser();
 
         book(user, show, List.of(seats.get(0), seats.get(0))).then().statusCode(400)
-                .body("reason", equalTo("Each seat can only be selected once."));
+                .body("detail", equalTo("Each seat can only be selected once."));
         book(user, show, seats.subList(0, 11)).then().statusCode(400)
-                .body("reason", equalTo("You can book at most 10 seats at a time"));
+                .body("detail", equalTo("You can book at most 10 seats at a time"));
         long otherShow = schedule(movieId, otherScreenId, daysAhead(2, 12), "150.00");
         book(user, show, seatIds(otherShow).subList(0, 1)).then().statusCode(400);
         book(user, Long.MAX_VALUE, seats.subList(0, 1)).then().statusCode(404);
