@@ -1,0 +1,332 @@
+# CI/CD questions and answers
+
+Questions asked while setting up Kubernetes, the Helm chart, CI and the Jenkins pipelines, with short answers.
+Background and decisions: [deployment-notes.md](deployment-notes.md). How to run things: the README.
+
+---
+
+## The big picture
+
+### How does everything come together when I run the pipeline?
+
+| Who | What it is | Its job |
+|---|---|---|
+| You | — | write code, push to GitHub, click "Build" in Jenkins |
+| GitHub | where the code lives | stores every version of the code |
+| Jenkins | a program on your Mac (`localhost:8080`) | the conductor: runs the steps in order, stops at the first failure |
+| Docker Desktop | runs containers | runs everything below |
+| Build container | Linux + Java 21, temporary | compiles and tests the code |
+| Trivy | scanner, temporary container | checks the image for known vulnerabilities |
+| Local registry | container, `localhost:5001` | stores the images (the local "Artifactory") |
+| kind cluster | one container that is a whole Kubernetes | runs the app |
+| Helm | program on your Mac | turns the chart + values into Kubernetes objects and sends them to the cluster |
+| kubectl | program on your Mac | talks to the cluster: checks, Secret, tunnel, restarts |
+| MySQL | docker compose container, `localhost:3306` | the app's database, outside the cluster |
+
+Pipeline `bookyourslot` (every release): check tools and environment → build and test in a Linux Java 21
+container (227 tests, jar) → check the Helm chart (lint, kubeconform) → build the image from the tested jar, scan it
+with Trivy, push it to the registry tagged with the commit → `helm upgrade` (Kubernetes pulls the image, starts the
+new pod, waits until it is ready, removes the old one) → smoke test (port-forward, 54 e2e tests against the running
+app). A failing stage stops everything after it.
+
+Pipeline `bookyourslot-environment` (rarely): `ACTION=up` creates the cluster, registry, namespace and Secret;
+`ACTION=down` removes cluster and registry.
+
+### Do all these steps happen inside Jenkins?
+
+Jenkins **starts and watches** them; the tools do the work. Each `sh '…'` in a Jenkinsfile is an ordinary command
+(`docker build`, `helm upgrade`, `./mvnw verify`). Jenkins adds the order, stopping on failure, the Build button,
+parameters, history, logs, kept files and credentials.
+
+### Do I need to run both pipelines every time?
+
+No. Every release: only **`bookyourslot`**. Run **`bookyourslot-environment`** (`up`) the first time, after
+`down`, after changing the secret values in Jenkins credentials, or if the cluster or registry is gone. If the
+environment is missing, `bookyourslot` says so in its first stage. After a Mac or Docker restart, the cluster,
+registry, MySQL and Jenkins come back by themselves.
+
+---
+
+## The Helm chart
+
+### Why do we need an Ingress?
+
+Inside Kubernetes the Service is only reachable inside the cluster. An Ingress connects a public hostname (and
+HTTPS) to it. Local runs on your Mac need none (port-forward instead); UAT and prod do.
+
+### What is the PodDisruptionBudget, and what does "enough pods during maintenance" mean?
+
+Clusters are groups of servers (nodes) that get maintained (security patches, Kubernetes upgrades, scale-down).
+Before a node is taken down it is drained: its pods are stopped and started elsewhere. Without a rule, all copies
+of the app could stop at once. The PodDisruptionBudget (`maxUnavailable: 1`) lets maintenance stop at most one
+copy at a time, waiting for its replacement to be ready. It is standard for multi-replica production workloads; it
+does not cover unplanned failures (that is what several replicas and probes are for).
+
+### What are `_helpers.tpl` and `.helmignore`?
+
+`_helpers.tpl` defines the shared names and labels once, so every object uses the same ones (the Service finds
+the pods by their labels). `.helmignore` keeps junk files out of a packaged chart, like `.gitignore`.
+
+### Why is there no URL in `templates/configmap.yaml`? Shouldn't each environment have its own ConfigMap?
+
+The template is the form; the values files hold the answers. Each environment gets its own, filled-in ConfigMap in
+its own namespace (`values-local.yaml` → local URL, `values-prod.yaml` → prod URL). See it on a running cluster:
+`kubectl --context kind-bookyourslot -n bookyourslot-local get configmap bookyourslot -o yaml`.
+
+### Why is the Secret name in the values file?
+
+Only the **name** is there, not the passwords. The Deployment refers to the Secret by that name; the values live
+only in the cluster. Each environment runs in its own namespace, so all use the same name, `bookyourslot`.
+
+### Why `values-local.yaml` and not `values-dev.yaml`?
+
+It describes your machine (kind, port-forward, the compose MySQL via `host.docker.internal`). A shared dev
+environment in the cloud would get its own `values-dev.yaml` with a registry image, a cloud database and an Ingress.
+
+### Why do we check the Helm chart in the pipeline before deploying?
+
+The chart is code and can break (indentation, a typo in a key, a missing value, a wrong type). Without a check, a
+broken `values-prod.yaml` would only show at the prod deploy. The check renders all three environments in seconds,
+needs no cluster, and catches it right after the change. The rules (`values.schema.json`, `required` checks) live in
+the chart, so they also protect every real deploy.
+
+---
+
+## Kubernetes, kind, Helm and kubectl
+
+### Why do we need a cluster and the scripts, when docker compose already runs MySQL?
+
+Docker compose and Kubernetes are separate worlds: the cluster cannot read a compose file. Kubernetes is where the
+app runs in UAT and prod, and only there do probes, ConfigMaps, Secrets, self-healing and zero-downtime updates
+work. kind is a free practice cluster: if the chart works there, it works in the cloud with only the values changed.
+Compose stays the quick local way to run the app and provides the database.
+
+### Why is there no MySQL chart?
+
+The database stays **outside** Kubernetes: the compose MySQL locally, a managed database in the cloud (as prod
+will use anyway). Running databases inside Kubernetes properly is a specialist topic many teams avoid.
+
+### What is kind, and how is the cluster created?
+
+kind ("Kubernetes in Docker") makes a pretend server inside Docker and turns it into Kubernetes.
+`kind create cluster --config deploy/kind/cluster.yaml` downloads a ready-made image with Kubernetes inside, starts
+it as one container, starts the Kubernetes parts in it (memory, API server, scheduler, controller, kubelet), sets
+up networking, and writes the address and key into `~/.kube/config` (context `kind-bookyourslot`). In our setup
+`local-env-up.sh` runs that command when the cluster does not exist yet. `cluster.yaml` pins the name and the
+Kubernetes version.
+
+### Are Helm, kubectl or the cluster in docker compose?
+
+No. Helm, kubectl and kind are command-line programs on your Mac (Homebrew, Docker Desktop). The cluster is a
+container that kind creates directly. Compose only runs MySQL (and the app in the quick compose mode).
+
+### What is kubectl and why do we use it?
+
+Kubernetes' official command-line tool: the remote control for a cluster. We use it to look (`get pods`, `logs`,
+`describe`) and for small actions outside the chart: the namespace, the Secret, port-forward, restarts.
+
+### What is Helm, and how does `helm upgrade` get the app into the cluster?
+
+Helm is a program on your Mac (not a server). `helm upgrade --install`: reads the chart, merges `values.yaml`,
+`values-<env>.yaml` and `--set` values, checks them against the schema, fills the templates into plain Kubernetes
+YAML, connects to the API server via `~/.kube/config`, creates or updates the objects, stores a new revision (for
+history and `helm rollback`), and with `--wait` waits until the new pod is ready. Kubernetes then does the actual
+work of starting the pod and switching traffic.
+
+### How do Helm and kubectl talk to the cluster?
+
+Over HTTPS to the cluster's API server, which kind publishes on your Mac at `127.0.0.1:<port>`. The address and the
+certificates are in `~/.kube/config` under the context `kind-bookyourslot`. Jenkins runs as your user, so it uses
+the same file.
+
+### What happens if Helm or kubectl are not installed?
+
+The commands fail ("command not found"). The scripts and pipelines check first and stop with a clear message.
+Jenkins must also *find* them (the `PATH+EXTRA` setting). Steps that do not need the cluster can run the tools as
+containers instead (we do that for kubeconform and Trivy).
+
+### Do the registry, Jenkins, MySQL and the cluster have to be on one Docker network?
+
+Only the **registry and the kind cluster**. Jenkins runs on your Mac and reaches everything through `localhost`
+ports; the app reaches MySQL through `host.docker.internal:3306`. The cluster pulls images from inside its own
+container, where `localhost` means the container itself, so the registry joins the `kind` network and the node is
+told "`localhost:5001` really means `kind-registry:5000`".
+
+### Are the passwords in the cluster? Does Helm put them into the Deployment?
+
+The environment script stores them in the cluster as the Secret `bookyourslot`. Helm only writes the Secret's
+**name** into the Deployment (`envFrom: secretRef: bookyourslot`). When the pod starts, Kubernetes fetches the Secret
+and sets `DB_PASSWORD` and `JWT_SECRET` as environment variables in the container; Spring fills
+`${DB_PASSWORD}` and `${JWT_SECRET}` from them. The values never pass through Helm, its history or git, so the
+Secret must exist before the deploy (the pipeline checks).
+
+---
+
+## The scripts
+
+### Why do we need `.sh` files at all? Are there other ways?
+
+They write the setup down once. Alternatives: commands in the README, a Makefile, ctlptl (a tool for kind + local
+registry), Terraform (the industry standard for creating environments, and what the cloud would use), or a Jenkins
+job. We chose a simple script for the local environment, run by a Jenkins job.
+
+### Why was `local-up.sh` split?
+
+It mixed two jobs: preparing the environment (once) and building and deploying the app (every release, the
+pipeline's job). Now `local-env-up.sh` / `local-env-down.sh` only manage the environment, and building and deploying
+happen only in the `Jenkinsfile`, as separate stages.
+
+### Who runs the environment script?
+
+The Jenkins job `bookyourslot-environment`, so the secrets come from Jenkins' credential store instead of `.env`
+(Jenkins works on its own copy of the repository, which has no `.env`). You can also run it by hand; it then reads
+`.env`.
+
+### What does `local-env-up.sh` do, line by line?
+
+1. `set -euo pipefail`: stop at the first failed command, unset variable or failed pipe.
+2. Go to the project root, define the names (cluster, context, namespace, registry, port, registry image).
+3. Check `docker`, `kind`, `kubectl` are installed.
+4. Get `DB_PASSWORD` and `JWT_SECRET` from the environment (Jenkins), or else from `.env`; stop if empty.
+5. Registry: if `kind-registry` is not running, start it, or create it (`registry:3.1.4`, `localhost:5001`,
+   restarts with Docker).
+6. Cluster: if `bookyourslot` does not exist, remember your kubectl default, `kind create cluster`, restore the default.
+7. Inside the node, write the note that `localhost:5001` means `kind-registry:5000`; attach the registry to the
+   `kind` network; store the standard "local registry" ConfigMap.
+8. Create the namespace and the Secret, or update them if they exist (`--dry-run=client -o yaml | kubectl apply`).
+9. Print "Local environment ready".
+
+Every step checks first and only creates what is missing; every kubectl call names the kind context.
+
+### Will a real CI/CD pipeline run these scripts?
+
+Not the local ones: a cloud pipeline pushes to a real registry, takes secrets from a vault and has approvals. What
+local runs and pipelines share is the Maven build and tests, the Dockerfile, the Helm chart and the values files.
+
+---
+
+## Jenkins
+
+### Can Jenkins on my Mac do CI and CD? Will it start its own Ubuntu?
+
+Yes, both. It runs steps directly on your Mac unless told otherwise, so build and test run inside a fresh Linux
+Java 21 container (`deploy/jenkins/maven-in-container.sh`): Linux like the servers (a Linux-only bug was caught this
+way), Java 21 (Jenkins only sees the Mac's default Java 17), clean on every run. Deploy steps run on the Mac because
+they need the kind cluster.
+
+### Does Jenkins have a registry to store images?
+
+No; Jenkins runs steps and can keep files (the jar, test reports). Images go to the local registry container, which
+behaves like Artifactory or ghcr.io (push, then pull by name and tag); switching later changes one address.
+
+### Can the pipeline be started manually instead of on every commit?
+
+Yes: the jobs have no build triggers, so they run only on "Build Now" / "Build with Parameters".
+
+### What is `maven-in-container.sh` for?
+
+It runs `./mvnw` in the Linux Java 21 container with the Maven cache and Testcontainers access to Docker. It is used
+by the build and smoke-test stages, so those settings exist once. (The Docker Pipeline plugin is the
+Jenkins-native alternative, but it needs a new plugin and does not fit the smoke-test stage.)
+
+### Which Java runs what?
+
+Jenkins' own Java 21 (Homebrew) runs only Jenkins. The build container's JDK 21 compiles and tests the code and runs
+the e2e tests. The app image's JRE 21 (from the Dockerfile) runs the app in the cluster.
+
+### Why two pipelines, and why `environment.Jenkinsfile`?
+
+Each Jenkins job reads one pipeline file. Two jobs with different purposes: `Jenkinsfile` releases the app often;
+`deploy/jenkins/environment.Jenkinsfile` creates or removes the environment rarely, with the secrets from Jenkins
+credentials. Keeping them apart means a release cannot change the infrastructure, like the infrastructure and
+application pipelines in companies.
+
+### Do the two pipelines need YAML files?
+
+No. Jenkins pipelines are Jenkinsfiles (Jenkins' pipeline language, based on Groovy). GitHub Actions' `ci.yml` was
+removed when Jenkins took over.
+
+### Jenkins asks for a username and password.
+
+That is your own Jenkins login (username `saurabhsingh`). Passwords are stored only as hashes. If forgotten,
+Jenkins' documented recovery: stop Jenkins, back up `~/.jenkins/config.xml`, set `useSecurity` to `false`, start
+Jenkins, set a new password and turn security back on in Manage Jenkins.
+
+### How do I create a pipeline job?
+
+New Item → name → Pipeline → OK. Under *Pipeline*: Definition *Pipeline script from SCM*, SCM *Git*, the repository
+URL, branch `*/main`, Script Path (`Jenkinsfile` or `deploy/jenkins/environment.Jenkinsfile`). No build triggers.
+The first "Build Now" reads the Jenkinsfile; afterwards the button is "Build with Parameters".
+
+### Do I start MySQL myself?
+
+Yes, once, from the project folder: `docker compose up -d mysql` (only the `mysql` service; the compose `app`
+service stays off). It then comes back by itself after a Mac or Docker restart (`restart: unless-stopped`); it stays
+stopped only if you stop it yourself. The app pod cannot start without it: it restarts in a loop (CrashLoopBackOff)
+until MySQL is back. This happened once, before the restart setting was added.
+
+---
+
+## The earlier GitHub Actions CI (replaced by Jenkins)
+
+### How did GitHub know to start the pipeline?
+
+GitHub Actions reads `.github/workflows/*.yml` on every push; the `on:` section (push to `main`, pull requests)
+decides whether a run starts. Each job ran on a fresh GitHub machine, in the order the file defined.
+
+### What were the long characters in `uses: docker/build-push-action@c3c9e26…`?
+
+`uses:` runs a ready-made tool published as a GitHub repository (here Docker's image-building tool). The long string
+is the exact commit of that tool's code, a fingerprint that cannot be moved (tags can, and that was exploited in
+2025). The `# v7.4.0` comment is the human-readable version. Our own commit (the image tag) was read automatically
+from `GITHUB_SHA`.
+
+### What did `checkout` and `download-artifact` do, and where was the jar used?
+
+`checkout` downloaded our code onto the fresh machine; `download-artifact` fetched the tested jar from the test job.
+`build-push-action` built from `./Dockerfile` by default, whose `COPY target/*.jar app.jar` put the jar into the image.
+
+### Did the pipeline use the Dockerfile or docker compose?
+
+The Dockerfile (and `.dockerignore`). Testcontainers started its own MySQL for the tests; compose was not used.
+
+### Why did the first CI run fail?
+
+A real Linux-only bug: Linux clocks have nanoseconds, MySQL stores microseconds, so a time returned by the API
+differed from the same time read back later. macOS clocks tick in microseconds, which hid it. Fix: the app's `Clock`
+ticks in microseconds.
+
+### What is Dependabot, and why is it not used?
+
+GitHub's robot that opens pull requests when pinned versions (actions, Maven dependencies, the Docker base image)
+have updates. Not added: the CI platform may change; Renovate works on GitHub, GitLab and Azure DevOps if needed later.
+
+---
+
+## The cloud
+
+### What would moving to the cloud involve, and which provider?
+
+Steps: an account with a budget alert; a cluster (dev and UAT as namespaces); managed MySQL (8.4); a registry;
+an ingress or gateway with a domain and HTTPS; secrets in a vault; the real values in `values-*.yaml`; CD with
+approvals before UAT and prod; logs, metrics, backups; ideally all of it as Terraform. Cheapest and simplest:
+DigitalOcean (free control plane, flat prices). Closest to an enterprise setup with Azure DevOps: Azure (AKS Free
+tier control plane, MySQL 8.4 generally available, Key Vault). AWS costs most for a small setup (control-plane fee).
+
+### Can GitHub deploy to my local Docker?
+
+GitHub's machines cannot reach a laptop. Options: a self-hosted runner on the Mac (risky with a public repository),
+Argo CD inside the cluster (pull-based GitOps), or Jenkins on the Mac, which is what we use.
+
+---
+
+## Testing endpoints
+
+### How do I test an endpoint from Postman?
+
+Open a tunnel and keep it running:
+`kubectl --context kind-bookyourslot -n bookyourslot-local port-forward svc/bookyourslot 9081:80`.
+Then call `http://localhost:9081`, e.g. `GET /api/v1/movies`. Log in with `POST /api/v1/booking/login` (the e2e
+admin: `e2e-admin@bookyourslot.local` / `E2e-admin-password1`, a test account for this local environment), copy
+`data.access_token`, and use it as a *Bearer Token* in the Authorization tab. A Postman post-response script can save
+it: `pm.environment.set("token", pm.response.json().data.access_token);`.

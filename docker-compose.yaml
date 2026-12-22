@@ -3,6 +3,8 @@ services:
     # Same version as the tests. Never "latest": it changes by itself.
     image: mysql:8.4
     container_name: mysql_db
+    # Comes back by itself after a Docker or Mac restart (the app in the local cluster needs it to start).
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in your shell or in a .env file}
       MYSQL_DATABASE: BookYourSlot

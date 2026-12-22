@@ -68,7 +68,8 @@ docker compose up -d --build
 ```
 
 The API is at **http://localhost:9080** and MySQL at `localhost:3306`. Data is kept in the `mysql_data` volume
-across restarts. Stop with `docker compose down` (add `-v` to also delete the data).
+across restarts, and MySQL starts again by itself after a Docker or Mac restart. Stop with `docker compose down`
+(add `-v` to also delete the data).
 
 MySQL is pinned to 8.4 and the app's database user is `bookyourslot`. A `mysql_data` volume created by an earlier
 version of this project does not match (it may come from a newer MySQL, which 8.4 cannot open, and MySQL creates
@@ -353,6 +354,8 @@ publish no image, and a failing scan deploys nothing. The app pipeline needs MyS
    `deploy/jenkins/environment.Jenkinsfile` (job `bookyourslot-environment`). Leave all build triggers off.
 
 Then: run `bookyourslot-environment` with `ACTION=up` once, and `bookyourslot` whenever you want to release.
+
+Questions and answers about how all of this works: [docs/cicd-faq.md](docs/cicd-faq.md).
 
 ## Deployment
 
