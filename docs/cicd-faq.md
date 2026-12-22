@@ -267,14 +267,6 @@ New Item → name → Pipeline → OK. Under *Pipeline*: Definition *Pipeline sc
 URL, branch `*/main`, Script Path (`Jenkinsfile` or `deploy/jenkins/environment.Jenkinsfile`). No build triggers.
 The first "Build Now" reads the Jenkinsfile; afterwards the button is "Build with Parameters".
 
-### Why does the app stay reachable after the pipeline finishes?
-
-The app keeps running in the cluster after every deploy; only a way in is needed. kind maps `127.0.0.1:9081` on
-your Mac to port 30081 of the cluster node (`deploy/kind/cluster.yaml`, set when the cluster is created), and locally
-the Service is a NodePort on 30081 (`values-local.yaml`). Earlier the smoke test used a `kubectl port-forward`
-tunnel, which Jenkins closed at the end of the run, so the app was running but unreachable. UAT and prod keep a
-ClusterIP Service behind their Ingress.
-
 ### Do I start MySQL myself?
 
 Yes, from the project folder: `docker compose up -d mysql` (only the `mysql` service; the compose `app` service
@@ -335,6 +327,67 @@ GitHub's machines cannot reach a laptop. Options: a self-hosted runner on the Ma
 Argo CD inside the cluster (pull-based GitOps), or Jenkins on the Mac, which is what we use.
 
 ---
+
+## Reaching the app (ports)
+
+### Which ports does a request from Postman go through?
+
+Four "doors", each passing the request on to the next:
+
+| Door | Port | Where | Set by |
+|---|---|---|---|
+| 1. Your Mac | 9081 | on your Mac, only reachable from your Mac (`127.0.0.1`) | `deploy/kind/cluster.yaml` |
+| 2. The cluster | 30081 | on the kind node container | `values-local.yaml` (NodePort) |
+| 3. The Service | 80 | inside Kubernetes: the app's fixed address | the chart (`values.yaml`) |
+| 4. The app | 8080 | in the app's container, where Spring Boot listens | the app / the Deployment |
+
+```
+Postman → localhost:9081 (Mac) → 30081 (cluster) → 80 (Service) → 8080 (pod, Spring Boot)
+```
+
+The answer travels back the same way. The Service always picks a pod that is ready, so during a deploy traffic
+moves from the old pod to the new one and `localhost:9081` keeps working.
+
+### How is the Mac's port mapped to the cluster?
+
+The cluster is a Docker container. When kind creates it, `extraPortMappings` in `deploy/kind/cluster.yaml` publishes
+the container's port 30081 on the Mac as `127.0.0.1:9081` (like `docker run -p 127.0.0.1:9081:30081`). This only
+applies when the cluster is created, which is why an older cluster had to be recreated.
+
+### How is the Service's port connected to the cluster's port?
+
+In the Service itself. Locally the chart creates:
+
+```yaml
+kind: Service
+spec:
+  type: NodePort                                   # also open a port on the cluster's node
+  selector:
+    app.kubernetes.io/name: bookyourslot           # send traffic to the app's pods
+  ports:
+    - nodePort: 30081                              # port on the node (values-local.yaml)
+      port: 80                                     # the Service's own port (values.yaml)
+      targetPort: http                             # the pod's port named "http" = 8080 (Deployment)
+```
+
+Kubernetes keeps a live list of the ready pods matching the selector. On every node, kube-proxy turns the Service
+into forwarding rules: anything arriving at the node on 30081, or at the Service on 80, goes to a ready pod on 8080.
+So 30081 and 80 are two entrances to the same Service. `kubectl --context kind-bookyourslot -n bookyourslot-local
+get service bookyourslot` shows `80:30081/TCP`. NodePorts must be in 30000-32767 (the schema checks it).
+
+### Are we using an Ingress?
+
+Not locally (`ingress.enabled: false`): the kind port mapping plus a NodePort Service is enough to reach one app from
+your own Mac. UAT and prod use a ClusterIP Service behind an Ingress, which adds a real hostname and HTTPS and needs
+an ingress or gateway controller installed in the cluster.
+
+### Why does the app stay reachable after the pipeline finishes?
+
+The app keeps running in the cluster after every deploy; only a way in is needed. kind maps `127.0.0.1:9081` on
+your Mac to port 30081 of the cluster node (`deploy/kind/cluster.yaml`, set when the cluster is created), and locally
+the Service is a NodePort on 30081 (`values-local.yaml`). Earlier the smoke test used a `kubectl port-forward`
+tunnel, which Jenkins closed at the end of the run, so the app was running but unreachable. UAT and prod keep a
+ClusterIP Service behind their Ingress.
 
 ## Testing endpoints
 
