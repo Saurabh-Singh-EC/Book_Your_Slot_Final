@@ -1,6 +1,13 @@
 package com.tdd.bookyourslot.integration;
 
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.TestInstance.Lifecycle;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -15,6 +22,7 @@ import org.testcontainers.mysql.MySQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,12 +30,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * A real database outage: this class stops its own MySQL (not the one shared by the other integration tests) and
- * expects 503 from every path that reaches the database. Getting connections again afterwards is Hikari's job.
+ * Real database outages on this class's own MySQL (not the one shared by the other integration tests): first a
+ * frozen database (paused: no answer, no refusal), then a stopped one. Every path that reaches it must answer 503.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@TestInstance(Lifecycle.PER_CLASS)
+@TestMethodOrder(OrderAnnotation.class)
 class DatabaseUnavailableIntegrationTest {
 
     private static final String BASE = "/api/v1/booking";
@@ -46,21 +56,49 @@ class DatabaseUnavailableIntegrationTest {
         registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
         registry.add("spring.datasource.username", MYSQL::getUsername);
         registry.add("spring.datasource.password", MYSQL::getPassword);
-        // Keeps the test short: each request waits this long for a connection before giving up.
+        // Short limits keep the test fast (production: 5s to connect, 30s for an answer).
         registry.add("spring.datasource.hikari.connection-timeout", () -> "2000");
+        registry.add("spring.datasource.hikari.validation-timeout", () -> "1000");
+        registry.add("spring.datasource.hikari.data-source-properties.connectTimeout", () -> "2000");
+        registry.add("spring.datasource.hikari.data-source-properties.socketTimeout", () -> "3000");
     }
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
 
-    @Test
-    void answers503WhileTheDatabaseIsDown() throws Exception {
+    private String token;
+
+    @BeforeAll
+    void registerUserWhileTheDatabaseIsUp() throws Exception {
         Map<String, String> registration = Map.of(
                 "firstName", "Out", "lastName", "Age", "email", EMAIL, "password", PASSWORD, "address", "1 Test Street");
         assertThat(call(json(post(BASE + "/register"), registration)).status()).isEqualTo(201);
-        String token = call(json(post(BASE + "/login"), Map.of("email", EMAIL, "password", PASSWORD)))
+        token = call(json(post(BASE + "/login"), Map.of("email", EMAIL, "password", PASSWORD)))
                 .json().at("/data/access_token").asString();
+    }
 
+    // A frozen database must not hang the build either: fail instead.
+    @Test
+    @Order(1)
+    @Timeout(value = 90, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void answers503WhenTheDatabaseIsFrozenAndRecoversAfterwards() throws Exception {
+        MYSQL.getDockerClient().pauseContainerCmd(MYSQL.getContainerId()).exec();
+        try {
+            long start = System.nanoTime();
+            assertUnavailable(get("/api/v1/movies"));
+            assertUnavailable(get(BASE).header("Authorization", "Bearer " + token));
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(30));
+        } finally {
+            MYSQL.getDockerClient().unpauseContainerCmd(MYSQL.getContainerId()).exec();
+        }
+
+        assertThat(call(get("/api/v1/movies")).status()).isEqualTo(200);
+        assertThat(call(get(BASE).header("Authorization", "Bearer " + token)).status()).isEqualTo(200);
+    }
+
+    @Test
+    @Order(2)
+    void answers503WhenTheDatabaseIsStopped() throws Exception {
         MYSQL.stop();
 
         assertUnavailable(get("/api/v1/movies"));

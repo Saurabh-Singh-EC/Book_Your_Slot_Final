@@ -27,6 +27,7 @@
         "DB_USERNAME": { "type": "string" },
         "DB_POOL_SIZE": { "type": "string", "pattern": "^[1-9][0-9]*$" },
         "DB_CONNECTION_TIMEOUT": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+        "DB_SOCKET_TIMEOUT": { "type": "string", "pattern": "^[1-9][0-9]*$" },
         "LOG_LEVEL": { "enum": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "OFF"] },
         "APP_LOG_LEVEL": { "enum": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "OFF"] },
         "DB_PASSWORD": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
