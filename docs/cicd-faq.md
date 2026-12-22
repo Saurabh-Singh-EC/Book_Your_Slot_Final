@@ -41,9 +41,18 @@ parameters, history, logs, kept files and credentials.
 ### Do I need to run both pipelines every time?
 
 No. Every release: only **`bookyourslot`**. Run **`bookyourslot-environment`** (`up`) the first time, after
-`down`, after changing the secret values in Jenkins credentials, or if the cluster or registry is gone. If the
-environment is missing, `bookyourslot` says so in its first stage. After a Mac or Docker restart, the cluster,
-registry, MySQL and Jenkins come back by themselves.
+`down`, after changing the secret values in Jenkins credentials, after a Mac or Docker restart, or if the cluster
+or registry is gone. If the environment is missing or stopped, `bookyourslot` says so in its first stage.
+
+### What do I do after a Mac or Docker restart?
+
+No container restarts by itself (on purpose), so MySQL, the registry and the kind cluster stay stopped:
+
+1. `docker compose up -d mysql` (from the project folder);
+2. Jenkins `bookyourslot-environment` with `ACTION=up`: starts the registry and the cluster again (nothing is
+   lost); the app inside the cluster starts with them and becomes ready.
+
+Jenkins itself is a Homebrew service and does start at login.
 
 ---
 
@@ -260,10 +269,9 @@ The first "Build Now" reads the Jenkinsfile; afterwards the button is "Build wit
 
 ### Do I start MySQL myself?
 
-Yes, once, from the project folder: `docker compose up -d mysql` (only the `mysql` service; the compose `app`
-service stays off). It then comes back by itself after a Mac or Docker restart (`restart: unless-stopped`); it stays
-stopped only if you stop it yourself. The app pod cannot start without it: it restarts in a loop (CrashLoopBackOff)
-until MySQL is back. This happened once, before the restart setting was added.
+Yes, from the project folder: `docker compose up -d mysql` (only the `mysql` service; the compose `app` service
+stays off). No container restarts by itself, so run it again after a Mac or Docker restart. The app pod cannot
+start without MySQL: it restarts in a loop (CrashLoopBackOff) until MySQL is back.
 
 ---
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Creates the local environment the app pipeline deploys into: a kind cluster, a local image registry
 # (localhost:5001) the cluster can pull from, the namespace and the bookyourslot Secret.
-# It does not build or deploy the app. Safe to run again: it only creates what is missing.
+# It does not build or deploy the app. Safe to run again: it only creates or starts what is missing or stopped.
+# Nothing restarts by itself: after a Docker or Mac restart, run this again.
 #
 # Secret values: DB_PASSWORD and JWT_SECRET from the environment (Jenkins credentials); when they are not set,
 # from .env (DB_PASSWORD = MYSQL_PASSWORD), for running it by hand.
@@ -33,7 +34,7 @@ if [ "$(docker inspect -f '{{.State.Running}}' "$REGISTRY" 2>/dev/null || true)"
   if docker inspect "$REGISTRY" >/dev/null 2>&1; then
     docker start "$REGISTRY" >/dev/null
   else
-    docker run -d --restart=always -p "127.0.0.1:$REGISTRY_PORT:5000" --network bridge --name "$REGISTRY" \
+    docker run -d -p "127.0.0.1:$REGISTRY_PORT:5000" --network bridge --name "$REGISTRY" \
       "$REGISTRY_IMAGE" >/dev/null
   fi
 fi
@@ -45,6 +46,15 @@ if ! kind get clusters | grep -qx "$CLUSTER"; then
   kind create cluster --config deploy/kind/cluster.yaml
   if [ -n "$previous" ]; then kubectl config use-context "$previous" >/dev/null; fi
 fi
+# kind lets its node restart by itself; turn that off, and start a node that is stopped (e.g. after a restart).
+for node in $(kind get nodes --name "$CLUSTER"); do
+  docker update --restart=no "$node" >/dev/null
+  [ "$(docker inspect -f '{{.State.Running}}' "$node")" = true ] || docker start "$node" >/dev/null
+done
+i=0
+until kubectl --context "$CONTEXT" get --raw /readyz >/dev/null 2>&1; do
+  i=$((i + 1)); [ "$i" -lt 60 ] || fail "The cluster did not become ready."; sleep 2
+done
 
 # 3. Inside the node, localhost:5001 is the node itself: pull those images from the registry container instead.
 #    (kind's documented local-registry setup: https://kind.sigs.k8s.io/docs/user/local-registry/)

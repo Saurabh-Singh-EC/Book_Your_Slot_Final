@@ -32,6 +32,7 @@ pipeline {
                     done
                     missing="Run the bookyourslot-environment job (ACTION=up) first."
                     kind get clusters | grep -qx bookyourslot || { echo "No kind cluster. $missing"; exit 1; }
+                    kubectl --context "$CONTEXT" get --raw /readyz >/dev/null 2>&1 || { echo "The kind cluster is not running. $missing"; exit 1; }
                     curl -sf -o /dev/null "http://$REGISTRY/v2/" || { echo "No registry on $REGISTRY. $missing"; exit 1; }
                     kubectl --context "$CONTEXT" -n "$NAMESPACE" get secret bookyourslot >/dev/null || { echo "No Secret. $missing"; exit 1; }
                     nc -z localhost 3306 || { echo "MySQL is not reachable on localhost:3306: run 'docker compose up -d mysql'."; exit 1; }
