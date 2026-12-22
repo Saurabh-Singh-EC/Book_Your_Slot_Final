@@ -38,11 +38,26 @@ Jenkins **starts and watches** them; the tools do the work. Each `sh '…'` in a
 (`docker build`, `helm upgrade`, `./mvnw verify`). Jenkins adds the order, stopping on failure, the Build button,
 parameters, history, logs, kept files and credentials.
 
+### What is my routine?
+
+- **Every change:** commit and push → Jenkins **`bookyourslot`** → Build Now → test at `http://localhost:9081`.
+- **After a Mac or Docker restart:** `docker compose up -d mysql` → **`bookyourslot-environment`** (`ACTION=up`).
+  The app comes back by itself with the cluster; run `bookyourslot` only to deploy something new.
+
 ### Do I need to run both pipelines every time?
 
-No. Every release: only **`bookyourslot`**. Run **`bookyourslot-environment`** (`up`) the first time, after
-`down`, after changing the secret values in Jenkins credentials, after a Mac or Docker restart, or if the cluster
-or registry is gone. If the environment is missing or stopped, `bookyourslot` says so in its first stage.
+No. The environment stays up between releases, so every release needs only **`bookyourslot`**.
+
+| Situation | Run `bookyourslot-environment` (`up`) first? |
+|---|---|
+| A normal commit to deploy | no |
+| The first time, or after `ACTION=down` | yes |
+| After a Mac or Docker restart | yes (start MySQL before it) |
+| After changing the secret values in Jenkins credentials | yes |
+| The cluster or registry is gone | yes |
+
+If unsure, just run `bookyourslot`: its first stage checks the environment and, if something is missing or
+stopped, stops at once and says what to run.
 
 ### What do I do after a Mac or Docker restart?
 
@@ -374,6 +389,12 @@ Kubernetes keeps a live list of the ready pods matching the selector. On every n
 into forwarding rules: anything arriving at the node on 30081, or at the Service on 80, goes to a ready pod on 8080.
 So 30081 and 80 are two entrances to the same Service. `kubectl --context kind-bookyourslot -n bookyourslot-local
 get service bookyourslot` shows `80:30081/TCP`. NodePorts must be in 30000-32767 (the schema checks it).
+
+### Can other computers reach the app?
+
+No. Port 9081 listens only on `127.0.0.1`, so only your own Mac (Postman, a browser, curl) can call it. That is on
+purpose: a private local environment with test accounts and no HTTPS. Reaching the app from other machines or the
+internet is what a cloud dev, UAT or prod environment (Ingress, real hostname, HTTPS) is for.
 
 ### Are we using an Ingress?
 
