@@ -3,9 +3,12 @@ package com.tdd.bookyourslot.exception;
 import com.tdd.bookyourslot.dto.HttpResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
+import org.springframework.transaction.CannotCreateTransactionException;
 
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.List;
@@ -83,6 +86,19 @@ class CentralExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(body(response).getReason()).isEqualTo("Something went wrong. Please try again.");
         assertThat(body(response).toString()).doesNotContain("newPassword", "String.equals");
+    }
+
+    @Test
+    void unreachableDatabaseIs503AlsoWhenLoginWrapsTheError() {
+        assertThat(List.<Exception>of(
+                new CannotCreateTransactionException("Could not open JPA EntityManager for transaction"),
+                new DataAccessResourceFailureException("Communications link failure"),
+                new InternalAuthenticationServiceException("Login failed", new CannotCreateTransactionException("Connection refused"))))
+                .allSatisfy(exception -> {
+                    ResponseEntity<Object> response = handler.exception(exception);
+                    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                    assertThat(body(response).getReason()).isEqualTo("The service is temporarily unavailable. Please try again shortly.");
+                });
     }
 
     private static HttpResponse body(ResponseEntity<Object> response) {

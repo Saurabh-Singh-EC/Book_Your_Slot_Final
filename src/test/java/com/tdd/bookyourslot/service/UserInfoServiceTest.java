@@ -18,6 +18,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.CannotCreateTransactionException;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -66,6 +67,17 @@ class UserInfoServiceTest {
         UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!", "address");
 
         assertApiError(() -> service.registerNewUser(request), HttpStatus.CONFLICT, "Email already used");
+    }
+
+    @Test
+    void registerLetsADatabaseFailureThroughSoItIsAnsweredWith503() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        when(roleService.getRoleByName("USER")).thenReturn(Optional.of(new Role("USER", "USER:READ")));
+        CannotCreateTransactionException databaseDown = new CannotCreateTransactionException("Connection refused");
+        when(userRoleService.saveNewUserRole(any())).thenThrow(databaseDown);
+        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!", "address");
+
+        assertThatThrownBy(() -> service.registerNewUser(request)).isSameAs(databaseDown);
     }
 
     @Nested

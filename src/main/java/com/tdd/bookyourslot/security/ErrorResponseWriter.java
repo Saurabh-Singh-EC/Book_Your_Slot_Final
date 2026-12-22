@@ -2,9 +2,11 @@ package com.tdd.bookyourslot.security;
 
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.tdd.bookyourslot.dto.HttpResponse;
+import com.tdd.bookyourslot.exception.DatabaseUnavailable;
 import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Component;
@@ -14,6 +16,7 @@ import java.io.IOException;
 import static java.time.LocalDateTime.now;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
@@ -31,7 +34,10 @@ public class ErrorResponseWriter {
     }
 
     public void processError(HttpServletResponse response, Exception exception) {
-        if (exception instanceof IllegalArgumentException
+        if (DatabaseUnavailable.isCauseOf(exception)) {
+            log.warn("Database unavailable: {}", NestedExceptionUtils.getMostSpecificCause(exception).getMessage());
+            writeError(response, SERVICE_UNAVAILABLE, DatabaseUnavailable.MESSAGE);
+        } else if (exception instanceof IllegalArgumentException
                 || exception instanceof JWTVerificationException
                 || exception instanceof AuthenticationException) {
             log.warn("Request rejected: {}", exception.getMessage());

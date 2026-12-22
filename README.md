@@ -168,7 +168,8 @@ An error has `reason` instead, a message meant for the user:
 }
 ```
 
-Errors never contain stack traces or database details.
+Errors never contain stack traces or database details. When the database cannot be reached the answer is 503
+("temporarily unavailable, try again shortly"), not 500: the request can succeed later.
 
 **Authentication**: send `Authorization: Bearer <access_token>`. An access token is valid for 30 minutes; get a new
 one with the refresh token from login (valid 5 days). After a password change, all earlier tokens are refused

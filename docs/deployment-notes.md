@@ -741,5 +741,5 @@ and published images to ghcr.io; it was replaced by Jenkins.)
 **Then:**
 
 - CD: a cloud cluster with dev, UAT and prod, managed databases, secrets from a vault, the e2e suite as smoke test.
-- Remaining audit items: Spring Security's resource-server JWT support, RFC 9457 error responses, 503 when the
-  database is unavailable.
+- Remaining audit items: Spring Security's resource-server JWT support, RFC 9457 error responses. (503 when the
+  database is unavailable: done.)

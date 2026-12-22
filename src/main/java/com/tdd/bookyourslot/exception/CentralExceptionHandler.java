@@ -3,6 +3,7 @@ package com.tdd.bookyourslot.exception;
 import com.tdd.bookyourslot.dto.HttpResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
@@ -102,6 +103,10 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> exception(Exception exception) {
+        if (DatabaseUnavailable.isCauseOf(exception)) {
+            log.warn("Database unavailable: {}", NestedExceptionUtils.getMostSpecificCause(exception).getMessage());
+            return new ResponseEntity<>(error(SERVICE_UNAVAILABLE, DatabaseUnavailable.MESSAGE), SERVICE_UNAVAILABLE);
+        }
         log.error("Unexpected error", exception);
         return new ResponseEntity<>(error(INTERNAL_SERVER_ERROR, GENERIC_ERROR_MESSAGE), INTERNAL_SERVER_ERROR);
     }

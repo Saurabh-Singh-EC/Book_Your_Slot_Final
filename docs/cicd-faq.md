@@ -402,6 +402,14 @@ Not locally (`ingress.enabled: false`): the kind port mapping plus a NodePort Se
 your own Mac. UAT and prod use a ClusterIP Service behind an Ingress, which adds a real hostname and HTTPS and needs
 an ingress or gateway controller installed in the cluster.
 
+### What does Postman get while MySQL is down?
+
+First **503** ("The service is temporarily unavailable. Please try again shortly."), after up to 5 seconds (the
+connection timeout). After about 10 seconds the readiness check has failed twice and Kubernetes takes the pod out of
+the Service: with no ready pod left, `localhost:9081` refuses the connection. Once MySQL is back, readiness passes
+and the app answers again. With an Ingress (UAT, prod) the ingress controller answers 503 itself when no pod is
+ready; with several pods, only the unready ones stop getting traffic.
+
 ### Why does the app stay reachable after the pipeline finishes?
 
 The app keeps running in the cluster after every deploy; only a way in is needed. kind maps `127.0.0.1:9081` on

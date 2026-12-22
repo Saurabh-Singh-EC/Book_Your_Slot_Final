@@ -30,7 +30,6 @@ public class UserInfoService {
     private static final String GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
     private static final String NEW_PASSWORD_MISMATCH_ERROR_MESSAGE = "The new password and confirmation password do not match. Please try again.";
     private static final String EMAIL_ALREADY_USED_ERROR_MESSAGE = "Email already used. Please use a new email and try again.";
-    private static final String USER_REGISTRATION_ERROR_MESSAGE = "An error occurred during user registration. Please try again.";
     private static final String ROLE_NOT_FOUND_ERROR_MESSAGE = "Role not found";
     private static final String OLD_PASSWORD_MISMATCH_ERROR_MESSAGE = "The old password is incorrect. Please try again.";
     private static final String UNABLE_TO_RESET_PASSWORD = "Unable to reset password. Please try again.";
@@ -69,9 +68,6 @@ public class UserInfoService {
         } catch (DataIntegrityViolationException e) {
             // Someone registered the same email at the same moment: the unique key on email refused the second one.
             throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);
-        } catch (Exception e) {
-            log.error("User registration failed", e);
-            throw new ApiException(USER_REGISTRATION_ERROR_MESSAGE);
         }
     }
 
