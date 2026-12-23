@@ -39,8 +39,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 abstract class E2ESupport {
 
     static final String BASE_URL = System.getProperty("e2e.baseUrl", "http://localhost:9080");
-    // Show times are the server's local times; the app's containers run in UTC.
-    static final ZoneId SERVER_ZONE = ZoneId.of(System.getProperty("e2e.serverZone", "UTC"));
+    // Show times are the cinema's local times (the app's CINEMA_TIME_ZONE).
+    static final ZoneId CINEMA_ZONE = ZoneId.of(System.getProperty("e2e.cinemaZone", "Europe/Zurich"));
     static final String ADMIN_EMAIL = System.getProperty("e2e.adminEmail", "e2e-admin@bookyourslot.local");
     static final String ADMIN_PASSWORD = System.getProperty("e2e.adminPassword", "E2e-admin-password1");
     static final String PASSWORD = "E2e-user-password1";
@@ -67,10 +67,10 @@ abstract class E2ESupport {
         return prefix + " " + RUN_ID + "-" + COUNTER.incrementAndGet();
     }
 
-    /** The server's current local time, from the HTTP Date header every response carries. */
+    /** The current time at the cinema, from the server's HTTP Date header (every response carries it). */
     static LocalDateTime serverNow() {
         String date = anonymous().get("/api/v1/movies").then().extract().header("Date");
-        return ZonedDateTime.parse(date, DateTimeFormatter.RFC_1123_DATE_TIME).withZoneSameInstant(SERVER_ZONE).toLocalDateTime();
+        return ZonedDateTime.parse(date, DateTimeFormatter.RFC_1123_DATE_TIME).withZoneSameInstant(CINEMA_ZONE).toLocalDateTime();
     }
 
     static List<Long> longs(List<?> values) {

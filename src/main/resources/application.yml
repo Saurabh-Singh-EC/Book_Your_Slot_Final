@@ -57,6 +57,8 @@ logging:
 
 app:
   admin-email: ${ADMIN_EMAIL:}
+  # The cinema's time zone: show times are its local times, and every rule compares them with the clock in this zone.
+  time-zone: ${CINEMA_TIME_ZONE:Europe/Zurich}
 
 jwt:
   # At least 64 bytes: openssl rand -base64 64

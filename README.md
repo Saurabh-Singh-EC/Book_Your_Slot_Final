@@ -285,6 +285,7 @@ environment variables, read by `src/main/resources/application.yml`:
 | `DB_USERNAME`, `DB_PASSWORD` | yes | (none) | Database account |
 | `JWT_SECRET` | yes | (none) | Signing key for tokens, at least 64 bytes |
 | `ADMIN_EMAIL` | no | (none) | Registered account to make admin at startup |
+| `CINEMA_TIME_ZONE` | no | Europe/Zurich | The cinema's time zone: show times are its local times, and booking and cancellation rules use its clock |
 | `DB_POOL_SIZE` | no | 10 | Maximum database connections |
 | `DB_CONNECTION_TIMEOUT` | no | 5000 | Milliseconds a request waits for a free database connection before failing |
 | `DB_SOCKET_TIMEOUT` | no | 30000 | Milliseconds to wait for the database's answer before giving up (a frozen database) |
