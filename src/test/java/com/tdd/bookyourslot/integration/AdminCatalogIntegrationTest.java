@@ -41,17 +41,17 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
     void scheduledShowCanBeBrowsedAndBookedStraightAway() throws Exception {
         String admin = registerAdminAndLogin();
 
-        JsonNode movie = adminPost(admin, "/movies", movie("Admin Film " + UUID.randomUUID())).assertStatus(201).json().at("/data/movie");
+        JsonNode movie = adminPost(admin, "/movies", movie("Admin Film " + UUID.randomUUID())).assertStatus(201).json();
         assertThat(movie.path("durationMinutes").asInt()).isEqualTo(120);
         assertThat(movie.path("language").asString()).isEqualTo("English");
 
         String screenName = uniqueName();
-        JsonNode screen = adminPost(admin, "/screens", screen(screenName, 3, 4)).assertStatus(201).json().at("/data/screen");
+        JsonNode screen = adminPost(admin, "/screens", screen(screenName, 3, 4)).assertStatus(201).json();
         assertThat(screen.path("rows").asInt()).isEqualTo(3);
         assertThat(screen.path("seatsPerRow").asInt()).isEqualTo(4);
         assertThat(screen.path("seatCount").asInt()).isEqualTo(12);
 
-        JsonNode listed = findByName(getUrl(admin, ADMIN + "/screens").assertStatus(200).json().at("/data/screens"), screenName);
+        JsonNode listed = findByName(getUrl(admin, ADMIN + "/screens").assertStatus(200).json(), screenName);
         assertThat(listed.path("id").asLong()).isEqualTo(screen.path("id").asLong());
         assertThat(listed.path("rows").asInt()).isEqualTo(3);
         assertThat(listed.path("seatsPerRow").asInt()).isEqualTo(4);
@@ -59,30 +59,30 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
 
         LocalDateTime start = inTenDays(18);
         JsonNode scheduled = adminPost(admin, "/showtimes", show(movie.path("id").asLong(), screen.path("id").asLong(), start))
-                .assertStatus(201).json().at("/data");
+                .assertStatus(201).json();
         long showtimeId = scheduled.at("/showtime/id").asLong();
         assertThat(LocalDateTime.parse(scheduled.at("/showtime/endTime").asString())).isEqualTo(start.plusMinutes(120));
         assertThat(scheduled.at("/movie/id").asLong()).isEqualTo(movie.path("id").asLong());
 
         // Users see it without logging in...
-        JsonNode showtimes = getUrl(null, "/api/v1/movies/" + movie.path("id").asLong()).assertStatus(200).json().at("/data/showtimes");
+        JsonNode showtimes = getUrl(null, "/api/v1/movies/" + movie.path("id").asLong()).assertStatus(200).json().at("/showtimes");
         assertThat(showtimes).extracting(s -> s.path("id").asLong()).containsExactly(showtimeId);
-        JsonNode seatMap = getUrl(null, "/api/v1/showtimes/" + showtimeId + "/seats").assertStatus(200).json().at("/data/seatMap");
+        JsonNode seatMap = getUrl(null, "/api/v1/showtimes/" + showtimeId + "/seats").assertStatus(200).json();
         assertThat(seatMap.path("availableSeats").asInt()).isEqualTo(12);
 
         // ...and can book it.
         long seatId = seatMap.at("/rows/0/seats/0/id").asLong();
         String user = registerAndLogin(uniqueEmail());
         postAs(user, "/bookings", Map.of("showtimeId", showtimeId, "seatIds", List.of(seatId))).assertStatus(201);
-        assertThat(getUrl(null, "/api/v1/showtimes/" + showtimeId + "/seats").json().at("/data/seatMap/availableSeats").asInt()).isEqualTo(11);
+        assertThat(getUrl(null, "/api/v1/showtimes/" + showtimeId + "/seats").json().at("/availableSeats").asInt()).isEqualTo(11);
     }
 
     @Test
     void invalidCatalogueRequestsAreRefusedWithAClearReason() throws Exception {
         String admin = registerAdminAndLogin();
         String title = uniqueTitle();
-        long movieId = adminPost(admin, "/movies", movie(title)).assertStatus(201).json().at("/data/movie/id").asLong();
-        long screenId = adminPost(admin, "/screens", screen(uniqueName(), 2, 2)).assertStatus(201).json().at("/data/screen/id").asLong();
+        long movieId = adminPost(admin, "/movies", movie(title)).assertStatus(201).json().at("/id").asLong();
+        long screenId = adminPost(admin, "/screens", screen(uniqueName(), 2, 2)).assertStatus(201).json().at("/id").asLong();
         adminPost(admin, "/showtimes", show(movieId, screenId, inTenDays(10))).assertStatus(201);
 
         assertThat(adminPost(admin, "/movies", movie(title)).assertStatus(409).text()).contains("already exists");

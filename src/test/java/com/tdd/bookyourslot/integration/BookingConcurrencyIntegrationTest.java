@@ -428,7 +428,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
             bookings.stream().filter(r -> r.status() == 409).forEach(r -> assertThat(r.text()).contains(ALREADY_BOOKED));
 
             int booked = 2 + count(bookings, 201);
-            assertThat(cancelled.json().at("/data/cancellation/cancelledBookings").asInt()).isEqualTo(booked);
+            assertThat(cancelled.json().at("/cancelledBookings").asInt()).isEqualTo(booked);
             assertCancelledByTheCinema(showtime, booked);
             assertConsistent(showtime, responses);
         }
@@ -446,7 +446,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
             if (responses.get(0).status() == 200) {
                 // The customer was first: the cinema found nothing to cancel and notified nobody.
                 assertThat(cancelledBy).isEqualTo("CUSTOMER");
-                assertThat(responses.get(1).json().at("/data/cancellation/cancelledBookings").asInt()).isZero();
+                assertThat(responses.get(1).json().at("/cancelledBookings").asInt()).isZero();
                 assertThat(notificationsFor(showtime)).isZero();
             } else {
                 assertThat(responses.get(0).status()).isEqualTo(409);
@@ -474,7 +474,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
                     booking.commitOnClose();
                 }
                 ApiResponse response = waiting.get(10, TimeUnit.SECONDS).assertStatus(200);
-                assertThat(response.json().at("/data/cancellation/cancelledBookings").asInt()).isEqualTo(1);
+                assertThat(response.json().at("/cancelledBookings").asInt()).isEqualTo(1);
                 assertCancelledByTheCinema(showtime, 1);
             } finally {
                 pool.shutdownNow();
@@ -564,10 +564,10 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
         assertThat(heldSeats).as("seats held by each confirmed booking").isEqualTo(confirmed);
 
         for (ApiResponse response : responses) {
-            if (response.status() == 201 && response.json().at("/data/booking/showtimeId").asLong() == show.id()) {
-                long id = response.json().at("/data/booking/id").asLong();
+            if (response.status() == 201 && response.json().at("/showtimeId").asLong() == show.id()) {
+                long id = response.json().at("/id").asLong();
                 List<String> reported = new ArrayList<>();
-                response.json().at("/data/booking/seats").forEach(node -> reported.add(node.asString()));
+                response.json().at("/seats").forEach(node -> reported.add(node.asString()));
                 // A booking that was later cancelled in the same race no longer holds seats.
                 if (confirmed.containsKey(id)) {
                     assertThat(confirmed.get(id)).isEqualTo(String.join(",", reported));
@@ -708,7 +708,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static long bookingId(ApiResponse response) {
-        return response.assertStatus(201).json().at("/data/booking/id").asLong();
+        return response.assertStatus(201).json().at("/id").asLong();
     }
 
     private Long seatId(String label) {
@@ -732,7 +732,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
     }
 
     private tools.jackson.databind.JsonNode seatMap(ShowtimeResponseDTO show) throws Exception {
-        return call(get("/api/v1/showtimes/" + show.id() + "/seats")).assertStatus(200).json().at("/data/seatMap");
+        return call(get("/api/v1/showtimes/" + show.id() + "/seats")).assertStatus(200).json();
     }
 
     private static List<Integer> statuses(List<ApiResponse> responses) {

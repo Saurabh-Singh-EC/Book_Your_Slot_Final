@@ -28,7 +28,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         assertThat(postAs(token, "/users/me/password", change(PASSWORD, NEW_PASSWORD, "Different1!"))
                 .assertStatus(400).text()).contains("do not match");
 
-        postAs(token, "/users/me/password", change(PASSWORD, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(200);
+        postAs(token, "/users/me/password", change(PASSWORD, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(204);
 
         login(email, NEW_PASSWORD).assertStatus(200);
         login(email, PASSWORD).assertStatus(400);
@@ -38,7 +38,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
     void forgotPasswordForUnknownEmailLooksTheSameAndStoresNothing() throws Exception {
         String unknown = uniqueEmail();
 
-        postPublic("/auth/password-reset", Map.of("email", unknown)).assertStatus(200);
+        postPublic("/auth/password-reset", Map.of("email", unknown)).assertStatus(202);
 
         assertThat(resetUrlsFor(unknown)).isEmpty();
     }
@@ -55,7 +55,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         assertThat(postPublic("/auth/password-reset/confirm", reset(key, NEW_PASSWORD, "Different1!"))
                 .assertStatus(400).text()).contains("do not match");
 
-        postPublic("/auth/password-reset/confirm", reset(key, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(200);
+        postPublic("/auth/password-reset/confirm", reset(key, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(204);
         login(email, NEW_PASSWORD).assertStatus(200);
         login(email, PASSWORD).assertStatus(400);
 
@@ -89,23 +89,23 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(resetUrlsFor(email)).hasSize(1);
         postPublic("/auth/password-reset/confirm", reset(firstKey, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(400);
-        postPublic("/auth/password-reset/confirm", reset(secondKey, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(200);
+        postPublic("/auth/password-reset/confirm", reset(secondKey, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(204);
     }
 
     @Test
     void changingThePasswordSignsOutEveryExistingSession() throws Exception {
         String email = uniqueEmail();
         String laptop = registerAndLogin(email);
-        String phone = login(email, PASSWORD).json().at("/data/access_token").asString();
+        String phone = login(email, PASSWORD).json().at("/access_token").asString();
         String someoneElse = registerAndLogin(uniqueEmail());
 
-        postAs(laptop, "/users/me/password", change(PASSWORD, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(200);
+        postAs(laptop, "/users/me/password", change(PASSWORD, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(204);
 
         for (String oldToken : List.of(laptop, phone)) {
             assertThat(getAs(oldToken, "/users/me").assertStatus(401).text())
                     .isEqualTo("Your password was changed. Please log in again.");
         }
-        String fresh = login(email, NEW_PASSWORD).assertStatus(200).json().at("/data/access_token").asString();
+        String fresh = login(email, NEW_PASSWORD).assertStatus(200).json().at("/access_token").asString();
         getAs(fresh, "/users/me").assertStatus(200);
         getAs(someoneElse, "/users/me").assertStatus(200);
     }
@@ -116,10 +116,10 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         String oldToken = registerAndLogin(email);
         String key = requestResetKey(email);
 
-        postPublic("/auth/password-reset/confirm", reset(key, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(200);
+        postPublic("/auth/password-reset/confirm", reset(key, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(204);
 
         getAs(oldToken, "/users/me").assertStatus(401);
-        String fresh = login(email, NEW_PASSWORD).json().at("/data/access_token").asString();
+        String fresh = login(email, NEW_PASSWORD).json().at("/access_token").asString();
         getAs(fresh, "/users/me").assertStatus(200);
     }
 
@@ -137,7 +137,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
 
     /** Requests a reset link and reads its key from the database (no email is sent yet). */
     private String requestResetKey(String email) throws Exception {
-        postPublic("/auth/password-reset", Map.of("email", email)).assertStatus(200);
+        postPublic("/auth/password-reset", Map.of("email", email)).assertStatus(202);
         List<String> urls = resetUrlsFor(email);
         assertThat(urls).hasSize(1);
         String url = urls.get(0);

@@ -424,5 +424,5 @@ ClusterIP Service behind their Ingress.
 
 After a deploy the app is always at `http://localhost:9081` (no tunnel needed), e.g. `GET /api/v1/movies`. Log in with `POST /api/v1/auth/login` (the e2e
 admin: `e2e-admin@bookyourslot.local` / `E2e-admin-password1`, a test account for this local environment), copy
-`data.access_token`, and use it as a *Bearer Token* in the Authorization tab. A Postman post-response script can save
-it: `pm.environment.set("token", pm.response.json().data.access_token);`.
+`access_token`, and use it as a *Bearer Token* in the Authorization tab. A Postman post-response script can save
+it: `pm.environment.set("token", pm.response.json().access_token);`.

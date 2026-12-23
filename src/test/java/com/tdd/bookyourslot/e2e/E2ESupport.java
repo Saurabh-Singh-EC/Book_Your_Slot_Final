@@ -10,6 +10,9 @@ import org.junit.jupiter.api.TestInstance;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +39,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 abstract class E2ESupport {
 
     static final String BASE_URL = System.getProperty("e2e.baseUrl", "http://localhost:9080");
+    // Show times are the server's local times; the app's containers run in UTC.
+    static final ZoneId SERVER_ZONE = ZoneId.of(System.getProperty("e2e.serverZone", "UTC"));
     static final String ADMIN_EMAIL = System.getProperty("e2e.adminEmail", "e2e-admin@bookyourslot.local");
     static final String ADMIN_PASSWORD = System.getProperty("e2e.adminPassword", "E2e-admin-password1");
     static final String PASSWORD = "E2e-user-password1";
@@ -62,10 +67,10 @@ abstract class E2ESupport {
         return prefix + " " + RUN_ID + "-" + COUNTER.incrementAndGet();
     }
 
-    /** The server's current local time, from the timestamp every response carries, error responses included. */
+    /** The server's current local time, from the HTTP Date header every response carries. */
     static LocalDateTime serverNow() {
-        String timeStamp = anonymous().get("/api/v1/movies").then().extract().path("timeStamp");
-        return LocalDateTime.parse(timeStamp);
+        String date = anonymous().get("/api/v1/movies").then().extract().header("Date");
+        return ZonedDateTime.parse(date, DateTimeFormatter.RFC_1123_DATE_TIME).withZoneSameInstant(SERVER_ZONE).toLocalDateTime();
     }
 
     static List<Long> longs(List<?> values) {
@@ -92,8 +97,8 @@ abstract class E2ESupport {
 
     static Account login(String email, String password) {
         JsonPath body = loginResponse(email, password).then().statusCode(200).extract().jsonPath();
-        return new Account(body.getLong("data.user.id"), email, password,
-                body.getString("data.access_token"), body.getString("data.refresh_token"));
+        return new Account(body.getLong("user.id"), email, password,
+                body.getString("access_token"), body.getString("refresh_token"));
     }
 
     static Account newUser() {
@@ -116,11 +121,11 @@ abstract class E2ESupport {
                     + "restart the app with ADMIN_EMAIL=" + ADMIN_EMAIL + ", then run the tests again.");
         }
         JsonPath body = login.then().statusCode(200).extract().jsonPath();
-        if (!"ADMIN".equals(body.getString("data.user.roleName"))) {
+        if (!"ADMIN".equals(body.getString("user.roleName"))) {
             throw new IllegalStateException(ADMIN_EMAIL + " is not an admin. Restart the app with ADMIN_EMAIL="
                     + ADMIN_EMAIL + " (it promotes that registered account at startup), then log in again.");
         }
-        adminToken = body.getString("data.access_token");
+        adminToken = body.getString("access_token");
         return adminToken;
     }
 
@@ -132,7 +137,7 @@ abstract class E2ESupport {
         return asAdmin().body(Map.of("title", title, "durationMinutes", durationMinutes,
                         "language", "English", "certificate", "UA", "description", "Created by the e2e tests."))
                 .post("/api/v1/admin/movies")
-                .then().statusCode(201).extract().jsonPath().getLong("data.movie.id");
+                .then().statusCode(201).extract().jsonPath().getLong("id");
     }
 
     static long createMovie() {
@@ -142,7 +147,7 @@ abstract class E2ESupport {
     static long createScreen(int rows, int seatsPerRow) {
         return asAdmin().body(Map.of("name", unique("E2E Screen"), "rows", rows, "seatsPerRow", seatsPerRow))
                 .post("/api/v1/admin/screens")
-                .then().statusCode(201).extract().jsonPath().getLong("data.screen.id");
+                .then().statusCode(201).extract().jsonPath().getLong("id");
     }
 
     static Response scheduleResponse(long movieId, long screenId, LocalDateTime start, String price) {
@@ -153,7 +158,7 @@ abstract class E2ESupport {
 
     long schedule(long movieId, long screenId, LocalDateTime start, String price) {
         long id = scheduleResponse(movieId, screenId, start, price)
-                .then().statusCode(201).extract().jsonPath().getLong("data.showtime.id");
+                .then().statusCode(201).extract().jsonPath().getLong("showtime.id");
         scheduledShowtimes.add(id);
         return id;
     }
@@ -168,7 +173,7 @@ abstract class E2ESupport {
     }
 
     static List<Long> seatIds(long showtimeId) {
-        return longs(seatMap(showtimeId).getList("data.seatMap.rows.seats.flatten().id"));
+        return longs(seatMap(showtimeId).getList("rows.seats.flatten().id"));
     }
 
     static Response book(Account user, long showtimeId, List<Long> seatIds) {
@@ -177,7 +182,7 @@ abstract class E2ESupport {
     }
 
     static long bookOk(Account user, long showtimeId, List<Long> seatIds) {
-        return book(user, showtimeId, seatIds).then().statusCode(201).extract().jsonPath().getLong("data.booking.id");
+        return book(user, showtimeId, seatIds).then().statusCode(201).extract().jsonPath().getLong("id");
     }
 
     static Response cancelShow(long showtimeId, String reason) {

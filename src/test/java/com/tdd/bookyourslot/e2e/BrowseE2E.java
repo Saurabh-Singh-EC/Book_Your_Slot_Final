@@ -27,7 +27,7 @@ class BrowseE2E extends E2ESupport {
     @Test
     void listsAMovieThatHasAnUpcomingShow() {
         anonymous().get("/api/v1/movies").then().statusCode(200)
-                .body("data.movies.id", hasItem((int) movieId));
+                .body("id", hasItem((int) movieId));
     }
 
     @Test
@@ -35,26 +35,26 @@ class BrowseE2E extends E2ESupport {
         long withoutShows = createMovie();
 
         anonymous().get("/api/v1/movies").then().statusCode(200)
-                .body("data.movies.id", not(hasItem((int) withoutShows)));
+                .body("id", not(hasItem((int) withoutShows)));
     }
 
     @Test
     void showsAMovieWithItsShows() {
         JsonPath body = anonymous().get("/api/v1/movies/{id}", movieId).then().statusCode(200).extract().jsonPath();
 
-        assertThat(body.getLong("data.movie.id")).isEqualTo(movieId);
-        assertThat(longs(body.getList("data.showtimes.id"))).contains(showtimeId);
-        assertThat(body.getDouble("data.showtimes.find { it.id == " + showtimeId + " }.price")).isEqualTo(180.0);
+        assertThat(body.getLong("movie.id")).isEqualTo(movieId);
+        assertThat(longs(body.getList("showtimes.id"))).contains(showtimeId);
+        assertThat(body.getDouble("showtimes.find { it.id == " + showtimeId + " }.price")).isEqualTo(180.0);
     }
 
     @Test
     void showsTheSeatMapOfANewShow() {
         JsonPath seatMap = seatMap(showtimeId);
 
-        assertThat(seatMap.getInt("data.seatMap.totalSeats")).isEqualTo(10);
-        assertThat(seatMap.getBoolean("data.seatMap.bookable")).isTrue();
-        assertThat(seatMap.getList("data.seatMap.rows.row")).containsExactly("A", "B");
-        assertThat(seatMap.getList("data.seatMap.rows.seats.flatten().label")).contains("A1", "B5");
+        assertThat(seatMap.getInt("totalSeats")).isEqualTo(10);
+        assertThat(seatMap.getBoolean("bookable")).isTrue();
+        assertThat(seatMap.getList("rows.row")).containsExactly("A", "B");
+        assertThat(seatMap.getList("rows.seats.flatten().label")).contains("A1", "B5");
     }
 
     @Test
@@ -65,8 +65,8 @@ class BrowseE2E extends E2ESupport {
         bookOk(newUser(), show, seats);
 
         JsonPath seatMap = seatMap(show);
-        assertThat(seatMap.getInt("data.seatMap.availableSeats")).isEqualTo(8);
-        assertThat(seatMap.getList("data.seatMap.rows.seats.flatten().findAll { it.status == 'BOOKED' }.id"))
+        assertThat(seatMap.getInt("availableSeats")).isEqualTo(8);
+        assertThat(seatMap.getList("rows.seats.flatten().findAll { it.status == 'BOOKED' }.id"))
                 .hasSize(2);
     }
 

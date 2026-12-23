@@ -62,7 +62,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     void bookThenSeeItInMyBookingsAndOnTheSeatMap() throws Exception {
         String alice = registerAndLogin(uniqueEmail());
 
-        JsonNode booking = book(alice, showtime, seat("A2"), seat("A1")).assertStatus(201).json().at("/data/booking");
+        JsonNode booking = book(alice, showtime, seat("A2"), seat("A1")).assertStatus(201).json();
 
         assertThat(booking.path("status").asString()).isEqualTo("CONFIRMED");
         assertThat(texts(booking.path("seats"))).containsExactly("A1", "A2");
@@ -70,7 +70,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         assertThat(booking.path("movieTitle").asString()).isEqualTo(movie.title());
         assertThat(booking.path("showtimeId").asLong()).isEqualTo(showtime.id());
 
-        JsonNode mine = getAs(alice, "/bookings").assertStatus(200).json().at("/data/bookings");
+        JsonNode mine = getAs(alice, "/bookings").assertStatus(200).json();
         assertThat(mine).hasSize(1);
         assertThat(mine.get(0).path("id").asLong()).isEqualTo(booking.path("id").asLong());
 
@@ -91,7 +91,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         assertThat(refused.text()).isEqualTo("Seat B2 is already booked. Please choose other seats.");
         assertThat(statusOf(seatMap(showtime), "B1")).isEqualTo("AVAILABLE");
         assertThat(statusOf(seatMap(showtime), "B3")).isEqualTo("AVAILABLE");
-        assertThat(getAs(bob, "/bookings").json().at("/data/bookings")).isEmpty();
+        assertThat(getAs(bob, "/bookings").json()).isEmpty();
     }
 
     @Test
@@ -117,7 +117,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     @Test
     void bookedSeatsPointToTheirBookingAndAreReleasedOnCancel() throws Exception {
         String alice = registerAndLogin(uniqueEmail());
-        long bookingId = book(alice, showtime, seat("B1"), seat("B2")).assertStatus(201).json().at("/data/booking/id").asLong();
+        long bookingId = book(alice, showtime, seat("B1"), seat("B2")).assertStatus(201).json().at("/id").asLong();
 
         assertThat(jdbcTemplate.queryForList("select status from show_seat where fk_booking_id = ?", String.class, bookingId))
                 .containsExactly("BOOKED", "BOOKED");
@@ -162,14 +162,14 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     @Test
     void cancelFreesTheSeatsAndKeepsTheBookingAsHistory() throws Exception {
         String alice = registerAndLogin(uniqueEmail());
-        long bookingId = book(alice, showtime, seat("A3"), seat("A4")).json().at("/data/booking/id").asLong();
+        long bookingId = book(alice, showtime, seat("A3"), seat("A4")).json().at("/id").asLong();
 
-        JsonNode cancelled = cancel(alice, bookingId).assertStatus(200).json().at("/data/booking");
+        JsonNode cancelled = cancel(alice, bookingId).assertStatus(200).json();
 
         assertThat(cancelled.path("status").asString()).isEqualTo("CANCELLED");
         assertThat(cancelled.path("cancelledAt").isNull()).isFalse();
         assertThat(statusOf(seatMap(showtime), "A3")).isEqualTo("AVAILABLE");
-        JsonNode history = getAs(alice, "/bookings").json().at("/data/bookings").get(0);
+        JsonNode history = getAs(alice, "/bookings").json().get(0);
         assertThat(history.path("status").asString()).isEqualTo("CANCELLED");
         assertThat(texts(history.path("seats"))).containsExactly("A3", "A4");
 
@@ -184,7 +184,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         String bob = registerAndLogin(uniqueEmail());
         String admin = registerAdminAndLogin();
 
-        long aliceBooking = book(alice, showtime, seat("B1")).json().at("/data/booking/id").asLong();
+        long aliceBooking = book(alice, showtime, seat("B1")).json().at("/id").asLong();
         assertThat(cancel(bob, aliceBooking).assertStatus(404).text()).isEqualTo("Booking not found.");
         assertThat(statusOf(seatMap(showtime), "B1")).isEqualTo("BOOKED");
 
@@ -196,7 +196,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     void cannotCancelWithinTwelveHoursOfTheShow() throws Exception {
         String alice = registerAndLogin(uniqueEmail());
         ShowtimeResponseDTO soon = schedule(LocalDateTime.now(clock).plusHours(2).truncatedTo(ChronoUnit.SECONDS));
-        long bookingId = book(alice, soon, seat("A1")).assertStatus(201).json().at("/data/booking/id").asLong();
+        long bookingId = book(alice, soon, seat("A1")).assertStatus(201).json().at("/id").asLong();
 
         assertThat(cancel(alice, bookingId).assertStatus(400).text())
                 .isEqualTo("Bookings can only be cancelled at least 12 hours before the show starts.");
@@ -221,7 +221,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode seatMap(ShowtimeResponseDTO showtime) throws Exception {
-        return call(get("/api/v1/showtimes/" + showtime.id() + "/seats")).assertStatus(200).json().at("/data/seatMap");
+        return call(get("/api/v1/showtimes/" + showtime.id() + "/seats")).assertStatus(200).json();
     }
 
     private static String statusOf(JsonNode seatMap, String label) {

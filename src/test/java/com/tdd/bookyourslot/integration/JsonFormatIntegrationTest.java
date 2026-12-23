@@ -16,13 +16,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JsonFormatIntegrationTest extends AbstractIntegrationTest {
 
     @Test
-    void httpStatusIsTheStatusName() throws Exception {
-        ApiResponse ok = getUrl(null, "/api/v1/movies").assertStatus(200);
-
-        assertThat(ok.json().get("httpStatus").asString()).isEqualTo("OK");
-    }
-
-    @Test
     void aMissingNumberFieldGetsTheValidationMessage() throws Exception {
         String admin = registerAdminAndLogin();
 

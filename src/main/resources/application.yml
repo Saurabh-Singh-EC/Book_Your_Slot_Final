@@ -3,7 +3,7 @@ spring:
   application:
     name: BookYourSlot
   jackson:
-    # Keeps the API's JSON as before Jackson 3 (e.g. "httpStatus":"OK", not "200 OK").
+    # Keeps the API's JSON as before Jackson 3 (e.g. a missing number field reaches validation instead of failing to parse).
     use-jackson2-defaults: true
   lifecycle:
     timeout-per-shutdown-phase: 20s

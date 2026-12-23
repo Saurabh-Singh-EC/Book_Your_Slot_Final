@@ -74,7 +74,7 @@ class DatabaseUnavailableIntegrationTest {
                 "firstName", "Out", "lastName", "Age", "email", EMAIL, "password", PASSWORD, "address", "1 Test Street");
         assertThat(call(json(post(BASE + "/auth/register"), registration)).status()).isEqualTo(201);
         token = call(json(post(BASE + "/auth/login"), Map.of("email", EMAIL, "password", PASSWORD)))
-                .json().at("/data/access_token").asString();
+                .json().at("/access_token").asString();
     }
 
     // A frozen database must not hang the build either: fail instead.

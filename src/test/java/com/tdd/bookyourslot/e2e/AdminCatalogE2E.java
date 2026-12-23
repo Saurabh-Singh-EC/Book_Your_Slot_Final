@@ -27,8 +27,8 @@ class AdminCatalogE2E extends E2ESupport {
 
         asAdmin().body(Map.of("title", title, "durationMinutes", 95, "language", "Hindi"))
                 .post("/api/v1/admin/movies").then().statusCode(201)
-                .body("data.movie.title", equalTo(title))
-                .body("data.movie.durationMinutes", equalTo(95));
+                .body("title", equalTo(title))
+                .body("durationMinutes", equalTo(95));
     }
 
     @Test
@@ -53,8 +53,8 @@ class AdminCatalogE2E extends E2ESupport {
 
         asAdmin().body(Map.of("name", name, "rows", 5, "seatsPerRow", 8))
                 .post("/api/v1/admin/screens").then().statusCode(201)
-                .body("data.screen.name", equalTo(name))
-                .body("data.screen.seatCount", equalTo(40));
+                .body("name", equalTo(name))
+                .body("seatCount", equalTo(40));
     }
 
     @Test
@@ -70,7 +70,7 @@ class AdminCatalogE2E extends E2ESupport {
     @Test
     void listsScreens() {
         asAdmin().get("/api/v1/admin/screens").then().statusCode(200)
-                .body("data.screens.id", hasItem((int) screenId));
+                .body("id", hasItem((int) screenId));
     }
 
     @Test
@@ -80,7 +80,7 @@ class AdminCatalogE2E extends E2ESupport {
         long id = schedule(movieId, screenId, start, "250.00");
 
         String endTime = asAdmin().get("/api/v1/admin/showtimes").then().statusCode(200)
-                .extract().path("data.showtimes.find { it.id == " + id + " }.endTime");
+                .extract().path("find { it.id == " + id + " }.endTime");
         assertThat(LocalDateTime.parse(endTime)).isEqualTo(start.plusMinutes(100));
     }
 

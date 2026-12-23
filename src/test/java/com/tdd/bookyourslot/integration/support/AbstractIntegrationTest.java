@@ -107,7 +107,7 @@ public abstract class AbstractIntegrationTest {
 
     protected String registerAndLogin(String email) throws Exception {
         register(email).assertStatus(201);
-        return login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asString();
+        return login(email, PASSWORD).assertStatus(200).json().at("/access_token").asString();
     }
 
     /** Registers a new user, makes them admin and returns an access token that carries the admin permissions. */
@@ -115,7 +115,7 @@ public abstract class AbstractIntegrationTest {
         String email = uniqueEmail();
         register(email).assertStatus(201);
         makeAdmin(email);
-        return login(email, PASSWORD).assertStatus(200).json().at("/data/access_token").asString();
+        return login(email, PASSWORD).assertStatus(200).json().at("/access_token").asString();
     }
 
     /** Gives the user the ADMIN role directly in the database (an existing token keeps its old permissions). */
@@ -136,7 +136,7 @@ public abstract class AbstractIntegrationTest {
 
         public String text() {
             if (json == null) return "";
-            return json.hasNonNull("detail") ? json.get("detail").asString() : json.path("message").asString();
+            return json.path("detail").asString();
         }
     }
 }

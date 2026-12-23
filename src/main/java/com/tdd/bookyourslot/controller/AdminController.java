@@ -1,23 +1,23 @@
 package com.tdd.bookyourslot.controller;
 
-import com.tdd.bookyourslot.dto.HttpResponse;
 import com.tdd.bookyourslot.dto.booking.CancelShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.booking.ShowCancellationResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.AdminShowtimeResponseDTO;
 import com.tdd.bookyourslot.dto.catalog.CreateMovieRequestDTO;
 import com.tdd.bookyourslot.dto.catalog.CreateScreenRequestDTO;
 import com.tdd.bookyourslot.dto.catalog.CreateShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.MovieResponseDTO;
 import com.tdd.bookyourslot.dto.catalog.ScheduledShowtimeResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.ScreenResponseDTO;
 import com.tdd.bookyourslot.service.MovieService;
 import com.tdd.bookyourslot.service.ScreenService;
 import com.tdd.bookyourslot.service.ShowCancellationService;
 import com.tdd.bookyourslot.service.ShowtimeService;
 import jakarta.validation.Valid;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
-
-import static com.tdd.bookyourslot.util.ResponseUtils.created;
-import static com.tdd.bookyourslot.util.ResponseUtils.ok;
+import java.util.List;
 
 /** Admins only. A showtime is never edited: it runs as scheduled or is cancelled. */
 @RestController
@@ -40,34 +40,36 @@ public class AdminController {
     }
 
     @PostMapping("/movies")
-    public ResponseEntity<HttpResponse> createMovie(@RequestBody @Valid CreateMovieRequestDTO request) {
-        return created("Movie created", Map.of("movie", movieService.createMovie(request)));
+    @ResponseStatus(HttpStatus.CREATED)
+    public MovieResponseDTO createMovie(@RequestBody @Valid CreateMovieRequestDTO request) {
+        return movieService.createMovie(request);
     }
 
     @PostMapping("/screens")
-    public ResponseEntity<HttpResponse> createScreen(@RequestBody @Valid CreateScreenRequestDTO request) {
-        return created("Screen created", Map.of("screen", screenService.createScreen(request)));
+    @ResponseStatus(HttpStatus.CREATED)
+    public ScreenResponseDTO createScreen(@RequestBody @Valid CreateScreenRequestDTO request) {
+        return screenService.createScreen(request);
     }
 
     @GetMapping("/screens")
-    public ResponseEntity<HttpResponse> listScreens() {
-        return ok("Screens retrieved", Map.of("screens", screenService.listScreens()));
+    public List<ScreenResponseDTO> listScreens() {
+        return screenService.listScreens();
     }
 
     @GetMapping("/showtimes")
-    public ResponseEntity<HttpResponse> listShowtimes() {
-        return ok("Showtimes retrieved", Map.of("showtimes", showtimeService.getUpcomingForAdmin()));
+    public List<AdminShowtimeResponseDTO> listShowtimes() {
+        return showtimeService.getUpcomingForAdmin();
     }
 
     @PostMapping("/showtimes")
-    public ResponseEntity<HttpResponse> scheduleShowtime(@RequestBody @Valid CreateShowtimeRequestDTO request) {
-        ScheduledShowtimeResponseDTO scheduled = showtimeService.scheduleShowtime(request);
-        return created("Showtime scheduled", Map.of("showtime", scheduled.showtime(), "movie", scheduled.movie()));
+    @ResponseStatus(HttpStatus.CREATED)
+    public ScheduledShowtimeResponseDTO scheduleShowtime(@RequestBody @Valid CreateShowtimeRequestDTO request) {
+        return showtimeService.scheduleShowtime(request);
     }
 
     @PostMapping("/showtimes/{showtimeId}/cancel")
-    public ResponseEntity<HttpResponse> cancelShowtime(@PathVariable Long showtimeId,
-                                                       @RequestBody @Valid CancelShowtimeRequestDTO request) {
-        return ok("Showtime cancelled", Map.of("cancellation", showCancellationService.cancelShowtime(showtimeId, request.getReason())));
+    public ShowCancellationResponseDTO cancelShowtime(@PathVariable Long showtimeId,
+                                                      @RequestBody @Valid CancelShowtimeRequestDTO request) {
+        return showCancellationService.cancelShowtime(showtimeId, request.getReason());
     }
 }

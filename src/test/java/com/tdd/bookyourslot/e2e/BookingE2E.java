@@ -43,9 +43,9 @@ class BookingE2E extends E2ESupport {
 
         JsonPath booking = book(newUser(), show, seats).then().statusCode(201).extract().jsonPath();
 
-        assertThat(booking.getString("data.booking.status")).isEqualTo("CONFIRMED");
-        assertThat(booking.getList("data.booking.seats")).containsExactly("A1", "A2");
-        assertThat(booking.getDouble("data.booking.totalPrice")).isEqualTo(300.0);
+        assertThat(booking.getString("status")).isEqualTo("CONFIRMED");
+        assertThat(booking.getList("seats")).containsExactly("A1", "A2");
+        assertThat(booking.getDouble("totalPrice")).isEqualTo(300.0);
     }
 
     @Test
@@ -81,9 +81,9 @@ class BookingE2E extends E2ESupport {
         long alicesBooking = bookOk(alice, show, seats.subList(0, 1));
 
         assertThat(longs(as(alice.accessToken()).get("/api/v1/bookings").then().statusCode(200)
-                .extract().jsonPath().getList("data.bookings.id"))).containsExactly(alicesBooking);
+                .extract().jsonPath().getList("id"))).containsExactly(alicesBooking);
         assertThat(as(bob.accessToken()).get("/api/v1/bookings").then().statusCode(200)
-                .extract().jsonPath().getList("data.bookings")).isEmpty();
+                .extract().jsonPath().getList("$")).isEmpty();
     }
 
     @Test
@@ -94,10 +94,10 @@ class BookingE2E extends E2ESupport {
 
         as(user.accessToken()).post("/api/v1/bookings/" + booking + "/cancel")
                 .then().statusCode(200)
-                .body("data.booking.status", equalTo("CANCELLED"))
-                .body("data.booking.cancelledBy", equalTo("CUSTOMER"));
+                .body("status", equalTo("CANCELLED"))
+                .body("cancelledBy", equalTo("CUSTOMER"));
 
-        assertThat(seatMap(show).getInt("data.seatMap.availableSeats")).isEqualTo(15);
+        assertThat(seatMap(show).getInt("availableSeats")).isEqualTo(15);
         as(user.accessToken()).post("/api/v1/bookings/" + booking + "/cancel")
                 .then().statusCode(409);
     }
@@ -152,6 +152,6 @@ class BookingE2E extends E2ESupport {
         } finally {
             pool.shutdownNow();
         }
-        assertThat(seatMap(show).getInt("data.seatMap.availableSeats")).isEqualTo(14);
+        assertThat(seatMap(show).getInt("availableSeats")).isEqualTo(14);
     }
 }

@@ -66,10 +66,10 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
 
         ApiResponse response = getPublic(MOVIES).assertStatus(200);
 
-        List<Long> ids = ids(response.json().at("/data/movies"));
+        List<Long> ids = ids(response.json());
         assertThat(ids).contains(upcoming.id())
                 .doesNotContain(onlyPastShows.id(), noShows.id(), inactive.id());
-        JsonNode listed = find(response.json().at("/data/movies"), upcoming.id());
+        JsonNode listed = find(response.json(), upcoming.id());
         assertThat(listed.path("title").asString()).isEqualTo(upcoming.title());
         assertThat(listed.path("durationMinutes").asInt()).isEqualTo(120);
     }
@@ -83,8 +83,8 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
 
         ApiResponse response = getPublic(MOVIES + "/" + movie.id()).assertStatus(200);
 
-        assertThat(response.json().at("/data/movie/title").asString()).isEqualTo(movie.title());
-        JsonNode showtimes = response.json().at("/data/showtimes");
+        assertThat(response.json().at("/movie/title").asString()).isEqualTo(movie.title());
+        JsonNode showtimes = response.json().at("/showtimes");
         assertThat(ids(showtimes)).containsExactly(earlier.id(), later.id());
         assertThat(showtimes.get(0).path("screenName").asString()).isEqualTo(screen.name());
         assertThat(LocalDateTime.parse(showtimes.get(0).path("startTime").asString())).isEqualTo(tomorrowAt(10));
@@ -106,7 +106,7 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
         ShowtimeResponseDTO showtime = schedule(newMovie(), tomorrowAt(10));
 
         JsonNode map = getPublic("/api/v1/showtimes/" + showtime.id() + "/seats").assertStatus(200)
-                .json().at("/data/seatMap");
+                .json();
 
         assertThat(map.path("showtimeId").asLong()).isEqualTo(showtime.id());
         assertThat(map.path("screenName").asString()).isEqualTo(screen.name());
@@ -127,7 +127,7 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
     void seatMapOfAStartedShowIsNotBookable() throws Exception {
         ShowtimeResponseDTO past = pastShowtime(newMovie());
 
-        JsonNode map = getPublic("/api/v1/showtimes/" + past.id() + "/seats").assertStatus(200).json().at("/data/seatMap");
+        JsonNode map = getPublic("/api/v1/showtimes/" + past.id() + "/seats").assertStatus(200).json();
 
         assertThat(map.path("bookable").asBoolean()).isFalse();
     }

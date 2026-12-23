@@ -1,16 +1,11 @@
 package com.tdd.bookyourslot.controller;
 
-import com.tdd.bookyourslot.dto.HttpResponse;
+import com.tdd.bookyourslot.dto.catalog.SeatMapResponseDTO;
 import com.tdd.bookyourslot.service.BrowseService;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
-
-import static com.tdd.bookyourslot.util.ResponseUtils.ok;
 
 @RestController
 @RequestMapping("/api/v1/showtimes")
@@ -23,7 +18,7 @@ public class ShowtimeController {
     }
 
     @GetMapping("/{showtimeId}/seats")
-    public ResponseEntity<HttpResponse> seatMap(@PathVariable Long showtimeId) {
-        return ok("Seat map retrieved", Map.of("seatMap", browseService.getSeatMap(showtimeId)));
+    public SeatMapResponseDTO seatMap(@PathVariable Long showtimeId) {
+        return browseService.getSeatMap(showtimeId);
     }
 }

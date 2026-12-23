@@ -21,9 +21,9 @@ class AccountE2E extends E2ESupport {
         String email = newEmail();
 
         register(email, PASSWORD).then().statusCode(201)
-                .body("data.user.email", equalTo(email))
-                .body("data.user.roleName", equalTo("USER"))
-                .body("data.user.password", nullValue());
+                .body("email", equalTo(email))
+                .body("roleName", equalTo("USER"))
+                .body("password", nullValue());
     }
 
     @Test
@@ -57,9 +57,9 @@ class AccountE2E extends E2ESupport {
         register(email, PASSWORD).then().statusCode(201);
 
         loginResponse(email, PASSWORD).then().statusCode(200)
-                .body("data.user.email", equalTo(email))
-                .body("data.access_token", notNullValue())
-                .body("data.refresh_token", notNullValue());
+                .body("user.email", equalTo(email))
+                .body("access_token", notNullValue())
+                .body("refresh_token", notNullValue());
     }
 
     @Test
@@ -67,7 +67,7 @@ class AccountE2E extends E2ESupport {
         Account user = newUser();
 
         as(user.accessToken()).get(PROFILE).then().statusCode(200)
-                .body("data.user.email", equalTo(user.email()));
+                .body("email", equalTo(user.email()));
     }
 
     @Test
@@ -75,9 +75,9 @@ class AccountE2E extends E2ESupport {
         Account user = newUser();
 
         String newAccessToken = anonymous().body(Map.of("refresh_token", user.refreshToken())).post(REFRESH)
-                .then().statusCode(200).extract().path("data.access_token");
+                .then().statusCode(200).extract().path("access_token");
 
-        as(newAccessToken).get(PROFILE).then().statusCode(200).body("data.user.email", equalTo(user.email()));
+        as(newAccessToken).get(PROFILE).then().statusCode(200).body("email", equalTo(user.email()));
     }
 
     @Test
@@ -101,13 +101,13 @@ class AccountE2E extends E2ESupport {
 
         as(user.accessToken()).body(Map.of("oldPassword", PASSWORD, "newPassword", newPassword,
                         "confirmNewPassword", newPassword))
-                .post(CHANGE_PASSWORD).then().statusCode(200);
+                .post(CHANGE_PASSWORD).then().statusCode(204);
 
         as(user.accessToken()).get(PROFILE).then().statusCode(401);
         anonymous().body(Map.of("refresh_token", user.refreshToken())).post(REFRESH).then().statusCode(401);
         loginResponse(user.email(), PASSWORD).then().statusCode(400);
         JsonPath relogin = loginResponse(user.email(), newPassword).then().statusCode(200).extract().jsonPath();
-        as(relogin.getString("data.access_token")).get(PROFILE).then().statusCode(200);
+        as(relogin.getString("access_token")).get(PROFILE).then().statusCode(200);
     }
 
     @Test

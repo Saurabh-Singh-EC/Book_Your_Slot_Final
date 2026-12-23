@@ -32,8 +32,8 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
         ApiResponse profile = getAs(token, "/users/me").assertStatus(200);
 
-        assertThat(profile.json().at("/data/user/email").asString()).isEqualTo(email);
-        assertThat(profile.json().at("/data/user/roleName").asString()).isEqualTo("USER");
+        assertThat(profile.json().at("/email").asString()).isEqualTo(email);
+        assertThat(profile.json().at("/roleName").asString()).isEqualTo("USER");
     }
 
     @Test
@@ -43,8 +43,8 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
         ApiResponse login = login(email, PASSWORD).assertStatus(200);
 
-        assertThat(login.json().at("/data/access_token").asString()).isNotBlank();
-        assertThat(login.json().at("/data/refresh_token").asString()).isNotBlank();
+        assertThat(login.json().at("/access_token").asString()).isNotBlank();
+        assertThat(login.json().at("/refresh_token").asString()).isNotBlank();
     }
 
     @Test
@@ -71,9 +71,8 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
         ApiResponse response = register(email).assertStatus(201);
 
-        assertThat(response.json().path("statusCode").asInt()).isEqualTo(201);
-        assertThat(response.json().at("/data/user/email").asString()).isEqualTo(email);
-        assertThat(response.json().at("/data/user").has("password")).isFalse();
+        assertThat(response.json().at("/email").asString()).isEqualTo(email);
+        assertThat(response.json().has("password")).isFalse();
     }
 
     @Test
@@ -165,7 +164,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         void refreshTokenUsedAsAccessToken() throws Exception {
             String email = uniqueEmail();
             register(email).assertStatus(201);
-            String refreshToken = login(email, PASSWORD).json().at("/data/refresh_token").asString();
+            String refreshToken = login(email, PASSWORD).json().at("/refresh_token").asString();
 
             assertThat(getAs(refreshToken, "/users/me").assertStatus(401).text()).isEqualTo(INVALID_TOKEN);
         }
@@ -200,6 +199,6 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
                 Map.of("key", "unknown-key", "newPassword", "New1!", "confirmNewPassword", "New1!")).assertStatus(400);
         assertThat(response.text()).contains("Unable to reset password");
 
-        postPublic("/auth/password-reset", Map.of("email", uniqueEmail())).assertStatus(200);
+        postPublic("/auth/password-reset", Map.of("email", uniqueEmail())).assertStatus(202);
     }
 }

@@ -145,16 +145,20 @@ shows its seat map with the seat ids a customer books with.
 
 ## API
 
-All responses use the same JSON envelope. A success has `message` and `data`:
+A success returns the data itself, and the HTTP status says what happened: `200` (here it is), `201` (created; the
+new item), `202` (accepted, e.g. a reset link is on its way) or `204` (done, nothing to return). A single item is an
+object, a list is an array, and a few responses combine things (login, a movie with its shows, notifications with the
+unread count):
 
 ```json
-{
-  "timeStamp": "2030-01-15T10:00:00.000",
-  "statusCode": 200,
-  "httpStatus": "OK",
-  "message": "Movies retrieved",
-  "data": { "movies": [] }
-}
+POST /api/v1/bookings  →  201
+{ "id": 5, "movieTitle": "Orbit of Echoes", "status": "CONFIRMED", "seats": ["A1", "A2"], … }
+
+GET /api/v1/movies  →  200
+[ { "id": 1, "title": "Orbit of Echoes", … } ]
+
+POST /api/v1/auth/login  →  200
+{ "access_token": "…", "refresh_token": "…", "user": { "email": "…", "roleName": "USER", … } }
 ```
 
 An error is a standard RFC 9457 problem (`Content-Type: application/problem+json`); `detail` is a message meant for

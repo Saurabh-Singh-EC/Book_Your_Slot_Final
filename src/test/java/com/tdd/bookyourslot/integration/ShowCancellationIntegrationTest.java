@@ -60,7 +60,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         long carolBooking = bookingId(book(carol, show, "A4"));
         postAs(carol, "/bookings/" + carolBooking + "/cancel", null).assertStatus(200); // Carol cancelled herself earlier
 
-        JsonNode result = cancelShow(admin, show.id(), "  " + REASON + " ").assertStatus(200).json().at("/data/cancellation");
+        JsonNode result = cancelShow(admin, show.id(), "  " + REASON + " ").assertStatus(200).json();
 
         assertThat(result.path("cancelledBookings").asInt()).isEqualTo(2);
         assertThat(result.path("releasedSeats").asInt()).isEqualTo(3);
@@ -103,7 +103,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         ShowtimeResponseDTO other = schedule(start.plusHours(4));
         cancelShow(admin, cancelled.id(), REASON).assertStatus(200);
 
-        JsonNode showtimes = getUrl(null, "/api/v1/movies/" + movie.id()).assertStatus(200).json().at("/data/showtimes");
+        JsonNode showtimes = getUrl(null, "/api/v1/movies/" + movie.id()).assertStatus(200).json().at("/showtimes");
         assertThat(showtimes).extracting(s -> s.path("id").asLong()).containsExactly(other.id());
         assertThat(getUrl(null, "/api/v1/showtimes/" + cancelled.id() + "/seats").assertStatus(404).text()).isEqualTo("Showtime not found.");
         assertThat(book(registerAndLogin(uniqueEmail()), cancelled, "A1").assertStatus(400).text())
@@ -160,7 +160,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         book(registerAndLogin(uniqueEmail()), booked, "A1", "A2").assertStatus(201);
         cancelShow(admin, cancelled.id(), REASON).assertStatus(200);
 
-        JsonNode list = getUrl(admin, "/api/v1/admin/showtimes").assertStatus(200).json().at("/data/showtimes");
+        JsonNode list = getUrl(admin, "/api/v1/admin/showtimes").assertStatus(200).json();
 
         JsonNode first = byId(list, booked.id());
         assertThat(first.path("status").asString()).isEqualTo("SCHEDULED");
@@ -191,12 +191,12 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
 
         postUrl(bob, "/api/v1/notifications/" + newest + "/read", null).assertStatus(404);
         JsonNode read = postUrl(alice, "/api/v1/notifications/" + newest + "/read", null)
-                .assertStatus(200).json().at("/data/notification");
+                .assertStatus(200).json();
         assertThat(read.path("read").asBoolean()).isTrue();
         String readAt = read.path("readAt").asString();
         // Marking it again is harmless and keeps the first time.
         assertThat(postUrl(alice, "/api/v1/notifications/" + newest + "/read", null)
-                .assertStatus(200).json().at("/data/notification/readAt").asString()).isEqualTo(readAt);
+                .assertStatus(200).json().at("/readAt").asString()).isEqualTo(readAt);
         assertThat(notifications(alice).path("unreadCount").asInt()).isEqualTo(1);
         getUrl(null, "/api/v1/notifications").assertStatus(401);
     }
@@ -219,7 +219,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static long bookingId(ApiResponse response) {
-        return response.assertStatus(201).json().at("/data/booking/id").asLong();
+        return response.assertStatus(201).json().at("/id").asLong();
     }
 
     private ApiResponse cancelShow(String token, long showtimeId, String reason) throws Exception {
@@ -227,16 +227,16 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode bookingOf(String token, long bookingId) throws Exception {
-        return byId(getAs(token, "/bookings").assertStatus(200).json().at("/data/bookings"), bookingId);
+        return byId(getAs(token, "/bookings").assertStatus(200).json(), bookingId);
     }
 
     private JsonNode notifications(String token) throws Exception {
-        return getUrl(token, "/api/v1/notifications").assertStatus(200).json().at("/data");
+        return getUrl(token, "/api/v1/notifications").assertStatus(200).json();
     }
 
     private List<Long> nowShowingIds() throws Exception {
         List<Long> ids = new ArrayList<>();
-        getUrl(null, "/api/v1/movies").assertStatus(200).json().at("/data/movies").forEach(m -> ids.add(m.path("id").asLong()));
+        getUrl(null, "/api/v1/movies").assertStatus(200).json().forEach(m -> ids.add(m.path("id").asLong()));
         return ids;
     }
 
