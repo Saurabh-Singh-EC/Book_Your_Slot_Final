@@ -172,7 +172,7 @@ data:
   APP_LOG_LEVEL: "DEBUG"                  # from values-local.yaml
   DB_CONNECTION_TIMEOUT: "5000"           # from values.yaml
   DB_POOL_SIZE: "10"
-  DB_SOCKET_TIMEOUT: "30000"
+  DB_SOCKET_TIMEOUT: "15000"
   DB_URL: "jdbc:mysql://host.docker.internal:3306/BookYourSlot"
   DB_USERNAME: "bookyourslot"
   JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
@@ -727,9 +727,10 @@ The app behaves exactly as before: same features, same API, and the same local c
 Done alongside: an end-to-end test suite (REST Assured, `./mvnw verify -Pe2e -De2e.baseUrl=…`) that runs against
 any deployment; in CD it becomes the smoke test after each deploy to dev and UAT. Also: requests fail after 5s
 instead of 30s when no database connection is available (`DB_CONNECTION_TIMEOUT`). Later: answer 503 while the
-database is unavailable, and a socket timeout (`DB_SOCKET_TIMEOUT`, 30s) so a frozen database (no answer, no
-refusal) cannot hang requests. Tested by pausing MySQL: 503 after 60s, twice the limit, because closing the
-encrypted (TLS) connection waits once more for the database.
+database is unavailable, and a socket timeout (`DB_SOCKET_TIMEOUT`, 15s) so a frozen database (no answer, no
+refusal) cannot hang requests. Closing the encrypted (TLS) connection waits once more for the database, so a frozen
+request fails after about twice the limit: 30s, before the usual 60s limit of proxies such as an Ingress (first set
+to 30s, which gave 60s when tested by pausing MySQL).
 
 **Phase 1, Kubernetes (done):**
 

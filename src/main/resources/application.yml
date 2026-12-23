@@ -23,8 +23,9 @@ spring:
       # MySQL driver limits; by default it waits forever, so a frozen database (no answer, no refusal) hangs requests.
       data-source-properties:
         connectTimeout: ${DB_CONNECTION_TIMEOUT:5000}
-        # Must stay well above the slowest legitimate call (a row-lock wait can take 5s).
-        socketTimeout: ${DB_SOCKET_TIMEOUT:30000}
+        # Well above the slowest legitimate call (a row-lock wait can take 5s). A frozen request fails after about twice
+        # this (closing the TLS connection waits once more): 30s, before proxies' usual 60s limit.
+        socketTimeout: ${DB_SOCKET_TIMEOUT:15000}
   jpa:
     open-in-view: false
     hibernate:

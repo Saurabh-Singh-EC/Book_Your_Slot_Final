@@ -288,7 +288,7 @@ environment variables, read by `src/main/resources/application.yml`:
 | `CINEMA_TIME_ZONE` | no | Europe/Zurich | The cinema's time zone: show times are its local times, and booking and cancellation rules use its clock |
 | `DB_POOL_SIZE` | no | 10 | Maximum database connections |
 | `DB_CONNECTION_TIMEOUT` | no | 5000 | Milliseconds a request waits for a free database connection before failing |
-| `DB_SOCKET_TIMEOUT` | no | 30000 | Milliseconds to wait for the database's answer before giving up (a frozen database) |
+| `DB_SOCKET_TIMEOUT` | no | 15000 | Milliseconds to wait for the database's answer before giving up (a frozen database) |
 | `SERVER_PORT` | no | 8080 | HTTP port |
 | `LOG_LEVEL`, `APP_LOG_LEVEL` | no | INFO | Log level of everything / of this app's own code |
 
