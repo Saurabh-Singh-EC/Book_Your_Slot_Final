@@ -114,7 +114,7 @@ class AccountE2E extends E2ESupport {
     void refusesAPasswordChangeWithAWrongOldPassword() {
         Account user = newUser();
 
-        as(user.accessToken()).body(Map.of("oldPassword", "wrong", "newPassword", "Another-1", "confirmNewPassword", "Another-1"))
+        as(user.accessToken()).body(Map.of("oldPassword", "wrong", "newPassword", "Another-password-1", "confirmNewPassword", "Another-password-1"))
                 .post(CHANGE_PASSWORD).then().statusCode(400)
                 .body("detail", equalTo("The old password is incorrect. Please try again."));
     }
@@ -123,7 +123,7 @@ class AccountE2E extends E2ESupport {
     void refusesAPasswordChangeWhenTheConfirmationDiffers() {
         Account user = newUser();
 
-        as(user.accessToken()).body(Map.of("oldPassword", PASSWORD, "newPassword", "Another-1", "confirmNewPassword", "Another-2"))
+        as(user.accessToken()).body(Map.of("oldPassword", PASSWORD, "newPassword", "Another-password-1", "confirmNewPassword", "Another-password-2"))
                 .post(CHANGE_PASSWORD).then().statusCode(400)
                 .body("detail", equalTo("The new password and confirmation password do not match. Please try again."));
     }

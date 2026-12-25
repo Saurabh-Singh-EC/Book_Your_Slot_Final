@@ -185,11 +185,11 @@ with 401.
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/register` | Create an account (201) |
+| POST | `/register` | Create an account (201). Passwords: 12 to 72 characters, no other rules |
 | POST | `/login` | Returns `access_token`, `refresh_token` and the user |
 | POST | `/refresh-token` | Body `{"refresh_token": "..."}`; returns a new `access_token` |
 | POST | `/password-reset` | Forgotten password: body `{"email": "..."}`. Same answer whether or not the email exists |
-| GET | `/password-reset/{key}` | Check a reset link (valid 30 minutes) |
+| GET | `/password-reset/{key}` | Check a reset link (valid 30 minutes, single use): 204 if it can be used. Only a hash of the key is stored |
 | POST | `/password-reset/confirm` | Set the new password: `key`, `newPassword`, `confirmNewPassword` |
 
 ### My account: `/api/v1/users/me` (logged in)
@@ -327,6 +327,7 @@ The schema is owned by [Flyway](https://documentation.red-gate.com/flyway). Ever
 |---|---|
 | `V1__create_schema.sql` | all tables, keys and indexes |
 | `V2__seed_roles.sql` | the `ADMIN` and `USER` roles |
+| `V3__hash_password_reset_keys.sql` | reset links keep only a SHA-256 hash of their key |
 
 At startup Flyway applies, in order, the files the database has not had yet, and records them in the
 `flyway_schema_history` table. Hibernate then only checks that the entities match the tables

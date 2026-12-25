@@ -82,13 +82,12 @@ public class UserInfoService {
         log.info(url);
     }
 
-    @Transactional
-    public UserInfo verifyPasswordKey(String key) {
+    /** Only says whether the link can still be used: whoever holds a link learns nothing about the account. */
+    @Transactional(readOnly = true)
+    public void verifyPasswordKey(String key) {
         if (resetPasswordService.isLinkExpired(key)) {
             throw ApiException.badRequest(PASSWORD_RESET_LINK_EXPIRED_MESSAGE);
         }
-        ResetPassword link = resetPasswordService.findLink(key).orElseThrow(() -> new ApiException(GENERIC_ERROR_MESSAGE));
-        return findUserByEmail(link.getEmail()).orElseThrow(() -> new ApiException(GENERIC_ERROR_MESSAGE));
     }
 
     @Transactional

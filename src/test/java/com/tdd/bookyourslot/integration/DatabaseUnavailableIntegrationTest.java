@@ -42,7 +42,7 @@ class DatabaseUnavailableIntegrationTest {
 
     private static final String BASE = "/api/v1";
     private static final String EMAIL = "outage@test.com";
-    private static final String PASSWORD = "Passw0rd!";
+    private static final String PASSWORD = "Passw0rd!-2030";
     private static final String UNAVAILABLE = "The service is temporarily unavailable. Please try again shortly.";
 
     private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");

@@ -196,7 +196,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     void passwordResetRoutesArePublic() throws Exception {
         // Reaching the service (400 "Unable to reset password") proves security let the request through without a token.
         ApiResponse response = postPublic("/auth/password-reset/confirm",
-                Map.of("key", "unknown-key", "newPassword", "New1!", "confirmNewPassword", "New1!")).assertStatus(400);
+                Map.of("key", "unknown-key", "newPassword", "New-password-1!", "confirmNewPassword", "New-password-1!")).assertStatus(400);
         assertThat(response.text()).contains("Unable to reset password");
 
         postPublic("/auth/password-reset", Map.of("email", uniqueEmail())).assertStatus(202);

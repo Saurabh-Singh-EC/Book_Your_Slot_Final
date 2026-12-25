@@ -2,6 +2,7 @@ package com.tdd.bookyourslot.dto.user;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -22,6 +23,7 @@ public class UserInfoRegisterDTO {
     private String email;
 
     @NotEmpty(message = "Password cannot be empty")
+    @Size(min = PasswordRules.MIN_LENGTH, max = PasswordRules.MAX_LENGTH, message = PasswordRules.LENGTH_MESSAGE)
     private String password;
 
     @NotEmpty(message = "Address cannot be empty")

@@ -70,8 +70,9 @@ public class AuthController {
     }
 
     @GetMapping("/password-reset/{key}")
-    public UserInfoDTO verifyPasswordResetKey(@PathVariable String key) {
-        return fromUserInfo(userInfoService.verifyPasswordKey(key));
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifyPasswordResetKey(@PathVariable String key) {
+        userInfoService.verifyPasswordKey(key);
     }
 
     @PostMapping("/password-reset/confirm")

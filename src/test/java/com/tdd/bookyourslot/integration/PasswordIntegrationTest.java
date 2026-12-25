@@ -2,19 +2,28 @@ package com.tdd.bookyourslot.integration;
 
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
+import com.tdd.bookyourslot.service.ResetPasswordService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doAnswer;
 
 class PasswordIntegrationTest extends AbstractIntegrationTest {
 
-    private static final String NEW_PASSWORD = "N3w!password";
+    private static final String NEW_PASSWORD = "N3w!password-2030";
+
+    @MockitoSpyBean private ResetPasswordService resetPasswordService;
 
     @Autowired private Clock clock;
 
@@ -23,9 +32,9 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         String email = uniqueEmail();
         String token = registerAndLogin(email);
 
-        assertThat(postAs(token, "/users/me/password", change("WrongOld1!", NEW_PASSWORD, NEW_PASSWORD))
+        assertThat(postAs(token, "/users/me/password", change("Wrong-old-password1", NEW_PASSWORD, NEW_PASSWORD))
                 .assertStatus(400).text()).contains("old password is incorrect");
-        assertThat(postAs(token, "/users/me/password", change(PASSWORD, NEW_PASSWORD, "Different1!"))
+        assertThat(postAs(token, "/users/me/password", change(PASSWORD, NEW_PASSWORD, "Different-password1"))
                 .assertStatus(400).text()).contains("do not match");
 
         postAs(token, "/users/me/password", change(PASSWORD, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(204);
@@ -40,7 +49,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
 
         postPublic("/auth/password-reset", Map.of("email", unknown)).assertStatus(202);
 
-        assertThat(resetUrlsFor(unknown)).isEmpty();
+        assertThat(resetLinkCount(unknown)).isZero();
     }
 
     @Test
@@ -49,10 +58,10 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         register(email).assertStatus(201);
 
         String key = requestResetKey(email);
-        getAs(null, "/auth/password-reset/" + key).assertStatus(200);
+        getAs(null, "/auth/password-reset/" + key).assertStatus(204);
 
         // Wrong confirmation is refused and the link stays usable.
-        assertThat(postPublic("/auth/password-reset/confirm", reset(key, NEW_PASSWORD, "Different1!"))
+        assertThat(postPublic("/auth/password-reset/confirm", reset(key, NEW_PASSWORD, "Different-password1"))
                 .assertStatus(400).text()).contains("do not match");
 
         postPublic("/auth/password-reset/confirm", reset(key, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(204);
@@ -60,7 +69,43 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         login(email, PASSWORD).assertStatus(400);
 
         // A used link cannot be used again.
-        postPublic("/auth/password-reset/confirm", reset(key, "Another1!", "Another1!")).assertStatus(400);
+        postPublic("/auth/password-reset/confirm", reset(key, "Another-password1", "Another-password1")).assertStatus(400);
+    }
+
+    @Test
+    void theDatabaseKeepsOnlyAHashOfTheResetKey() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+        String key = requestResetKey(email);
+
+        String stored = jdbcTemplate.queryForObject("select key_hash from reset_password where email = ?", String.class, email);
+        assertThat(stored).isNotEqualTo(key).doesNotContain(key)
+                .isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8))));
+    }
+
+    @Test
+    void checkingAResetLinkRevealsNothingAboutTheAccount() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+        String key = requestResetKey(email);
+
+        assertThat(getAs(null, "/auth/password-reset/" + key).assertStatus(204).json()).isNull();
+    }
+
+    @Test
+    void passwordsMustBeAtLeast12Characters() throws Exception {
+        String shortPassword = "Short-pw-11";
+        String tooLong = "x".repeat(73);
+        Map<String, String> registration = Map.of("firstName", "Al", "lastName", "Ice", "email", uniqueEmail(),
+                "password", shortPassword, "address", "1 Test Street");
+
+        assertThat(postPublic("/auth/register", registration).assertStatus(400).text())
+                .isEqualTo("Password must be between 12 and 72 characters long.");
+        String token = registerAndLogin(uniqueEmail());
+        assertThat(postAs(token, "/users/me/password", change(PASSWORD, tooLong, tooLong)).assertStatus(400).text())
+                .isEqualTo("Password must be between 12 and 72 characters long.");
+        assertThat(postPublic("/auth/password-reset/confirm", reset("any-key", shortPassword, shortPassword)).assertStatus(400).text())
+                .isEqualTo("Password must be between 12 and 72 characters long.");
     }
 
     @Test
@@ -69,7 +114,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         register(email).assertStatus(201);
         String key = requestResetKey(email);
         // Uses the application's clock, not the database's, so the test works whatever the time zones are.
-        jdbcTemplate.update("update reset_password set date = ? where email = ?", LocalDateTime.now(clock).minusMinutes(1), email);
+        jdbcTemplate.update("update reset_password set expires_at = ? where email = ?", LocalDateTime.now(clock).minusMinutes(1), email);
 
         assertThat(getAs(null, "/auth/password-reset/" + key).assertStatus(400).text()).contains("expired");
         assertThat(postPublic("/auth/password-reset/confirm", reset(key, NEW_PASSWORD, NEW_PASSWORD))
@@ -87,7 +132,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         String firstKey = requestResetKey(email);
         String secondKey = requestResetKey(email);
 
-        assertThat(resetUrlsFor(email)).hasSize(1);
+        assertThat(resetLinkCount(email)).isEqualTo(1);
         postPublic("/auth/password-reset/confirm", reset(firstKey, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(400);
         postPublic("/auth/password-reset/confirm", reset(secondKey, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(204);
     }
@@ -135,17 +180,20 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         getAs(token, "/users/me").assertStatus(200);
     }
 
-    /** Requests a reset link and reads its key from the database (no email is sent yet). */
+    /** Requests a reset link and takes its key from the link the app creates (the database only has its hash). */
     private String requestResetKey(String email) throws Exception {
+        AtomicReference<String> link = new AtomicReference<>();
+        doAnswer(call -> {
+            link.set((String) call.callRealMethod());
+            return link.get();
+        }).when(resetPasswordService).createResetLink(email);
         postPublic("/auth/password-reset", Map.of("email", email)).assertStatus(202);
-        List<String> urls = resetUrlsFor(email);
-        assertThat(urls).hasSize(1);
-        String url = urls.get(0);
-        return url.substring(url.lastIndexOf('/') + 1);
+        assertThat(resetLinkCount(email)).isEqualTo(1);
+        return link.get().substring(link.get().lastIndexOf('/') + 1);
     }
 
-    private List<String> resetUrlsFor(String email) {
-        return jdbcTemplate.queryForList("select reset_url from reset_password where email = ?", String.class, email);
+    private int resetLinkCount(String email) {
+        return jdbcTemplate.queryForObject("select count(*) from reset_password where email = ?", Integer.class, email);
     }
 
     private static Map<String, String> change(String oldPassword, String newPassword, String confirm) {

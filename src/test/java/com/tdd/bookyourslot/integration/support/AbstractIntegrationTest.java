@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 public abstract class AbstractIntegrationTest {
 
     protected static final String BASE = "/api/v1";
-    protected static final String PASSWORD = "Passw0rd!";
+    protected static final String PASSWORD = "Passw0rd!-2030";
 
     // Pinned LTS image so test runs are reproducible. Started once, stopped by Testcontainers at JVM exit.
     private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");

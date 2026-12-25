@@ -52,7 +52,7 @@ class UserInfoServiceTest {
     @Test
     void registerRejectsAnEmailThatIsAlreadyUsed() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!", "address");
+        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
 
         assertApiError(() -> service.registerNewUser(request), HttpStatus.CONFLICT, "Email already used");
         verifyNoInteractions(userRoleService);
@@ -64,7 +64,7 @@ class UserInfoServiceTest {
         when(roleService.getRoleByName("USER")).thenReturn(Optional.of(new Role("USER", "USER:READ")));
         // Another registration with the same email committed between the check and the insert.
         when(userRoleService.saveNewUserRole(any())).thenThrow(new DataIntegrityViolationException("Duplicate entry"));
-        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!", "address");
+        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
 
         assertApiError(() -> service.registerNewUser(request), HttpStatus.CONFLICT, "Email already used");
     }
@@ -75,7 +75,7 @@ class UserInfoServiceTest {
         when(roleService.getRoleByName("USER")).thenReturn(Optional.of(new Role("USER", "USER:READ")));
         CannotCreateTransactionException databaseDown = new CannotCreateTransactionException("Connection refused");
         when(userRoleService.saveNewUserRole(any())).thenThrow(databaseDown);
-        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!", "address");
+        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
 
         assertThatThrownBy(() -> service.registerNewUser(request)).isSameAs(databaseDown);
     }
@@ -118,7 +118,7 @@ class UserInfoServiceTest {
     @Nested
     class ResetPasswordWithLink {
 
-        private final ResetPassword link = new ResetPassword(EMAIL, "http://localhost/api/v1/auth/password-reset/" + KEY, LocalDateTime.now().plusMinutes(30));
+        private final ResetPassword link = new ResetPassword(EMAIL, "hash-of-the-key", LocalDateTime.now().plusMinutes(30));
 
         @Test
         void rejectsUnknownKey() {

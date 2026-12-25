@@ -39,7 +39,7 @@ class ResetPasswordServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE);
         service = new ResetPasswordService(repository, clock);
-        // getVerificationUrl builds the URL from the current request.
+        // The link is built from the current request.
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
     }
 
@@ -58,13 +58,29 @@ class ResetPasswordServiceTest {
         inOrder.verify(repository).save(saved.capture());
 
         assertThat(saved.getValue().getEmail()).isEqualTo(EMAIL);
-        assertThat(saved.getValue().getResetUrl()).isEqualTo(url).contains("/api/v1/auth/password-reset/");
+        assertThat(url).contains("/api/v1/auth/password-reset/");
+        String key = url.substring(url.lastIndexOf('/') + 1);
+        // 32 random bytes, URL-safe Base64 without padding; only the hash is stored.
+        assertThat(key).hasSize(43).matches("[A-Za-z0-9_-]+");
+        assertThat(saved.getValue().getKeyHash()).isEqualTo(ResetPasswordService.hash(key)).doesNotContain(key);
         assertThat(saved.getValue().getExpiresAt()).isEqualTo(NOW.plusMinutes(30));
     }
 
     @Test
     void eachLinkGetsADifferentKey() {
         assertThat(service.createResetLink(EMAIL)).isNotEqualTo(service.createResetLink(EMAIL));
+    }
+
+    @Test
+    void aKeyIsFoundByItsHash() {
+        givenLinkExpiringAt(NOW.plusMinutes(1));
+
+        service.findLink(KEY);
+
+        verify(repository).findByKeyHash(ResetPasswordService.hash(KEY));
+        // SHA-256 in hex, and the same key always gives the same hash.
+        assertThat(ResetPasswordService.hash(KEY)).hasSize(64).isEqualTo(ResetPasswordService.hash(KEY))
+                .isNotEqualTo(ResetPasswordService.hash(KEY + "x"));
     }
 
     @Test
@@ -85,13 +101,13 @@ class ResetPasswordServiceTest {
 
     @Test
     void unknownLinkCountsAsExpired() {
-        when(repository.findByResetUrl(anyString())).thenReturn(Optional.empty());
+        when(repository.findByKeyHash(anyString())).thenReturn(Optional.empty());
 
         assertThat(service.isLinkExpired(KEY)).isTrue();
     }
 
     private void givenLinkExpiringAt(LocalDateTime expiresAt) {
-        when(repository.findByResetUrl(anyString()))
-                .thenReturn(Optional.of(new ResetPassword(EMAIL, "url", expiresAt)));
+        when(repository.findByKeyHash(anyString()))
+                .thenReturn(Optional.of(new ResetPassword(EMAIL, ResetPasswordService.hash(KEY), expiresAt)));
     }
 }

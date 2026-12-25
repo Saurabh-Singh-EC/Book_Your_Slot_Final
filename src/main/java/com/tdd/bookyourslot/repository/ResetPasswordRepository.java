@@ -14,5 +14,5 @@ public interface ResetPasswordRepository extends JpaRepository<ResetPassword, Lo
     @Query("delete from ResetPassword rp where rp.email = :email")
     void deleteByEmail(@Param("email") String email);
 
-    Optional<ResetPassword> findByResetUrl(String resetUrl);
+    Optional<ResetPassword> findByKeyHash(String keyHash);
 }
