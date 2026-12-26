@@ -149,15 +149,16 @@ shows its seat map with the seat ids a customer books with.
 
 A success returns the data itself, and the HTTP status says what happened: `200` (here it is), `201` (created; the
 new item), `202` (accepted, e.g. a reset link is on its way) or `204` (done, nothing to return). A single item is an
-object, a list is an array, and a few responses combine things (login, a movie with its shows, notifications with the
-unread count):
+object, a list comes in pages (see below), and a few responses combine things (login, a movie with its shows,
+notifications with the unread count):
 
 ```json
 POST /api/v1/bookings  →  201
 { "id": 5, "movieTitle": "Orbit of Echoes", "status": "CONFIRMED", "seats": ["A1", "A2"], … }
 
-GET /api/v1/movies  →  200
-[ { "id": 1, "title": "Orbit of Echoes", … } ]
+GET /api/v1/movies?page=0&size=20  →  200
+{ "content": [ { "id": 1, "title": "Orbit of Echoes", … } ],
+  "page": { "size": 20, "number": 0, "totalElements": 57, "totalPages": 3 } }
 
 POST /api/v1/auth/login  →  200
 { "access_token": "…", "refresh_token": "…", "user": { "email": "…", "roleName": "USER", … } }
@@ -201,11 +202,14 @@ with 401.
 | GET | *(base path)* | The current user |
 | POST | `/password` | Change password: `oldPassword`, `newPassword`, `confirmNewPassword` |
 
+**Paged lists:** `?page=0&size=20` (page numbers start at 0; size 20 by default, at most 100). Each list has a fixed
+order; there is no `sort` parameter. The answer carries the items in `content` and the totals in `page`.
+
 ### Browsing (no login)
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/v1/movies` | Movies with at least one upcoming show |
+| GET | `/api/v1/movies` | Movies with at least one upcoming show, by title (paged) |
 | GET | `/api/v1/movies/{movieId}` | A movie and its upcoming shows |
 | GET | `/api/v1/showtimes/{showtimeId}/seats` | Seat map: every seat, row by row, with `AVAILABLE` or `BOOKED` |
 
@@ -214,14 +218,14 @@ with 401.
 | Method | Path | Description |
 |---|---|---|
 | POST | *(base path)* | Book seats: body `{"showtimeId": 3, "seatIds": [17, 18]}` (201) |
-| GET | *(base path)* | My bookings, newest first |
+| GET | *(base path)* | My bookings, newest first (paged) |
 | POST | `/{bookingId}/cancel` | Cancel one of my bookings (admins: any booking) |
 
 ### Notifications: `/api/v1/notifications` (logged in)
 
 | Method | Path | Description |
 |---|---|---|
-| GET | *(base path)* | My notifications, newest first, with `unreadCount` |
+| GET | *(base path)* | My notifications, newest first (paged, in `notifications`), with `unreadCount` of all of them |
 | POST | `/{notificationId}/read` | Mark one as read |
 
 ### Admin: `/api/v1/admin` (admins only)
@@ -232,7 +236,7 @@ with 401.
 | POST | `/screens` | `name`, `rows` (1–26), `seatsPerRow` (1–50); seats A1, A2, … are created (201) |
 | GET | `/screens` | Screens with their layout |
 | POST | `/showtimes` | `movieId`, `screenId`, `startTime`, `price` (201) |
-| GET | `/showtimes` | Upcoming shows, scheduled or cancelled, with booked-seat counts |
+| GET | `/showtimes` | Upcoming shows, scheduled or cancelled, with booked-seat counts, by start time (paged) |
 | POST | `/showtimes/{showtimeId}/cancel` | Body `{"reason": "Projector failure"}` |
 
 ## Business rules

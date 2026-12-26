@@ -2,6 +2,8 @@ package com.tdd.bookyourslot.repository;
 
 import com.tdd.bookyourslot.model.Booking;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -12,9 +14,10 @@ import java.util.Optional;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
-    @Query("select b from Booking b join fetch b.showtime s join fetch s.movie join fetch s.screen " +
-            "where b.user.id = :userId order by b.createdAt desc, b.id desc")
-    List<Booking> findAllByUserIdNewestFirst(@Param("userId") int userId);
+    @Query(value = "select b from Booking b join fetch b.showtime s join fetch s.movie join fetch s.screen " +
+            "where b.user.id = :userId order by b.createdAt desc, b.id desc",
+            countQuery = "select count(b) from Booking b where b.user.id = :userId")
+    Page<Booking> findAllByUserIdNewestFirst(@Param("userId") int userId, Pageable pageable);
 
     /** The booking, locked until the transaction ends, so two cancellations of it cannot interleave. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -46,6 +46,14 @@ spring:
       shutdown:
         await-termination: true
         await-termination-period: 15s
+  # Lists come in pages: ?page=0&size=20; a larger size is capped, so no request loads a whole table. The JSON is
+  # Spring Data's stable format: {"content": [...], "page": {"size", "number", "totalElements", "totalPages"}}.
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
+        serialization-mode: via-dto
   jpa:
     open-in-view: false
     hibernate:

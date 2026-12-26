@@ -6,10 +6,10 @@ import com.tdd.bookyourslot.security.UserDetailsImpl;
 import com.tdd.bookyourslot.service.BookingService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/bookings")
@@ -29,9 +29,9 @@ public class BookingController {
     }
 
     @GetMapping
-    public List<BookingResponseDTO> userBookings(Authentication authentication) {
+    public PagedModel<BookingResponseDTO> userBookings(Authentication authentication, Pageable pageable) {
         UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();
-        return bookingService.getUserBookings(user.getUserInfo());
+        return new PagedModel<>(bookingService.getUserBookings(user.getUserInfo(), pageable));
     }
 
     @PostMapping("/{bookingId}/cancel")

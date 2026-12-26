@@ -79,8 +79,9 @@ class AdminCatalogE2E extends E2ESupport {
 
         long id = schedule(movieId, screenId, start, "250.00");
 
-        String endTime = asAdmin().get("/api/v1/admin/showtimes").then().statusCode(200)
-                .extract().path("find { it.id == " + id + " }.endTime");
+        String endTime = allPages(asAdmin(), "/api/v1/admin/showtimes").stream()
+                .filter(show -> ((Number) show.get("id")).longValue() == id)
+                .map(show -> (String) show.get("endTime")).findFirst().orElseThrow();
         assertThat(LocalDateTime.parse(endTime)).isEqualTo(start.plusMinutes(100));
     }
 

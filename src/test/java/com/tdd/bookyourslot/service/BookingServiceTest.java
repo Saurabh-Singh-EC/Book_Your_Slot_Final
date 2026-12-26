@@ -11,6 +11,9 @@ import com.tdd.bookyourslot.repository.BookingRepository;
 import com.tdd.bookyourslot.repository.SeatRepository;
 import com.tdd.bookyourslot.repository.ShowSeatRepository;
 import com.tdd.bookyourslot.repository.ShowtimeRepository;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -292,9 +295,10 @@ class BookingServiceTest {
     @Test
     void listsTheUsersBookings() {
         Booking booking = booking(alice);
-        when(bookingRepository.findAllByUserIdNewestFirst(10)).thenReturn(List.of(booking));
+        when(bookingRepository.findAllByUserIdNewestFirst(10, PageRequest.of(0, 20))).thenReturn(new PageImpl<>(List.of(booking)));
 
-        assertThat(service.getUserBookings(alice)).extracting(BookingResponseDTO::id).containsExactly(5L);
+        assertThat(service.getUserBookings(alice, PageRequest.of(0, 20, Sort.by("id"))))
+                .extracting(BookingResponseDTO::id).containsExactly(5L);
     }
 
     private void givenShowtime() {

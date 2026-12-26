@@ -64,12 +64,12 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
         schedule(inactive, tomorrowAt(14));
         deactivate(inactive);
 
-        ApiResponse response = getPublic(MOVIES).assertStatus(200);
+        JsonNode movies = allPages(null, MOVIES);
 
-        List<Long> ids = ids(response.json());
+        List<Long> ids = ids(movies);
         assertThat(ids).contains(upcoming.id())
                 .doesNotContain(onlyPastShows.id(), noShows.id(), inactive.id());
-        JsonNode listed = find(response.json(), upcoming.id());
+        JsonNode listed = find(movies, upcoming.id());
         assertThat(listed.path("title").asString()).isEqualTo(upcoming.title());
         assertThat(listed.path("durationMinutes").asInt()).isEqualTo(120);
     }

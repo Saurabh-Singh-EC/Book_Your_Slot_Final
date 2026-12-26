@@ -80,18 +80,18 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode aliceNotifications = notifications(alice);
         assertThat(aliceNotifications.path("unreadCount").asInt()).isEqualTo(1);
-        JsonNode notice = aliceNotifications.at("/notifications/0");
+        JsonNode notice = aliceNotifications.at("/notifications/content/0");
         assertThat(notice.path("type").asString()).isEqualTo("SHOW_CANCELLED");
         assertThat(notice.path("bookingId").asLong()).isEqualTo(aliceBooking);
         assertThat(notice.path("read").asBoolean()).isFalse();
         assertThat(notice.path("message").asString())
                 .contains(movie.title(), "at 18:00", "seats A1, A2", "Reason: " + REASON);
-        assertThat(notifications(bob).path("notifications")).hasSize(1);
-        assertThat(notifications(carol).path("notifications")).as("Carol had nothing left to cancel").isEmpty();
+        assertThat(notifications(bob).at("/notifications/content")).hasSize(1);
+        assertThat(notifications(carol).at("/notifications/content")).as("Carol had nothing left to cancel").isEmpty();
 
         // Cancelling again changes nothing and sends nothing.
         assertThat(cancelShow(admin, show.id(), "Again").assertStatus(409).text()).isEqualTo("This show is already cancelled.");
-        assertThat(notifications(alice).path("notifications")).hasSize(1);
+        assertThat(notifications(alice).at("/notifications/content")).hasSize(1);
         // Alice cannot cancel what the cinema already cancelled.
         postAs(alice, "/bookings/" + aliceBooking + "/cancel", null).assertStatus(409);
     }
@@ -160,7 +160,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
         book(registerAndLogin(uniqueEmail()), booked, "A1", "A2").assertStatus(201);
         cancelShow(admin, cancelled.id(), REASON).assertStatus(200);
 
-        JsonNode list = getUrl(admin, "/api/v1/admin/showtimes").assertStatus(200).json();
+        JsonNode list = allPages(admin, "/api/v1/admin/showtimes");
 
         JsonNode first = byId(list, booked.id());
         assertThat(first.path("status").asString()).isEqualTo("SCHEDULED");
@@ -185,9 +185,9 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode list = notifications(alice);
         assertThat(list.path("unreadCount").asInt()).isEqualTo(2);
-        assertThat(list.path("notifications")).extracting(n -> n.path("message").asString())
+        assertThat(list.at("/notifications/content")).extracting(n -> n.path("message").asString())
                 .satisfiesExactly(m -> assertThat(m).endsWith("Reason: Second"), m -> assertThat(m).endsWith("Reason: First"));
-        long newest = list.at("/notifications/0/id").asLong();
+        long newest = list.at("/notifications/content/0/id").asLong();
 
         postUrl(bob, "/api/v1/notifications/" + newest + "/read", null).assertStatus(404);
         JsonNode read = postUrl(alice, "/api/v1/notifications/" + newest + "/read", null)
@@ -227,7 +227,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode bookingOf(String token, long bookingId) throws Exception {
-        return byId(getAs(token, "/bookings").assertStatus(200).json(), bookingId);
+        return byId(getAs(token, "/bookings").assertStatus(200).json().get("content"), bookingId);
     }
 
     private JsonNode notifications(String token) throws Exception {
@@ -236,7 +236,7 @@ class ShowCancellationIntegrationTest extends AbstractIntegrationTest {
 
     private List<Long> nowShowingIds() throws Exception {
         List<Long> ids = new ArrayList<>();
-        getUrl(null, "/api/v1/movies").assertStatus(200).json().forEach(m -> ids.add(m.path("id").asLong()));
+        allPages(null, "/api/v1/movies").forEach(m -> ids.add(m.path("id").asLong()));
         return ids;
     }
 

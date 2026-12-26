@@ -81,9 +81,9 @@ class BookingE2E extends E2ESupport {
         long alicesBooking = bookOk(alice, show, seats.subList(0, 1));
 
         assertThat(longs(as(alice.accessToken()).get("/api/v1/bookings").then().statusCode(200)
-                .extract().jsonPath().getList("id"))).containsExactly(alicesBooking);
+                .extract().jsonPath().getList("content.id"))).containsExactly(alicesBooking);
         assertThat(as(bob.accessToken()).get("/api/v1/bookings").then().statusCode(200)
-                .extract().jsonPath().getList("$")).isEmpty();
+                .extract().jsonPath().getList("content")).isEmpty();
     }
 
     @Test

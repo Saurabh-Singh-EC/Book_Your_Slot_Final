@@ -15,6 +15,8 @@ import com.tdd.bookyourslot.service.ShowCancellationService;
 import com.tdd.bookyourslot.service.ShowtimeService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -57,8 +59,8 @@ public class AdminController {
     }
 
     @GetMapping("/showtimes")
-    public List<AdminShowtimeResponseDTO> listShowtimes() {
-        return showtimeService.getUpcomingForAdmin();
+    public PagedModel<AdminShowtimeResponseDTO> listShowtimes(Pageable pageable) {
+        return new PagedModel<>(showtimeService.getUpcomingForAdmin(pageable));
     }
 
     @PostMapping("/showtimes")

@@ -70,7 +70,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         assertThat(booking.path("movieTitle").asString()).isEqualTo(movie.title());
         assertThat(booking.path("showtimeId").asLong()).isEqualTo(showtime.id());
 
-        JsonNode mine = getAs(alice, "/bookings").assertStatus(200).json();
+        JsonNode mine = getAs(alice, "/bookings").assertStatus(200).json().get("content");
         assertThat(mine).hasSize(1);
         assertThat(mine.get(0).path("id").asLong()).isEqualTo(booking.path("id").asLong());
 
@@ -91,7 +91,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         assertThat(refused.text()).isEqualTo("Seat B2 is already booked. Please choose other seats.");
         assertThat(statusOf(seatMap(showtime), "B1")).isEqualTo("AVAILABLE");
         assertThat(statusOf(seatMap(showtime), "B3")).isEqualTo("AVAILABLE");
-        assertThat(getAs(bob, "/bookings").json()).isEmpty();
+        assertThat(getAs(bob, "/bookings").json().get("content")).isEmpty();
     }
 
     @Test
@@ -169,7 +169,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         assertThat(cancelled.path("status").asString()).isEqualTo("CANCELLED");
         assertThat(cancelled.path("cancelledAt").isNull()).isFalse();
         assertThat(statusOf(seatMap(showtime), "A3")).isEqualTo("AVAILABLE");
-        JsonNode history = getAs(alice, "/bookings").json().get(0);
+        JsonNode history = getAs(alice, "/bookings").json().get("content").get(0);
         assertThat(history.path("status").asString()).isEqualTo("CANCELLED");
         assertThat(texts(history.path("seats"))).containsExactly("A3", "A4");
 

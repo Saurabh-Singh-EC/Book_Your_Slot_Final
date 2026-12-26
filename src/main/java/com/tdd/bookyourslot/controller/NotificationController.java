@@ -4,6 +4,7 @@ import com.tdd.bookyourslot.dto.notification.NotificationListResponseDTO;
 import com.tdd.bookyourslot.dto.notification.NotificationResponseDTO;
 import com.tdd.bookyourslot.security.UserDetailsImpl;
 import com.tdd.bookyourslot.service.NotificationService;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,9 +19,9 @@ public class NotificationController {
     }
 
     @GetMapping
-    public NotificationListResponseDTO notifications(Authentication authentication) {
+    public NotificationListResponseDTO notifications(Authentication authentication, Pageable pageable) {
         UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();
-        return notificationService.getNotifications(user.getUserInfo());
+        return notificationService.getNotifications(user.getUserInfo(), pageable);
     }
 
     @PostMapping("/{notificationId}/read")

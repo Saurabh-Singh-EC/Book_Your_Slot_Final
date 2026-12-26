@@ -2,6 +2,7 @@ package com.tdd.bookyourslot.integration.support;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -61,6 +62,20 @@ public abstract class AbstractIntegrationTest {
     @Autowired protected MockMvc mockMvc;
     @Autowired protected ObjectMapper objectMapper;
     @Autowired protected JdbcTemplate jdbcTemplate;
+
+    /**
+     * Every item of a paged list, read page by page (the tests share one database, so a list can span pages).
+     */
+    protected ArrayNode allPages(String token, String path) throws Exception {
+        ArrayNode items = objectMapper.createArrayNode();
+        for (int page = 0; ; page++) {
+            JsonNode body = getUrl(token, path + (path.contains("?") ? "&" : "?") + "size=100&page=" + page).assertStatus(200).json();
+            body.path("content").forEach(items::add);
+            if (page + 1 >= body.at("/page/totalPages").asInt()) {
+                return items;
+            }
+        }
+    }
 
     /** The emails the app sent during the tests. */
     protected Mailbox mailbox() {

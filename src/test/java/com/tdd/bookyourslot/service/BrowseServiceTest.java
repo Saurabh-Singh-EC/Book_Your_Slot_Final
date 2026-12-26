@@ -13,6 +13,9 @@ import com.tdd.bookyourslot.repository.MovieRepository;
 import com.tdd.bookyourslot.repository.SeatRepository;
 import com.tdd.bookyourslot.repository.ShowSeatRepository;
 import com.tdd.bookyourslot.repository.ShowtimeRepository;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -63,9 +66,10 @@ class BrowseServiceTest {
 
     @Test
     void nowShowingAsksForShowsAfterTheCurrentTime() {
-        when(movieRepository.findShowingAfter(NOW)).thenReturn(List.of(movie));
+        // The page the client asked for, without its sort: the query's own order applies.
+        when(movieRepository.findShowingAfter(NOW, PageRequest.of(1, 5))).thenReturn(new PageImpl<>(List.of(movie)));
 
-        assertThat(service.getNowShowing()).singleElement()
+        assertThat(service.getNowShowing(PageRequest.of(1, 5, Sort.by("price")))).singleElement()
                 .satisfies(dto -> {
                     assertThat(dto.id()).isEqualTo(1L);
                     assertThat(dto.title()).isEqualTo("Kite Season");

@@ -10,12 +10,15 @@ import com.tdd.bookyourslot.model.Showtime;
 import com.tdd.bookyourslot.repository.ShowSeatRepository;
 import com.tdd.bookyourslot.repository.ShowtimeRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.List;
+
+import static com.tdd.bookyourslot.service.Paging.withoutSort;
 
 @Service
 @Slf4j
@@ -69,7 +72,7 @@ public class ShowtimeService {
     }
 
     @Transactional(readOnly = true)
-    public List<AdminShowtimeResponseDTO> getUpcomingForAdmin() {
-        return showtimeRepository.findUpcomingWithSeatCounts(LocalDateTime.now(clock));
+    public Page<AdminShowtimeResponseDTO> getUpcomingForAdmin(Pageable pageable) {
+        return showtimeRepository.findUpcomingWithSeatCounts(LocalDateTime.now(clock), withoutSort(pageable));
     }
 }

@@ -9,6 +9,8 @@ import com.tdd.bookyourslot.repository.SeatRepository;
 import com.tdd.bookyourslot.repository.ShowSeatRepository;
 import com.tdd.bookyourslot.repository.ShowtimeRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +23,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import static com.tdd.bookyourslot.service.Paging.withoutSort;
 import static com.tdd.bookyourslot.exception.ErrorMessages.SHOWTIME_NOT_FOUND;
 import static com.tdd.bookyourslot.enumeration.RoleName.ADMIN;
 
@@ -110,10 +113,8 @@ public class BookingService {
     }
 
     @Transactional(readOnly = true)
-    public List<BookingResponseDTO> getUserBookings(UserInfo user) {
-        return bookingRepository.findAllByUserIdNewestFirst(user.getId()).stream()
-                .map(BookingResponseDTO::from)
-                .toList();
+    public Page<BookingResponseDTO> getUserBookings(UserInfo user, Pageable pageable) {
+        return bookingRepository.findAllByUserIdNewestFirst(user.getId(), withoutSort(pageable)).map(BookingResponseDTO::from);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

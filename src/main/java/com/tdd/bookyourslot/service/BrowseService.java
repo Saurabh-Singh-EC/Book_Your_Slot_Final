@@ -15,6 +15,8 @@ import com.tdd.bookyourslot.repository.MovieRepository;
 import com.tdd.bookyourslot.repository.SeatRepository;
 import com.tdd.bookyourslot.repository.ShowSeatRepository;
 import com.tdd.bookyourslot.repository.ShowtimeRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static com.tdd.bookyourslot.service.Paging.withoutSort;
 import static com.tdd.bookyourslot.exception.ErrorMessages.SHOWTIME_NOT_FOUND;
 import static com.tdd.bookyourslot.exception.ErrorMessages.MOVIE_NOT_FOUND;
 import static java.util.stream.Collectors.groupingBy;
@@ -53,10 +56,8 @@ public class BrowseService {
         this.clock = clock;
     }
 
-    public List<MovieResponseDTO> getNowShowing() {
-        return movieRepository.findShowingAfter(now()).stream()
-                .map(MovieResponseDTO::from)
-                .toList();
+    public Page<MovieResponseDTO> getNowShowing(Pageable pageable) {
+        return movieRepository.findShowingAfter(now(), withoutSort(pageable)).map(MovieResponseDTO::from);
     }
 
     public MovieDetailsResponseDTO getMovieDetails(Long movieId) {

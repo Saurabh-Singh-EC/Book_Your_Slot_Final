@@ -45,14 +45,14 @@ class ShowCancellationE2E extends E2ESupport {
                 .body("reason", equalTo(REASON));
 
         as(alice.accessToken()).get("/api/v1/bookings").then().statusCode(200)
-                .body("find { it.id == " + alicesBooking + " }.status", equalTo("CANCELLED"))
-                .body("find { it.id == " + alicesBooking + " }.cancelledBy", equalTo("CINEMA"))
-                .body("find { it.id == " + alicesBooking + " }.cancellationReason", equalTo(REASON));
+                .body("content.find { it.id == " + alicesBooking + " }.status", equalTo("CANCELLED"))
+                .body("content.find { it.id == " + alicesBooking + " }.cancelledBy", equalTo("CINEMA"))
+                .body("content.find { it.id == " + alicesBooking + " }.cancellationReason", equalTo(REASON));
         for (Account customer : List.of(alice, bob)) {
             as(customer.accessToken()).get("/api/v1/notifications").then().statusCode(200)
                     .body("unreadCount", equalTo(1))
-                    .body("notifications[0].type", equalTo("SHOW_CANCELLED"))
-                    .body("notifications[0].message", containsString(REASON));
+                    .body("notifications.content[0].type", equalTo("SHOW_CANCELLED"))
+                    .body("notifications.content[0].message", containsString(REASON));
         }
     }
 
@@ -63,7 +63,7 @@ class ShowCancellationE2E extends E2ESupport {
         bookOk(customer, show, seatIds(show).subList(0, 1));
         cancelShow(show, REASON).then().statusCode(200);
         long notification = as(customer.accessToken()).get("/api/v1/notifications")
-                .then().extract().jsonPath().getLong("notifications[0].id");
+                .then().extract().jsonPath().getLong("notifications.content[0].id");
 
         as(newUser().accessToken()).post("/api/v1/notifications/{id}/read", notification).then().statusCode(404);
         as(customer.accessToken()).post("/api/v1/notifications/{id}/read", notification).then().statusCode(200)

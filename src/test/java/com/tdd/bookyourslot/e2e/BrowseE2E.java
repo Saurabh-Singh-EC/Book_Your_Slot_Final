@@ -8,8 +8,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.not;
 
 class BrowseE2E extends E2ESupport {
 
@@ -26,16 +24,16 @@ class BrowseE2E extends E2ESupport {
 
     @Test
     void listsAMovieThatHasAnUpcomingShow() {
-        anonymous().get("/api/v1/movies").then().statusCode(200)
-                .body("id", hasItem((int) movieId));
+        assertThat(allPages(anonymous(), "/api/v1/movies")).extracting(movie -> ((Number) movie.get("id")).longValue())
+                .contains(movieId);
     }
 
     @Test
     void doesNotListAMovieWithoutShows() {
         long withoutShows = createMovie();
 
-        anonymous().get("/api/v1/movies").then().statusCode(200)
-                .body("id", not(hasItem((int) withoutShows)));
+        assertThat(allPages(anonymous(), "/api/v1/movies")).extracting(movie -> ((Number) movie.get("id")).longValue())
+                .doesNotContain(withoutShows);
     }
 
     @Test

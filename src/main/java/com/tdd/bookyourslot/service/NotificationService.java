@@ -9,6 +9,9 @@ import com.tdd.bookyourslot.model.Notification;
 import com.tdd.bookyourslot.model.Showtime;
 import com.tdd.bookyourslot.model.UserInfo;
 import com.tdd.bookyourslot.repository.NotificationRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +20,8 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+
+import static com.tdd.bookyourslot.service.Paging.withoutSort;
 
 @Service
 public class NotificationService {
@@ -48,10 +53,12 @@ public class NotificationService {
     }
 
     @Transactional(readOnly = true)
-    public NotificationListResponseDTO getNotifications(UserInfo user) {
-        return NotificationListResponseDTO.of(notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(user.getId()).stream()
-                .map(NotificationResponseDTO::from)
-                .toList());
+    /** One page of the user's notifications, newest first, and how many of all of them are unread. */
+    public NotificationListResponseDTO getNotifications(UserInfo user, Pageable pageable) {
+        Page<NotificationResponseDTO> page = notificationRepository
+                .findByUserIdOrderByCreatedAtDescIdDesc(user.getId(), withoutSort(pageable))
+                .map(NotificationResponseDTO::from);
+        return new NotificationListResponseDTO(new PagedModel<>(page), notificationRepository.countByUserIdAndReadAtIsNull(user.getId()));
     }
 
     /** Someone else's notification looks the same as a missing one. */

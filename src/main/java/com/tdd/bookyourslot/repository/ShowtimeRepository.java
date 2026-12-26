@@ -3,6 +3,8 @@ package com.tdd.bookyourslot.repository;
 import com.tdd.bookyourslot.dto.catalog.AdminShowtimeResponseDTO;
 import com.tdd.bookyourslot.model.Showtime;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -48,7 +50,7 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
     @Query("select s from Showtime s where s.id = :id")
     Optional<Showtime> findByIdForUpdate(@Param("id") Long id);
 
-    @Query("""
+    @Query(value = """
             select new com.tdd.bookyourslot.dto.catalog.AdminShowtimeResponseDTO(
                 s.id, m.id, m.title, sc.id, sc.name, s.startTime, s.endTime, s.price, s.status, s.cancellationReason,
                 count(ss),
@@ -56,6 +58,7 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
             from Showtime s join s.movie m join s.screen sc left join ShowSeat ss on ss.showtime = s
             where s.startTime > :now
             group by s.id, m.id, m.title, sc.id, sc.name, s.startTime, s.endTime, s.price, s.status, s.cancellationReason
-            order by s.startTime, sc.name""")
-    List<AdminShowtimeResponseDTO> findUpcomingWithSeatCounts(@Param("now") LocalDateTime now);
+            order by s.startTime, sc.name, s.id""",
+            countQuery = "select count(s) from Showtime s where s.startTime > :now")
+    Page<AdminShowtimeResponseDTO> findUpcomingWithSeatCounts(@Param("now") LocalDateTime now, Pageable pageable);
 }
