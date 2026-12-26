@@ -34,6 +34,11 @@ services:
       DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in your shell or in a .env file}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your shell or in a .env file}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      MAIL_HOST: in-v3.mailjet.com
+      MAIL_USERNAME: ${MAIL_USERNAME:?Set MAIL_USERNAME in your shell or in a .env file}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:?Set MAIL_PASSWORD in your shell or in a .env file}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in your shell or in a .env file}
+      RESET_LINK_URL: http://localhost:9080/api/v1/auth/password-reset/{key}
     depends_on:
       mysql:
         condition: service_healthy

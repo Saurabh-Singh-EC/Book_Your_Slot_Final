@@ -4,6 +4,7 @@ import com.tdd.bookyourslot.dto.user.ResetLoggedInUserPasswordRequestDTO;
 import com.tdd.bookyourslot.dto.user.ResetNotLoggedInUserPasswordDTO;
 import com.tdd.bookyourslot.dto.user.UserInfoRegisterDTO;
 import com.tdd.bookyourslot.exception.ApiException;
+import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
 import com.tdd.bookyourslot.model.Role;
 import com.tdd.bookyourslot.model.UserInfo;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -38,6 +40,7 @@ class UserInfoServiceTest {
     @Mock private RoleService roleService;
     @Mock private UserRoleService userRoleService;
     @Mock private ResetPasswordService resetPasswordService;
+    @Mock private ApplicationEventPublisher events;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4); // low cost keeps tests fast
     private UserInfoService service;
@@ -45,8 +48,18 @@ class UserInfoServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserInfoService(userRepository, passwordEncoder, roleService, userRoleService, resetPasswordService);
+        service = new UserInfoService(userRepository, passwordEncoder, roleService, userRoleService, resetPasswordService, events);
         user = new UserInfo("Alice", "T", EMAIL, passwordEncoder.encode("OldPass1!"), "address");
+    }
+
+    @Test
+    void aResetLinkIsHandedToTheMailerNotLogged() {
+        UserInfo user = new UserInfo("Alice", "T", EMAIL, "hash", "address");
+        when(resetPasswordService.createResetLink(EMAIL)).thenReturn("https://app.example/reset?key=abc");
+
+        service.generateResetPasswordLink(user);
+
+        verify(events).publishEvent(new PasswordResetRequested(user.getId(), EMAIL, "https://app.example/reset?key=abc"));
     }
 
     @Test

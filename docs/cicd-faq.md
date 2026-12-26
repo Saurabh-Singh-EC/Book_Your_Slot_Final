@@ -418,6 +418,30 @@ the Service is a NodePort on 30081 (`values-local.yaml`). Earlier the smoke test
 tunnel, which Jenkins closed at the end of the run, so the app was running but unreachable. UAT and prod keep a
 ClusterIP Service behind their Ingress.
 
+## Emails
+
+### Where do the app's emails go?
+
+Through Mailjet's SMTP server (`MAIL_HOST`/`MAIL_PORT` in the ConfigMap), logged in with the API key and secret key
+(`MAIL_USERNAME`/`MAIL_PASSWORD`), from the sender verified at Mailjet (`MAIL_FROM`). The three come from Jenkins
+credentials into the `bookyourslot` Secret (`local-env-up.sh`; by hand, from `.env`), so the public repository has no
+login and no personal address. The automated tests never send real emails: they use a throwaway Mailpit container.
+
+### How does a password reset email work?
+
+`POST /api/v1/auth/password-reset` saves the link (only a hash of its key) and answers 202 at once. After the change
+is committed, a background thread sends the email **to** the user's own address **from** `MAIL_FROM`. Sending in the
+background keeps the answer equally fast for unknown addresses (no email), so accounts cannot be discovered by timing,
+and a mail outage does not fail the request: it is logged as an error, without the link. Until there is a front end,
+the link (`RESET_LINK_URL`) points to the API's check; set the new password with
+`POST /api/v1/auth/password-reset/confirm`.
+
+### Why do the emails land in spam?
+
+The sender is a Gmail address sent through Mailjet's servers: that fails Gmail's sender checks (DMARC). Fine for local
+testing; for real users send from your own domain (e.g. `no-reply@bookyourslot.ch`) with the DNS records Mailjet gives
+you. Only `MAIL_FROM` changes.
+
 ## Testing endpoints
 
 ### How do I test an endpoint from Postman?

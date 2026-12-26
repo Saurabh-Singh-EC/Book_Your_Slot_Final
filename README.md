@@ -59,6 +59,8 @@ cp .env.example .env
 | `MYSQL_PASSWORD` | yes | Password of the app's database user. Generate: `openssl rand -hex 24` |
 | `MYSQL_ROOT_PASSWORD` | yes | MySQL root password. Generate: `openssl rand -hex 24` |
 | `ADMIN_EMAIL` | no | A registered account to make admin at startup (see [First steps](#first-steps-create-an-admin-and-a-show)) |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | yes | Mailjet SMTP login: the API key and the secret key from your Mailjet account |
+| `MAIL_FROM` | yes | Sender of the app's emails, verified at Mailjet, in quotes: `"BookYourSlot <you@example.com>"` |
 
 ### 2a. Run everything in Docker
 
@@ -188,7 +190,7 @@ with 401.
 | POST | `/register` | Create an account (201). Passwords: 12 to 72 characters, no other rules |
 | POST | `/login` | Returns `access_token`, `refresh_token` and the user |
 | POST | `/refresh-token` | Body `{"refresh_token": "..."}`; returns a new `access_token` |
-| POST | `/password-reset` | Forgotten password: body `{"email": "..."}`. Same answer whether or not the email exists |
+| POST | `/password-reset` | Forgotten password: body `{"email": "..."}`. 202 whether or not the email exists; an account gets an email with the link (sent in the background, never logged) |
 | GET | `/password-reset/{key}` | Check a reset link (valid 30 minutes, single use): 204 if it can be used. Only a hash of the key is stored |
 | POST | `/password-reset/confirm` | Set the new password: `key`, `newPassword`, `confirmNewPassword` |
 
@@ -285,6 +287,9 @@ environment variables, read by `src/main/resources/application.yml`:
 | `DB_USERNAME`, `DB_PASSWORD` | yes | (none) | Database account |
 | `JWT_SECRET` | yes | (none) | Signing key for tokens, at least 64 bytes |
 | `ADMIN_EMAIL` | no | (none) | Registered account to make admin at startup |
+| `MAIL_HOST`, `MAIL_PORT` | yes, no | (none), 587 | SMTP server for the app's emails (Mailjet: `in-v3.mailjet.com`); encrypted (STARTTLS) and with a login |
+| `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | yes | (none) | SMTP login (Secret) and the sender address |
+| `RESET_LINK_URL` | yes | (none) | Link in the reset email, with `{key}`: the front end's page, or the API's `/api/v1/auth/password-reset/{key}` until there is one |
 | `CINEMA_TIME_ZONE` | no | Europe/Zurich | The cinema's time zone: show times are its local times, and booking and cancellation rules use its clock |
 | `DB_POOL_SIZE` | no | 10 | Maximum database connections |
 | `DB_CONNECTION_TIMEOUT` | no | 5000 | Milliseconds a request waits for a free database connection before failing |
@@ -361,9 +366,10 @@ publish no image, and a failing scan deploys nothing. The app pipeline needs MyS
 1. **Tools on Jenkins' PATH:** Manage Jenkins → System → Global properties → Environment variables: add
    `PATH+EXTRA` = `/opt/homebrew/bin:/usr/local/bin` (where Homebrew's kind, helm and kubectl and Docker Desktop's
    docker are).
-2. **Credentials:** Manage Jenkins → Credentials → (global) → Add credentials, kind *Secret text*, twice:
-   ID `bookyourslot-db-password` (the value of `MYSQL_PASSWORD` in `.env`) and ID `bookyourslot-jwt-secret`
-   (the value of `JWT_SECRET`).
+2. **Credentials:** Manage Jenkins → Credentials → (global) → Add credentials, kind *Secret text*, five times:
+   ID `bookyourslot-db-password` (the value of `MYSQL_PASSWORD` in `.env`), `bookyourslot-jwt-secret` (`JWT_SECRET`),
+   `bookyourslot-mail-username` and `bookyourslot-mail-password` (Mailjet's API key and secret key) and
+   `bookyourslot-mail-from` (the sender, e.g. `BookYourSlot <you@example.com>`, without quotes).
 3. **The two jobs:** New Item → *Pipeline*, then under *Pipeline*: Definition *Pipeline script from SCM*, SCM *Git*,
    repository URL of this repository, branch `*/main`, Script Path `Jenkinsfile` (job `bookyourslot`) or
    `deploy/jenkins/environment.Jenkinsfile` (job `bookyourslot-environment`). Leave all build triggers off.

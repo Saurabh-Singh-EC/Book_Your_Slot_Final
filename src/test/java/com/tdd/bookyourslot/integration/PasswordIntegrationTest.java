@@ -1,29 +1,27 @@
 package com.tdd.bookyourslot.integration;
 
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
+import com.tdd.bookyourslot.integration.support.Mailbox;
 import org.junit.jupiter.api.Test;
-import com.tdd.bookyourslot.service.ResetPasswordService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doAnswer;
 
 class PasswordIntegrationTest extends AbstractIntegrationTest {
 
     private static final String NEW_PASSWORD = "N3w!password-2030";
-
-    @MockitoSpyBean private ResetPasswordService resetPasswordService;
 
     @Autowired private Clock clock;
 
@@ -73,6 +71,33 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void theResetLinkIsEmailedToTheUserFromTheConfiguredSender() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+
+        String key = requestResetKey(email);
+
+        Mailbox.Email received = mailbox().latestTo(email);
+        assertThat(received.to()).isEqualTo(email);
+        assertThat(received.from()).isEqualTo("BookYourSlot Tests <no-reply@bookyourslot.test>");
+        assertThat(received.subject()).isEqualTo("Reset your BookYourSlot password");
+        assertThat(received.text()).contains("http://localhost/api/v1/auth/password-reset/" + key, "within 30 minutes");
+    }
+
+    @Test
+    void anUnknownEmailGetsTheSameAnswerAndNoEmail() throws Exception {
+        String unknown = uniqueEmail();
+        String known = uniqueEmail();
+        register(known).assertStatus(201);
+
+        postPublic("/auth/password-reset", Map.of("email", unknown)).assertStatus(202);
+        postPublic("/auth/password-reset", Map.of("email", known)).assertStatus(202);
+
+        mailbox().latestTo(known);
+        assertThat(mailbox().find(unknown)).isEmpty();
+    }
+
+    @Test
     void theDatabaseKeepsOnlyAHashOfTheResetKey() throws Exception {
         String email = uniqueEmail();
         register(email).assertStatus(201);
@@ -80,7 +105,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
 
         String stored = jdbcTemplate.queryForObject("select key_hash from reset_password where email = ?", String.class, email);
         assertThat(stored).isNotEqualTo(key).doesNotContain(key)
-                .isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8))));
+                .isEqualTo(sha256(key));
     }
 
     @Test
@@ -180,16 +205,33 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         getAs(token, "/users/me").assertStatus(200);
     }
 
-    /** Requests a reset link and takes its key from the link the app creates (the database only has its hash). */
+    /** Requests a reset link and takes its key from the email the user receives (the database only has its hash). */
     private String requestResetKey(String email) throws Exception {
-        AtomicReference<String> link = new AtomicReference<>();
-        doAnswer(call -> {
-            link.set((String) call.callRealMethod());
-            return link.get();
-        }).when(resetPasswordService).createResetLink(email);
         postPublic("/auth/password-reset", Map.of("email", email)).assertStatus(202);
         assertThat(resetLinkCount(email)).isEqualTo(1);
-        return link.get().substring(link.get().lastIndexOf('/') + 1);
+        // Each request replaces the previous link, so wait for the email carrying this one.
+        Instant deadline = Instant.now().plusSeconds(10);
+        while (true) {
+            String key = keyIn(mailbox().latestTo(email).text());
+            if (sha256(key).equals(storedKeyHash(email)) || Instant.now().isAfter(deadline)) {
+                return key;
+            }
+            Thread.sleep(100);
+        }
+    }
+
+    private static String keyIn(String emailText) {
+        Matcher link = Pattern.compile("/api/v1/auth/password-reset/([A-Za-z0-9_-]+)").matcher(emailText);
+        assertThat(link.find()).as("reset link in: " + emailText).isTrue();
+        return link.group(1);
+    }
+
+    private static String sha256(String key) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private String storedKeyHash(String email) {
+        return jdbcTemplate.queryForObject("select key_hash from reset_password where email = ?", String.class, email);
     }
 
     private int resetLinkCount(String email) {

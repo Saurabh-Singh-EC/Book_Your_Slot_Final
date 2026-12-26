@@ -11,6 +11,7 @@ config:
   DB_USERNAME: bookyourslot
   DB_POOL_SIZE: "20"
   LOG_LEVEL: WARN
+  RESET_LINK_URL: https://bookyourslot.example.com/reset-password?key={key}
 
 resources:
   requests:

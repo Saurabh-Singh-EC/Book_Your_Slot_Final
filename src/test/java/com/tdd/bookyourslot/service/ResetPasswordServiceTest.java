@@ -2,7 +2,6 @@ package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.model.ResetPassword;
 import com.tdd.bookyourslot.repository.ResetPasswordRepository;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,9 +9,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -38,15 +34,9 @@ class ResetPasswordServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE);
-        service = new ResetPasswordService(repository, clock);
-        // The link is built from the current request.
-        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+        service = new ResetPasswordService(repository, clock, "https://app.example/reset?key={key}");
     }
 
-    @AfterEach
-    void tearDown() {
-        RequestContextHolder.resetRequestAttributes();
-    }
 
     @Test
     void createReplacesThePreviousLinkAndExpiresIn30Minutes() {
@@ -58,8 +48,9 @@ class ResetPasswordServiceTest {
         inOrder.verify(repository).save(saved.capture());
 
         assertThat(saved.getValue().getEmail()).isEqualTo(EMAIL);
-        assertThat(url).contains("/api/v1/auth/password-reset/");
-        String key = url.substring(url.lastIndexOf('/') + 1);
+        // The configured link, with the key in place of {key}.
+        assertThat(url).startsWith("https://app.example/reset?key=");
+        String key = url.substring(url.indexOf('=') + 1);
         // 32 random bytes, URL-safe Base64 without padding; only the hash is stored.
         assertThat(key).hasSize(43).matches("[A-Za-z0-9_-]+");
         assertThat(saved.getValue().getKeyHash()).isEqualTo(ResetPasswordService.hash(key)).doesNotContain(key);

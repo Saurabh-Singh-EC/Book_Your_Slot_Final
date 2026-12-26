@@ -9,6 +9,7 @@ image:
 config:
   DB_URL: jdbc:mysql://bookyourslot-uat.mysql.example.com:3306/bookyourslot?sslMode=REQUIRED
   DB_USERNAME: bookyourslot
+  RESET_LINK_URL: https://uat.bookyourslot.example.com/reset-password?key={key}
 
 podDisruptionBudget:
   enabled: true

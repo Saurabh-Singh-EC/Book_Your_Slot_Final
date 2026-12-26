@@ -2,6 +2,22 @@
 jwt:
   secret: test-only-jwt-secret-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJKLMNOPQRSTUVWXYZ
 
+# The tests' throwaway Mailpit (host and port set by the test base class): no login, no encryption.
+spring:
+  mail:
+    host: localhost
+    port: 1025
+    username: ""
+    password: ""
+    properties:
+      mail.smtp.auth: false
+      mail.smtp.starttls.enable: false
+      mail.smtp.starttls.required: false
+
+app:
+  mail-from: "BookYourSlot Tests <no-reply@bookyourslot.test>"
+  password-reset-link: http://localhost/api/v1/auth/password-reset/{key}
+
 logging:
   level:
     root: WARN

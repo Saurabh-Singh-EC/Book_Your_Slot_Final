@@ -22,6 +22,10 @@ config:
   LOG_LEVEL: INFO
   APP_LOG_LEVEL: INFO
   ADMIN_EMAIL: ""
+  # Mailjet's SMTP server; MAIL_USERNAME, MAIL_PASSWORD and MAIL_FROM come from the Secret.
+  MAIL_HOST: in-v3.mailjet.com
+  MAIL_PORT: "587"
+  RESET_LINK_URL: ""  # required: where the reset email's link points, with {key}
   # Heap = 75% of the container's memory limit.
   JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
 

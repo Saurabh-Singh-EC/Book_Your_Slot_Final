@@ -21,7 +21,7 @@
     "config": {
       "description": "Environment variables for the app. Values must be strings: quote numbers, e.g. \"10\".",
       "type": "object",
-      "required": ["DB_URL", "DB_USERNAME"],
+      "required": ["DB_URL", "DB_USERNAME", "MAIL_HOST", "RESET_LINK_URL"],
       "properties": {
         "DB_URL": { "type": "string", "pattern": "^(jdbc:mysql://.+)?$" },
         "DB_USERNAME": { "type": "string" },
@@ -30,8 +30,13 @@
         "DB_SOCKET_TIMEOUT": { "type": "string", "pattern": "^[1-9][0-9]*$" },
         "LOG_LEVEL": { "enum": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "OFF"] },
         "APP_LOG_LEVEL": { "enum": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "OFF"] },
+        "MAIL_HOST": { "type": "string", "minLength": 1 },
+        "MAIL_PORT": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+        "RESET_LINK_URL": { "type": "string", "pattern": "^https?://.*\\{key\\}" },
         "DB_PASSWORD": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
-        "JWT_SECRET": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." }
+        "JWT_SECRET": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
+        "MAIL_USERNAME": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
+        "MAIL_PASSWORD": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." }
       },
       "additionalProperties": { "type": "string" }
     },

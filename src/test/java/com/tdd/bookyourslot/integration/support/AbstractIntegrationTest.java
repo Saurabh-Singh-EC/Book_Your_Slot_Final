@@ -13,6 +13,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mysql.MySQLContainer;
 
 import java.util.Map;
@@ -39,9 +40,13 @@ public abstract class AbstractIntegrationTest {
 
     // Pinned LTS image so test runs are reproducible. Started once, stopped by Testcontainers at JVM exit.
     private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
+    // Catches the app's emails; nothing is delivered. Port 1025 takes mail, 8025 is its API.
+    private static final GenericContainer<?> MAILPIT = new GenericContainer<>("axllent/mailpit:v1.35.1")
+            .withExposedPorts(1025, 8025);
 
     static {
         MYSQL.start();
+        MAILPIT.start();
     }
 
     @DynamicPropertySource
@@ -49,11 +54,18 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
         registry.add("spring.datasource.username", MYSQL::getUsername);
         registry.add("spring.datasource.password", MYSQL::getPassword);
+        registry.add("spring.mail.host", MAILPIT::getHost);
+        registry.add("spring.mail.port", () -> MAILPIT.getMappedPort(1025));
     }
 
     @Autowired protected MockMvc mockMvc;
     @Autowired protected ObjectMapper objectMapper;
     @Autowired protected JdbcTemplate jdbcTemplate;
+
+    /** The emails the app sent during the tests. */
+    protected Mailbox mailbox() {
+        return new Mailbox(MAILPIT, objectMapper);
+    }
 
     /** Sends the request and returns status + parsed JSON body. Never throws on 4xx/5xx. */
     protected ApiResponse call(MockHttpServletRequestBuilder request) throws Exception {

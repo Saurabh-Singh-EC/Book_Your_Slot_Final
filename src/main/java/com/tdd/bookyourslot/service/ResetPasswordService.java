@@ -2,9 +2,9 @@ package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.model.ResetPassword;
 import com.tdd.bookyourslot.repository.ResetPasswordRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -27,17 +27,19 @@ import java.util.Optional;
 @Service
 public class ResetPasswordService {
 
-    static final Duration LINK_VALIDITY = Duration.ofMinutes(30);
-    private static final String VERIFY_PATH = "api/v1/auth/password-reset/";
+    public static final Duration LINK_VALIDITY = Duration.ofMinutes(30);
     private static final int KEY_BYTES = 32;
 
     private final SecureRandom random = new SecureRandom();
     private final ResetPasswordRepository resetPasswordRepository;
     private final Clock clock;
+    private final String linkTemplate;
 
-    public ResetPasswordService(ResetPasswordRepository resetPasswordRepository, Clock clock) {
+    public ResetPasswordService(ResetPasswordRepository resetPasswordRepository, Clock clock,
+                                @Value("${app.password-reset-link}") String linkTemplate) {
         this.resetPasswordRepository = resetPasswordRepository;
         this.clock = clock;
+        this.linkTemplate = linkTemplate;
     }
 
     /** Replaces any earlier link of this email and returns the new link; the key appears only in the returned URL. */
@@ -49,7 +51,7 @@ public class ResetPasswordService {
         random.nextBytes(bytes);
         String key = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         resetPasswordRepository.save(new ResetPassword(email, hash(key), LocalDateTime.now(clock).plus(LINK_VALIDITY)));
-        return ServletUriComponentsBuilder.fromCurrentContextPath().path(VERIFY_PATH + key).toUriString();
+        return linkTemplate.replace("{key}", key);
     }
 
     public void deleteLinksOf(String email) {

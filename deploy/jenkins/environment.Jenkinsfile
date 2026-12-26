@@ -31,6 +31,9 @@ pipeline {
                 withCredentials([
                     string(credentialsId: 'bookyourslot-db-password', variable: 'DB_PASSWORD'),
                     string(credentialsId: 'bookyourslot-jwt-secret', variable: 'JWT_SECRET'),
+                    string(credentialsId: 'bookyourslot-mail-username', variable: 'MAIL_USERNAME'),
+                    string(credentialsId: 'bookyourslot-mail-password', variable: 'MAIL_PASSWORD'),
+                    string(credentialsId: 'bookyourslot-mail-from', variable: 'MAIL_FROM'),
                 ]) {
                     sh './deploy/scripts/local-env-up.sh'
                 }

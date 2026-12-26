@@ -50,8 +50,8 @@ spec:
             - configMapRef:
                 name: {{ include "bookyourslot.fullname" . }}
             - secretRef:
-                # Must contain DB_PASSWORD and JWT_SECRET.
-                name: {{ required "secret.name is required: an existing Secret with DB_PASSWORD and JWT_SECRET" .Values.secret.name }}
+                # Must contain DB_PASSWORD, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD and MAIL_FROM.
+                name: {{ required "secret.name is required: an existing Secret with DB_PASSWORD, JWT_SECRET and the MAIL_ values" .Values.secret.name }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

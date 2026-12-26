@@ -5,12 +5,15 @@ import com.tdd.bookyourslot.dto.user.ResetNotLoggedInUserPasswordDTO;
 import com.tdd.bookyourslot.dto.user.UserInfoDTO;
 import com.tdd.bookyourslot.dto.user.UserInfoRegisterDTO;
 import com.tdd.bookyourslot.exception.ApiException;
+import com.tdd.bookyourslot.mail.PasswordResetMailer;
+import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
 import com.tdd.bookyourslot.model.Role;
 import com.tdd.bookyourslot.model.UserInfo;
 import com.tdd.bookyourslot.model.UserRole;
 import com.tdd.bookyourslot.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -39,17 +42,20 @@ public class UserInfoService {
     private final RoleService roleService;
     private final UserRoleService userRoleService;
     private final ResetPasswordService resetPasswordService;
+    private final ApplicationEventPublisher events;
 
     public UserInfoService(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
                            RoleService roleService,
                            UserRoleService userRoleService,
-                           ResetPasswordService resetPasswordService) {
+                           ResetPasswordService resetPasswordService,
+                           ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.roleService = roleService;
         this.userRoleService = userRoleService;
         this.resetPasswordService = resetPasswordService;
+        this.events = events;
     }
 
     @Transactional
@@ -75,11 +81,12 @@ public class UserInfoService {
         return userRepository.findByEmail(email);
     }
 
+    /** The link is emailed by {@link PasswordResetMailer} once this transaction commits; it is never logged. */
     @Transactional
     public void generateResetPasswordLink(UserInfo userInfo) {
-        String url = resetPasswordService.createResetLink(userInfo.getEmail());
-        // No email is sent yet, so the link is only available in the log.
-        log.info(url);
+        String link = resetPasswordService.createResetLink(userInfo.getEmail());
+        events.publishEvent(new PasswordResetRequested(userInfo.getId(), userInfo.getEmail(), link));
+        log.info("Password reset link created for user {}", userInfo.getId());
     }
 
     /** Only says whether the link can still be used: whoever holds a link learns nothing about the account. */

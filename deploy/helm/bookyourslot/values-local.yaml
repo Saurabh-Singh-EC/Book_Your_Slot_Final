@@ -14,6 +14,8 @@ config:
   DB_USERNAME: bookyourslot
   APP_LOG_LEVEL: DEBUG
   ADMIN_EMAIL: e2e-admin@bookyourslot.local
+  # No front end yet: the link points to the API's check.
+  RESET_LINK_URL: http://localhost:9081/api/v1/auth/password-reset/{key}
 
 resources:
   requests:
