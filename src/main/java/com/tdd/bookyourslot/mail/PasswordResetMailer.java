@@ -48,7 +48,9 @@ public class PasswordResetMailer {
             mailSender.send(message);
             log.info("Password reset email sent for user {}", request.userId());
         } catch (MailException e) {
-            log.error("Password reset email for user {} could not be sent: {}", request.userId(), e.getMessage());
+            // The error's text can contain the recipient's address: only its type at ERROR, the details at DEBUG.
+            log.error("Password reset email for user {} could not be sent ({})", request.userId(), e.getClass().getSimpleName());
+            log.debug("Password reset email for user {} failed", request.userId(), e);
         }
     }
 }
