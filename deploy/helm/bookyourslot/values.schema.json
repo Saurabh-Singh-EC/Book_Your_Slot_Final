@@ -33,6 +33,10 @@
         "MAIL_HOST": { "type": "string", "minLength": 1 },
         "MAIL_PORT": { "type": "string", "pattern": "^[1-9][0-9]*$" },
         "RESET_LINK_URL": { "type": "string", "pattern": "^https?://.*\\{key\\}" },
+        "CORS_ALLOWED_ORIGINS": {
+          "description": "Comma-separated origins: scheme, host and optional port, no path.",
+          "type": "string", "pattern": "^(https?://[^/,\\s]+(,https?://[^/,\\s]+)*)?$"
+        },
         "DB_PASSWORD": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
         "JWT_SECRET": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
         "MAIL_USERNAME": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },

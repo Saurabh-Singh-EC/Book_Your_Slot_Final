@@ -418,6 +418,20 @@ the Service is a NodePort on 30081 (`values-local.yaml`). Earlier the smoke test
 tunnel, which Jenkins closed at the end of the run, so the app was running but unreachable. UAT and prod keep a
 ClusterIP Service behind their Ingress.
 
+## CORS (calling the API from a website)
+
+### What is CORS, and why is it switched on?
+
+A browser lets a web page read answers only from the address the page came from, unless the other address allows
+it. That stops a bad website in one tab from using your login on another site. The front end (e.g. Angular on
+`http://localhost:4200`) and the API (`http://localhost:9081`) are two addresses to the browser, so the API says which
+pages may use it: `CORS_ALLOWED_ORIGINS` (locally `http://localhost:4200,http://localhost:5173`; none by default).
+Before a call, the browser asks with an `OPTIONS` request (no token needed); pages from other addresses get 403.
+
+It is not access control for the API: Postman, curl and other servers are never affected, and the login still
+protects every call. When the front end is served from the same address as the API (e.g. `bookyourslot.ch` and
+`bookyourslot.ch/api`), browsers never ask and the setting stays empty.
+
 ## Emails
 
 ### Where do the app's emails go?

@@ -16,6 +16,8 @@ config:
   ADMIN_EMAIL: e2e-admin@bookyourslot.local
   # No front end yet: the link points to the API's check.
   RESET_LINK_URL: http://localhost:9081/api/v1/auth/password-reset/{key}
+  # Front-end development servers: Angular (4200) and Vite/React (5173). Keep the one in use.
+  CORS_ALLOWED_ORIGINS: http://localhost:4200,http://localhost:5173
 
 resources:
   requests:

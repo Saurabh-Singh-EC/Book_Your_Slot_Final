@@ -290,6 +290,7 @@ environment variables, read by `src/main/resources/application.yml`:
 | `MAIL_HOST`, `MAIL_PORT` | yes, no | (none), 587 | SMTP server for the app's emails (Mailjet: `in-v3.mailjet.com`); encrypted (STARTTLS) and with a login |
 | `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | yes | (none) | SMTP login (Secret) and the sender address |
 | `RESET_LINK_URL` | yes | (none) | Link in the reset email, with `{key}`: the front end's page, or the API's `/api/v1/auth/password-reset/{key}` until there is one |
+| `CORS_ALLOWED_ORIGINS` | no | (none) | Front-end addresses a browser may call the API from, comma-separated (e.g. `http://localhost:4200`); not needed when the front end is served from the same address |
 | `CINEMA_TIME_ZONE` | no | Europe/Zurich | The cinema's time zone: show times are its local times, and booking and cancellation rules use its clock |
 | `DB_POOL_SIZE` | no | 10 | Maximum database connections |
 | `DB_CONNECTION_TIMEOUT` | no | 5000 | Milliseconds a request waits for a free database connection before failing |

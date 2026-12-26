@@ -26,6 +26,8 @@ config:
   MAIL_HOST: in-v3.mailjet.com
   MAIL_PORT: "587"
   RESET_LINK_URL: ""  # required: where the reset email's link points, with {key}
+  # Front-end addresses a browser may call the API from (comma-separated); empty when served from the same address.
+  CORS_ALLOWED_ORIGINS: ""
   # Heap = 75% of the container's memory limit.
   JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
 
