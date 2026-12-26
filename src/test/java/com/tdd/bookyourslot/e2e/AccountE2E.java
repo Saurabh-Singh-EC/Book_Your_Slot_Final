@@ -23,7 +23,8 @@ class AccountE2E extends E2ESupport {
         register(email, PASSWORD).then().statusCode(201)
                 .body("email", equalTo(email))
                 .body("roleName", equalTo("USER"))
-                .body("password", nullValue());
+                .body("password", nullValue())
+                .body("permissions", nullValue());
     }
 
     @Test

@@ -16,7 +16,6 @@ public class UserDTOMapper {
         UserInfoDTO userInfoDTO = new UserInfoDTO();
         BeanUtils.copyProperties(userInfo, userInfoDTO);
         userInfoDTO.setRoleName(role.getName());
-        userInfoDTO.setPermissions(role.getPermission());
         return userInfoDTO;
     }
 

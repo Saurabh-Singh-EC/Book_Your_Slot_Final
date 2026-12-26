@@ -13,5 +13,4 @@ public class UserInfoDTO {
     private String email;
     private String address;
     private String roleName;
-    private String permissions;
 }

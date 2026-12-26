@@ -5,6 +5,7 @@ import com.auth0.jwt.algorithms.Algorithm;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Value;
 
 import java.time.Instant;
@@ -34,6 +35,20 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(profile.json().at("/email").asString()).isEqualTo(email);
         assertThat(profile.json().at("/roleName").asString()).isEqualTo("USER");
+    }
+
+    @Test
+    void theUserInResponsesHasItsRoleButNotTheInternalPermissions() throws Exception {
+        String email = uniqueEmail();
+        ApiResponse registered = register(email).assertStatus(201);
+        ApiResponse login = login(email, PASSWORD).assertStatus(200);
+        ApiResponse profile = getAs(login.json().at("/access_token").asString(), "/users/me").assertStatus(200);
+
+        // Permissions stay in the token and on the server; a client only needs the role.
+        for (JsonNode user : List.of(registered.json(), login.json().get("user"), profile.json())) {
+            assertThat(user.propertyNames())
+                    .containsExactlyInAnyOrder("id", "firstName", "lastName", "email", "address", "roleName");
+        }
     }
 
     @Test
