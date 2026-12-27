@@ -1,6 +1,7 @@
 package com.tdd.bookyourslot.controller;
 
 import com.tdd.bookyourslot.dto.user.ChangePasswordRequestDTO;
+import com.tdd.bookyourslot.dto.user.UpdateProfileRequestDTO;
 import com.tdd.bookyourslot.dto.user.UserResponseDTO;
 import com.tdd.bookyourslot.security.AuthenticatedUser;
 import com.tdd.bookyourslot.service.UserService;
@@ -24,6 +25,12 @@ public class UserController {
     public UserResponseDTO profile(Authentication authentication) {
         AuthenticatedUser user = (AuthenticatedUser) authentication.getPrincipal();
         return UserResponseDTO.from(user.getUser());
+    }
+
+    @PutMapping
+    public UserResponseDTO updateProfile(@RequestBody @Valid UpdateProfileRequestDTO request, Authentication authentication) {
+        AuthenticatedUser user = (AuthenticatedUser) authentication.getPrincipal();
+        return userService.updateProfile(user.getUser().getId(), request);
     }
 
     @PostMapping("/password")

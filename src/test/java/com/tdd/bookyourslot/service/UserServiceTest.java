@@ -3,6 +3,8 @@ package com.tdd.bookyourslot.service;
 import com.tdd.bookyourslot.dto.user.ChangePasswordRequestDTO;
 import com.tdd.bookyourslot.dto.user.PasswordResetConfirmRequestDTO;
 import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
+import com.tdd.bookyourslot.dto.user.UpdateProfileRequestDTO;
+import com.tdd.bookyourslot.dto.user.UserResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
@@ -66,6 +68,22 @@ class UserServiceTest {
 
         assertApiError(() -> service.registerNewUser(request), HttpStatus.CONFLICT, "Email already used");
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void updateProfileChangesNameAndAddressOnTheStoredUserOnly() {
+        user.setTokenVersion(3);
+        String passwordHash = user.getPassword();
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+
+        UserResponseDTO response = service.updateProfile(7L, new UpdateProfileRequestDTO("Alicia", "Tan", "2 New Street"));
+
+        assertThat(response.firstName()).isEqualTo("Alicia");
+        assertThat(response.lastName()).isEqualTo("Tan");
+        assertThat(response.address()).isEqualTo("2 New Street");
+        assertThat(user.getEmail()).isEqualTo(EMAIL);
+        assertThat(user.getPassword()).isEqualTo(passwordHash);
+        assertThat(user.getTokenVersion()).isEqualTo(3);
     }
 
     @Test

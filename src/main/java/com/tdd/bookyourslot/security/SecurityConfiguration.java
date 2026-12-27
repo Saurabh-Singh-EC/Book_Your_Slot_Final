@@ -25,6 +25,7 @@ import java.util.List;
 import static com.tdd.bookyourslot.model.Role.ADMIN;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpMethod.PUT;
 
 @Configuration
 @EnableWebSecurity
@@ -51,6 +52,7 @@ public class SecurityConfiguration {
 
                     configurer
                             .requestMatchers(GET, "/api/v1/users/me").hasAnyAuthority("USER:READ","ADMIN:READ")
+                            .requestMatchers(PUT, "/api/v1/users/me").hasAnyAuthority("USER:WRITE","ADMIN:WRITE")
                             .requestMatchers(POST, "/api/v1/users/me/password").hasAnyAuthority("USER:WRITE","ADMIN:WRITE")
                             .requestMatchers(POST, "/api/v1/bookings").hasAnyAuthority("USER:CREATE","ADMIN:CREATE")
                             .requestMatchers(POST, "/api/v1/bookings/*/cancel").hasAnyAuthority("USER:DELETE","ADMIN:DELETE")

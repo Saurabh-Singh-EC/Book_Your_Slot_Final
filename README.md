@@ -201,6 +201,7 @@ with 401.
 | Method | Path | Description |
 |---|---|---|
 | GET | *(base path)* | The current user |
+| PUT | *(base path)* | Change my name and address: `firstName`, `lastName`, `address` (all required). The email cannot be changed yet |
 | POST | `/password` | Change password: `oldPassword`, `newPassword`, `confirmNewPassword` |
 
 **Paged lists:** `?page=0&size=20` (page numbers start at 0; size 20 by default, at most 100). Each list has a fixed

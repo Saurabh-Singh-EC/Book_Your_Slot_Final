@@ -72,6 +72,20 @@ class AccountE2E extends E2ESupport {
     }
 
     @Test
+    void updatesTheNameAndAddressOfTheLoggedInUser() {
+        Account user = newUser();
+
+        as(user.accessToken()).body(Map.of("firstName", "Alicia", "lastName", "Tan", "address", "2 New Street"))
+                .put(PROFILE).then().statusCode(200)
+                .body("firstName", equalTo("Alicia"))
+                .body("email", equalTo(user.email()));
+
+        as(user.accessToken()).get(PROFILE).then().statusCode(200)
+                .body("lastName", equalTo("Tan"))
+                .body("address", equalTo("2 New Street"));
+    }
+
+    @Test
     void exchangesARefreshTokenForAWorkingAccessToken() {
         Account user = newUser();
 

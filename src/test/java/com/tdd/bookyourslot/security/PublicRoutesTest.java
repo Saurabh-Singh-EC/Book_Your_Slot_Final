@@ -31,6 +31,7 @@ class PublicRoutesTest {
             "POST, /api/v1/bookings,                      false",
             "POST, /api/v1/bookings/5/cancel,             false",
             "GET,  /api/v1/users/me,                      false",
+            "PUT,  /api/v1/users/me,                      false",
             "POST, /api/v1/users/me/password,             false",
             "GET,  /actuator/health,                      true",
             "GET,  /actuator/health/liveness,             true",

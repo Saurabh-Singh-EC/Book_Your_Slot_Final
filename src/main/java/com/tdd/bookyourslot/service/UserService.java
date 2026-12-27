@@ -4,6 +4,7 @@ import com.tdd.bookyourslot.dto.user.ChangePasswordRequestDTO;
 import com.tdd.bookyourslot.dto.user.PasswordResetConfirmRequestDTO;
 import com.tdd.bookyourslot.dto.user.UserResponseDTO;
 import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
+import com.tdd.bookyourslot.dto.user.UpdateProfileRequestDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.mail.PasswordResetMailer;
 import com.tdd.bookyourslot.mail.PasswordResetRequested;
@@ -95,6 +96,20 @@ public class UserService {
                 .orElseThrow(() -> new IllegalStateException("Reset link " + link.getId() + " belongs to no account."));
         updatePassword(userInfo, request.newPassword());
         resetPasswordService.deleteLinksOf(userInfo.getEmail());
+    }
+
+    /**
+     * Loads the user again rather than saving the one from the token's request: that copy may be stale, and saving it
+     * would put back an older password or token version.
+     */
+    @Transactional
+    public UserResponseDTO updateProfile(Long userId, UpdateProfileRequestDTO request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalStateException("Authenticated user " + userId + " does not exist."));
+        user.setFirstName(request.firstName());
+        user.setLastName(request.lastName());
+        user.setAddress(request.address());
+        return UserResponseDTO.from(user);
     }
 
     @Transactional
