@@ -17,7 +17,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query(value = "select b from Booking b join fetch b.showtime s join fetch s.movie join fetch s.screen " +
             "where b.user.id = :userId order by b.createdAt desc, b.id desc",
             countQuery = "select count(b) from Booking b where b.user.id = :userId")
-    Page<Booking> findAllByUserIdNewestFirst(@Param("userId") int userId, Pageable pageable);
+    Page<Booking> findAllByUserIdNewestFirst(@Param("userId") Long userId, Pageable pageable);
 
     /** The booking, locked until the transaction ends, so two cancellations of it cannot interleave. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

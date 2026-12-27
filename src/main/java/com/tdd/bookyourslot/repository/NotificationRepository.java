@@ -9,10 +9,10 @@ import java.util.Optional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
-    Page<Notification> findByUserIdOrderByCreatedAtDescIdDesc(int userId, Pageable pageable);
+    Page<Notification> findByUserIdOrderByCreatedAtDescIdDesc(Long userId, Pageable pageable);
 
-    long countByUserIdAndReadAtIsNull(int userId);
+    long countByUserIdAndReadAtIsNull(Long userId);
 
     /** The notification, only if it belongs to the user. */
-    Optional<Notification> findByIdAndUserId(Long id, int userId);
+    Optional<Notification> findByIdAndUserId(Long id, Long userId);
 }

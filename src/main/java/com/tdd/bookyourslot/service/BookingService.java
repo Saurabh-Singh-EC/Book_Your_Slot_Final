@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -148,7 +149,7 @@ public class BookingService {
     }
 
     private static boolean canCancel(Booking booking, UserInfo requester) {
-        return booking.getUser().getId() == requester.getId() || requester.getRole() == Role.ADMIN;
+        return Objects.equals(booking.getUser().getId(), requester.getId()) || requester.getRole() == Role.ADMIN;
     }
 
     private static String alreadyBookedMessage(List<Seat> taken) {

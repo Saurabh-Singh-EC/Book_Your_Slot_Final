@@ -200,6 +200,15 @@ class BookingServiceTest {
     class Cancel {
 
         @Test
+        void theOwnerIsRecognisedByIdValueNotByObject() {
+            // Ids are Long objects: two loads of the same user hold equal but separate ones (== fails above 127).
+            UserInfo owner = user(1000);
+            givenBookingOf(owner);
+
+            assertThat(service.cancelBooking(5L, user(1000)).status()).isEqualTo(BookingStatus.CANCELLED);
+        }
+
+        @Test
         void ownerCanCancelAndSeatsAreReleased() {
             Booking booking = givenBookingOf(alice);
             ShowSeat held = heldBy(booking);
@@ -294,7 +303,7 @@ class BookingServiceTest {
     @Test
     void listsTheUsersBookings() {
         Booking booking = booking(alice);
-        when(bookingRepository.findAllByUserIdNewestFirst(10, PageRequest.of(0, 20))).thenReturn(new PageImpl<>(List.of(booking)));
+        when(bookingRepository.findAllByUserIdNewestFirst(10L, PageRequest.of(0, 20))).thenReturn(new PageImpl<>(List.of(booking)));
 
         assertThat(service.getUserBookings(alice, PageRequest.of(0, 20, Sort.by("id"))))
                 .extracting(BookingResponseDTO::id).containsExactly(5L);
@@ -350,7 +359,7 @@ class BookingServiceTest {
         return seat;
     }
 
-    private static UserInfo user(int id) {
+    private static UserInfo user(long id) {
         UserInfo user = new UserInfo("Test", "User", "user" + id + "@test.com", "x", "addr");
         user.setId(id);
         return user;

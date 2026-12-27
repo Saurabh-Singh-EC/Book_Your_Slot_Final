@@ -43,7 +43,7 @@ class PasswordResetMailerTest {
         // Mail servers' errors often name the recipient.
         doThrow(new MailSendException("550 Mailbox unavailable: " + EMAIL)).when(mailSender).send(any(SimpleMailMessage.class));
 
-        mailer.send(new PasswordResetRequested(42, EMAIL, LINK));
+        mailer.send(new PasswordResetRequested(42L, EMAIL, LINK));
 
         assertThat(logs.list).filteredOn(event -> event.getLevel() == Level.ERROR)
                 .singleElement()
@@ -55,7 +55,7 @@ class PasswordResetMailerTest {
 
     @Test
     void theEventNeverPrintsTheAddressOrTheLink() {
-        assertThat(new PasswordResetRequested(42, EMAIL, LINK).toString())
+        assertThat(new PasswordResetRequested(42L, EMAIL, LINK).toString())
                 .isEqualTo("PasswordResetRequested[userId=42]")
                 .doesNotContain(EMAIL, "secret-key");
     }

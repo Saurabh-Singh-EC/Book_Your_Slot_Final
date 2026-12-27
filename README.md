@@ -339,6 +339,7 @@ The schema is owned by [Flyway](https://documentation.red-gate.com/flyway). Ever
 | `V2__seed_roles.sql` | the `ADMIN` and `USER` roles (replaced by V4) |
 | `V3__hash_password_reset_keys.sql` | reset links keep only a SHA-256 hash of their key |
 | `V4__role_column_on_user.sql` | each user's role becomes a column of the user; the permissions of each role are defined in code (`Role`) |
+| `V5__long_user_ids_and_required_user_fields.sql` | user ids become BIGINT like every other id; a user's names, email, password and address are required |
 
 At startup Flyway applies, in order, the files the database has not had yet, and records them in the
 `flyway_schema_history` table. Hibernate then only checks that the entities match the tables
