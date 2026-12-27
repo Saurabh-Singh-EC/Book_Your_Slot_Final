@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -73,11 +74,14 @@ abstract class E2ESupport {
         return ZonedDateTime.parse(date, DateTimeFormatter.RFC_1123_DATE_TIME).withZoneSameInstant(CINEMA_ZONE).toLocalDateTime();
     }
 
-    /** Every item of a paged list, read page by page (a shared environment's lists can span pages). */
-    static List<Map<String, Object>> allPages(RequestSpecification request, String path) {
+    /**
+     * Every item of a paged list, read page by page (a shared environment's lists can span pages). A new request per
+     * page: query parameters added to a reused one would pile up (page=0&page=1…).
+     */
+    static List<Map<String, Object>> allPages(Supplier<RequestSpecification> request, String path) {
         List<Map<String, Object>> items = new ArrayList<>();
         for (int page = 0; ; page++) {
-            JsonPath body = request.queryParam("size", 100).queryParam("page", page).get(path)
+            JsonPath body = request.get().queryParam("size", 100).queryParam("page", page).get(path)
                     .then().statusCode(200).extract().jsonPath();
             items.addAll(body.getList("content"));
             if (page + 1 >= body.getInt("page.totalPages")) {

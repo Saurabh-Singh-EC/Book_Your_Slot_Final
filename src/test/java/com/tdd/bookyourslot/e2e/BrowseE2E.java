@@ -24,7 +24,7 @@ class BrowseE2E extends E2ESupport {
 
     @Test
     void listsAMovieThatHasAnUpcomingShow() {
-        assertThat(allPages(anonymous(), "/api/v1/movies")).extracting(movie -> ((Number) movie.get("id")).longValue())
+        assertThat(allPages(E2ESupport::anonymous, "/api/v1/movies")).extracting(movie -> ((Number) movie.get("id")).longValue())
                 .contains(movieId);
     }
 
@@ -32,7 +32,7 @@ class BrowseE2E extends E2ESupport {
     void doesNotListAMovieWithoutShows() {
         long withoutShows = createMovie();
 
-        assertThat(allPages(anonymous(), "/api/v1/movies")).extracting(movie -> ((Number) movie.get("id")).longValue())
+        assertThat(allPages(E2ESupport::anonymous, "/api/v1/movies")).extracting(movie -> ((Number) movie.get("id")).longValue())
                 .doesNotContain(withoutShows);
     }
 
