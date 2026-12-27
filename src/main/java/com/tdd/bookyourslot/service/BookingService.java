@@ -69,13 +69,13 @@ public class BookingService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingResponseDTO bookSeats(BookSeatsRequestDTO request, UserInfo user) {
-        Set<Long> seatIds = new TreeSet<>(request.getSeatIds());
-        if (seatIds.size() != request.getSeatIds().size()) {
+        Set<Long> seatIds = new TreeSet<>(request.seatIds());
+        if (seatIds.size() != request.seatIds().size()) {
             throw ApiException.badRequest("Each seat can only be selected once.");
         }
 
         // 1. Shared lock on the show: other bookings go ahead, a change to the show itself waits.
-        Showtime showtime = showtimeRepository.findByIdForShare(request.getShowtimeId())
+        Showtime showtime = showtimeRepository.findByIdForShare(request.showtimeId())
                 .filter(found -> found.getMovie().isActive())
                 .orElseThrow(() -> ApiException.notFound(SHOWTIME_NOT_FOUND));
         // Read under the shared lock, so a cancellation that committed while we waited is seen here.

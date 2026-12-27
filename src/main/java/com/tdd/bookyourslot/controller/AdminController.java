@@ -72,6 +72,6 @@ public class AdminController {
     @PostMapping("/showtimes/{showtimeId}/cancel")
     public ShowCancellationResponseDTO cancelShowtime(@PathVariable Long showtimeId,
                                                       @RequestBody @Valid CancelShowtimeRequestDTO request) {
-        return showCancellationService.cancelShowtime(showtimeId, request.getReason());
+        return showCancellationService.cancelShowtime(showtimeId, request.reason());
     }
 }

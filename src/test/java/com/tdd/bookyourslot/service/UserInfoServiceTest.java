@@ -1,8 +1,8 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.user.ResetLoggedInUserPasswordRequestDTO;
-import com.tdd.bookyourslot.dto.user.ResetNotLoggedInUserPasswordDTO;
-import com.tdd.bookyourslot.dto.user.UserInfoRegisterDTO;
+import com.tdd.bookyourslot.dto.user.ChangePasswordRequestDTO;
+import com.tdd.bookyourslot.dto.user.PasswordResetConfirmRequestDTO;
+import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
@@ -66,7 +66,7 @@ class UserInfoServiceTest {
     void aMissingUserRoleIsABugNotAClientError() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(roleService.getRoleByName("USER")).thenReturn(Optional.empty());
-        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
+        RegisterRequestDTO request = new RegisterRequestDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
 
         assertThatThrownBy(() -> service.registerNewUser(request)).isInstanceOf(IllegalStateException.class);
     }
@@ -74,7 +74,7 @@ class UserInfoServiceTest {
     @Test
     void registerRejectsAnEmailThatIsAlreadyUsed() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
+        RegisterRequestDTO request = new RegisterRequestDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
 
         assertApiError(() -> service.registerNewUser(request), HttpStatus.CONFLICT, "Email already used");
         verifyNoInteractions(userRoleService);
@@ -86,7 +86,7 @@ class UserInfoServiceTest {
         when(roleService.getRoleByName("USER")).thenReturn(Optional.of(new Role("USER", "USER:READ")));
         // Another registration with the same email committed between the check and the insert.
         when(userRoleService.saveNewUserRole(any())).thenThrow(new DataIntegrityViolationException("Duplicate entry"));
-        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
+        RegisterRequestDTO request = new RegisterRequestDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
 
         assertApiError(() -> service.registerNewUser(request), HttpStatus.CONFLICT, "Email already used");
     }
@@ -97,7 +97,7 @@ class UserInfoServiceTest {
         when(roleService.getRoleByName("USER")).thenReturn(Optional.of(new Role("USER", "USER:READ")));
         CannotCreateTransactionException databaseDown = new CannotCreateTransactionException("Connection refused");
         when(userRoleService.saveNewUserRole(any())).thenThrow(databaseDown);
-        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
+        RegisterRequestDTO request = new RegisterRequestDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
 
         assertThatThrownBy(() -> service.registerNewUser(request)).isSameAs(databaseDown);
     }
@@ -128,12 +128,8 @@ class UserInfoServiceTest {
             assertThat(user.getTokenVersion()).as("existing sessions are signed out").isEqualTo(1);
         }
 
-        private ResetLoggedInUserPasswordRequestDTO change(String oldPassword, String newPassword, String confirm) {
-            ResetLoggedInUserPasswordRequestDTO dto = new ResetLoggedInUserPasswordRequestDTO();
-            dto.setOldPassword(oldPassword);
-            dto.setNewPassword(newPassword);
-            dto.setConfirmNewPassword(confirm);
-            return dto;
+        private ChangePasswordRequestDTO change(String oldPassword, String newPassword, String confirm) {
+            return new ChangePasswordRequestDTO(oldPassword, newPassword, confirm);
         }
     }
 
@@ -200,12 +196,8 @@ class UserInfoServiceTest {
             assertApiError(() -> service.verifyPasswordKey(KEY), HttpStatus.BAD_REQUEST, "expired");
         }
 
-        private ResetNotLoggedInUserPasswordDTO reset(String newPassword, String confirm) {
-            ResetNotLoggedInUserPasswordDTO dto = new ResetNotLoggedInUserPasswordDTO();
-            dto.setKey(KEY);
-            dto.setNewPassword(newPassword);
-            dto.setConfirmNewPassword(confirm);
-            return dto;
+        private PasswordResetConfirmRequestDTO reset(String newPassword, String confirm) {
+            return new PasswordResetConfirmRequestDTO(KEY, newPassword, confirm);
         }
     }
 

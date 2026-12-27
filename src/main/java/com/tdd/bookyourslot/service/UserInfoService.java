@@ -1,9 +1,9 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.user.ResetLoggedInUserPasswordRequestDTO;
-import com.tdd.bookyourslot.dto.user.ResetNotLoggedInUserPasswordDTO;
-import com.tdd.bookyourslot.dto.user.UserInfoDTO;
-import com.tdd.bookyourslot.dto.user.UserInfoRegisterDTO;
+import com.tdd.bookyourslot.dto.user.ChangePasswordRequestDTO;
+import com.tdd.bookyourslot.dto.user.PasswordResetConfirmRequestDTO;
+import com.tdd.bookyourslot.dto.user.UserResponseDTO;
+import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.mail.PasswordResetMailer;
 import com.tdd.bookyourslot.mail.PasswordResetRequested;
@@ -21,8 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
-import static com.tdd.bookyourslot.dto.user.UserDTOMapper.fromUserInfo;
-import static com.tdd.bookyourslot.dto.user.UserDTOMapper.fromUserInfoRegisterDTO;
 import static com.tdd.bookyourslot.enumeration.RoleName.USER;
 
 @Service
@@ -57,18 +55,18 @@ public class UserInfoService {
     }
 
     @Transactional
-    public UserInfoDTO registerNewUser(UserInfoRegisterDTO request) {
-        if (findUserByEmail(request.getEmail()).isPresent()) {
+    public UserResponseDTO registerNewUser(RegisterRequestDTO request) {
+        if (findUserByEmail(request.email()).isPresent()) {
             throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);
         }
-        UserInfo userInfo = fromUserInfoRegisterDTO(request);
-        userInfo.setPassword(passwordEncoder.encode(userInfo.getPassword()));
+        UserInfo userInfo = new UserInfo(request.firstName(), request.lastName(), request.email(),
+                passwordEncoder.encode(request.password()), request.address());
 
         try {
             Role role = roleService.getRoleByName(USER.name())
                     .orElseThrow(() -> new IllegalStateException("The USER role is missing: migration V2 inserts it."));
             UserRole saved = userRoleService.saveNewUserRole(new UserRole(userInfo, role));
-            return fromUserInfo(saved.getUserInfo(), saved.getRole());
+            return UserResponseDTO.from(saved.getUserInfo(), saved.getRole());
         } catch (DataIntegrityViolationException e) {
             // Someone registered the same email at the same moment: the unique key on email refused the second one.
             throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);
@@ -96,10 +94,10 @@ public class UserInfoService {
     }
 
     @Transactional
-    public void renewNotLoggedInUserPassword(ResetNotLoggedInUserPasswordDTO request) {
-        validateNewPassword(request.getNewPassword(), request.getConfirmNewPassword());
+    public void renewNotLoggedInUserPassword(PasswordResetConfirmRequestDTO request) {
+        validateNewPassword(request.newPassword(), request.confirmNewPassword());
 
-        ResetPassword link = resetPasswordService.findLink(request.getKey())
+        ResetPassword link = resetPasswordService.findLink(request.key())
                 .orElseThrow(() -> ApiException.badRequest(UNABLE_TO_RESET_PASSWORD));
         // Same expiry rule as the verify endpoint: the link must still be valid when the new password is submitted.
         if (resetPasswordService.isExpired(link)) {
@@ -108,17 +106,17 @@ public class UserInfoService {
 
         UserInfo userInfo = findUserByEmail(link.getEmail())
                 .orElseThrow(() -> new IllegalStateException("Reset link " + link.getId() + " belongs to no account."));
-        updatePassword(userInfo, request.getNewPassword());
+        updatePassword(userInfo, request.newPassword());
         resetPasswordService.deleteLinksOf(userInfo.getEmail());
     }
 
     @Transactional
-    public void renewLoggedInUserPassword(ResetLoggedInUserPasswordRequestDTO request, UserInfo userInfo) {
-        if (!passwordEncoder.matches(request.getOldPassword(), userInfo.getPassword())) {
+    public void renewLoggedInUserPassword(ChangePasswordRequestDTO request, UserInfo userInfo) {
+        if (!passwordEncoder.matches(request.oldPassword(), userInfo.getPassword())) {
             throw ApiException.badRequest(OLD_PASSWORD_MISMATCH_ERROR_MESSAGE);
         }
-        validateNewPassword(request.getNewPassword(), request.getConfirmNewPassword());
-        updatePassword(userInfo, request.getNewPassword());
+        validateNewPassword(request.newPassword(), request.confirmNewPassword());
+        updatePassword(userInfo, request.newPassword());
     }
 
     private static void validateNewPassword(String newPassword, String confirmNewPassword) {

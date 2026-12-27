@@ -49,13 +49,13 @@ public class ShowtimeService {
      */
     @Transactional
     public ScheduledShowtimeResponseDTO scheduleShowtime(CreateShowtimeRequestDTO request) {
-        Movie movie = movieService.getMovie(request.getMovieId());
+        Movie movie = movieService.getMovie(request.movieId());
         if (!movie.isActive()) {
             throw ApiException.badRequest("Cannot schedule '" + movie.getTitle() + "' because the movie is not active.");
         }
-        Screen screen = screenService.getScreen(request.getScreenId());
+        Screen screen = screenService.getScreen(request.screenId());
 
-        LocalDateTime start = request.getStartTime();
+        LocalDateTime start = request.startTime();
         if (!start.isAfter(LocalDateTime.now(clock))) {
             throw ApiException.badRequest("Start time must be in the future.");
         }
@@ -65,7 +65,7 @@ public class ShowtimeService {
             throw ApiException.conflict("Screen '" + screen.getName() + "' is not free between " + start + " and " + end + ": another showtime overlaps.");
         }
 
-        Showtime saved = showtimeRepository.save(new Showtime(movie, screen, start, end, request.getPrice()));
+        Showtime saved = showtimeRepository.save(new Showtime(movie, screen, start, end, request.price()));
         int seats = showSeatRepository.createForShowtime(saved.getId());
         log.info("Scheduled '{}' on '{}' at {} (showtime id {}, {} seats)", movie.getTitle(), screen.getName(), start, saved.getId(), seats);
         return ScheduledShowtimeResponseDTO.from(saved);

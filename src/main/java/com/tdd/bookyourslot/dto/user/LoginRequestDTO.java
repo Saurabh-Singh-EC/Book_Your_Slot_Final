@@ -2,19 +2,13 @@ package com.tdd.bookyourslot.dto.user;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class LoginRequestDTO {
+public record LoginRequestDTO(
+        @NotEmpty(message = "Email cannot be empty")
+        @Email(message = "Invalid email. Please enter a valid email address")
+        String email,
 
-    @NotEmpty(message = "Email cannot be empty")
-    @Email(message = "Invalid email. Please enter a valid email address")
-    private String email;
-
-    @NotEmpty(message = "Password cannot be empty")
-    private String password;
+        // No length rule: accounts from before the 12-character rule must still log in.
+        @NotEmpty(message = "Password cannot be empty")
+        String password) {
 }

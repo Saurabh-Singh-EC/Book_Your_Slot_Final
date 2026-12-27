@@ -33,17 +33,17 @@ public class ScreenService {
 
     @Transactional
     public ScreenResponseDTO createScreen(CreateScreenRequestDTO request) {
-        String name = request.getName().trim();
-        validateLayout(request.getRows(), request.getSeatsPerRow());
+        String name = request.name().trim();
+        validateLayout(request.rows(), request.seatsPerRow());
         if (screenRepository.existsByName(name)) {
             throw ApiException.conflict("A screen named '" + name + "' already exists.");
         }
 
         Screen screen = screenRepository.save(new Screen(name));
-        seatRepository.saveAll(buildSeats(screen, request.getRows(), request.getSeatsPerRow()));
+        seatRepository.saveAll(buildSeats(screen, request.rows(), request.seatsPerRow()));
 
-        log.info("Created screen '{}' (id {}) with {} seats", screen.getName(), screen.getId(), request.getRows() * request.getSeatsPerRow());
-        return ScreenResponseDTO.of(screen, request.getRows(), request.getSeatsPerRow());
+        log.info("Created screen '{}' (id {}) with {} seats", screen.getName(), screen.getId(), request.rows() * request.seatsPerRow());
+        return ScreenResponseDTO.of(screen, request.rows(), request.seatsPerRow());
     }
 
     @Transactional(readOnly = true)

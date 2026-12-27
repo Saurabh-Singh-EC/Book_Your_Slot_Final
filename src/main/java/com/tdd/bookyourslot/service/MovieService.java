@@ -23,18 +23,18 @@ public class MovieService {
 
     @Transactional
     public MovieResponseDTO createMovie(CreateMovieRequestDTO request) {
-        String title = request.getTitle().trim();
+        String title = request.title().trim();
         if (movieRepository.existsByTitle(title)) {
             throw ApiException.conflict("A movie titled '" + title + "' already exists.");
         }
 
         Movie movie = new Movie();
         movie.setTitle(title);
-        movie.setDescription(request.getDescription());
-        movie.setDurationMinutes(request.getDurationMinutes());
-        movie.setLanguage(request.getLanguage());
-        movie.setCertificate(request.getCertificate());
-        movie.setPosterUrl(request.getPosterUrl());
+        movie.setDescription(request.description());
+        movie.setDurationMinutes(request.durationMinutes());
+        movie.setLanguage(request.language());
+        movie.setCertificate(request.certificate());
+        movie.setPosterUrl(request.posterUrl());
         movie.setActive(true);
 
         Movie saved = movieRepository.save(movie);

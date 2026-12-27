@@ -4,10 +4,10 @@ import com.tdd.bookyourslot.dto.user.AccessTokenResponseDTO;
 import com.tdd.bookyourslot.dto.user.LoginRequestDTO;
 import com.tdd.bookyourslot.dto.user.LoginResponseDTO;
 import com.tdd.bookyourslot.dto.user.RefreshTokenRequestDTO;
-import com.tdd.bookyourslot.dto.user.ResetNotLoggedInUserPasswordDTO;
-import com.tdd.bookyourslot.dto.user.ResetPasswordRequestDTO;
-import com.tdd.bookyourslot.dto.user.UserInfoDTO;
-import com.tdd.bookyourslot.dto.user.UserInfoRegisterDTO;
+import com.tdd.bookyourslot.dto.user.PasswordResetConfirmRequestDTO;
+import com.tdd.bookyourslot.dto.user.PasswordResetRequestDTO;
+import com.tdd.bookyourslot.dto.user.UserResponseDTO;
+import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
 import com.tdd.bookyourslot.security.TokenProvider;
 import com.tdd.bookyourslot.security.UserDetailsImpl;
 import com.tdd.bookyourslot.service.UserInfoService;
@@ -18,7 +18,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import static com.tdd.bookyourslot.dto.user.UserDTOMapper.fromUserInfo;
 
 /** Getting into an account: register, log in, refresh the access token, reset a forgotten password. All public. */
 @RestController
@@ -37,7 +36,7 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public UserInfoDTO registerNewUser(@RequestBody @Valid UserInfoRegisterDTO request) {
+    public UserResponseDTO registerNewUser(@RequestBody @Valid RegisterRequestDTO request) {
         return userInfoService.registerNewUser(request);
     }
 
@@ -45,11 +44,11 @@ public class AuthController {
     public LoginResponseDTO login(@RequestBody @Valid LoginRequestDTO request) {
         // A wrong email or password throws BadCredentialsException, answered by CentralExceptionHandler.
         Authentication authentication = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(request.getEmail(), request.getPassword()));
+                UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
         UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();
 
         return new LoginResponseDTO(tokenProvider.createAccessToken(user), tokenProvider.createRefreshToken(user),
-                fromUserInfo(user.getUserInfo(), user.getRole()));
+                UserResponseDTO.from(user.getUserInfo(), user.getRole()));
     }
 
     /**
@@ -58,15 +57,15 @@ public class AuthController {
      */
     @PostMapping("/refresh-token")
     public AccessTokenResponseDTO refreshToken(@RequestBody @Valid RefreshTokenRequestDTO request) {
-        UserDetailsImpl user = tokenProvider.verifyRefreshToken(request.getRefreshToken());
+        UserDetailsImpl user = tokenProvider.verifyRefreshToken(request.refreshToken());
         return new AccessTokenResponseDTO(tokenProvider.createAccessToken(user));
     }
 
     /** Same answer whether or not the email exists, so accounts cannot be discovered. */
     @PostMapping("/password-reset")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public void requestPasswordReset(@RequestBody @Valid ResetPasswordRequestDTO request) {
-        userInfoService.findUserByEmail(request.getEmail()).ifPresent(userInfoService::generateResetPasswordLink);
+    public void requestPasswordReset(@RequestBody @Valid PasswordResetRequestDTO request) {
+        userInfoService.findUserByEmail(request.email()).ifPresent(userInfoService::generateResetPasswordLink);
     }
 
     @GetMapping("/password-reset/{key}")
@@ -77,7 +76,7 @@ public class AuthController {
 
     @PostMapping("/password-reset/confirm")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void confirmPasswordReset(@RequestBody @Valid ResetNotLoggedInUserPasswordDTO request) {
+    public void confirmPasswordReset(@RequestBody @Valid PasswordResetConfirmRequestDTO request) {
         userInfoService.renewNotLoggedInUserPassword(request);
     }
 }
