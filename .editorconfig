@@ -1,0 +1,25 @@
+# Basic formatting every editor applies on save (https://editorconfig.org). Java layout beyond this comes from the
+# palantir-java-format IntelliJ plugin (see "Code style" in the README); nothing here is checked by the build.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.java]
+max_line_length = 120
+
+[*.{yml,yaml,json,sh}]
+indent_size = 2
+
+# Spring Initializr's tabs.
+[*.xml]
+indent_style = tab
+
+# Two trailing spaces are a line break in Markdown.
+[*.md]
+trim_trailing_whitespace = false

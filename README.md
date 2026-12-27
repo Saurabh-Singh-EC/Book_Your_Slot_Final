@@ -14,6 +14,7 @@ Built with Spring Boot 4.2, Java 21, Spring Security (JWT), JPA/Hibernate and My
 - [API](#api)
 - [Business rules](#business-rules)
 - [Tests](#tests)
+- [Code style](#code-style)
 - [Configuration](#configuration)
 - [Health checks and shutdown](#health-checks-and-shutdown)
 - [Database migrations](#database-migrations)
@@ -279,6 +280,17 @@ the app with `docker compose up -d`, and run it again.
 
 Every run creates its own users, movies and screens with unique names and cancels the shows it scheduled, so it
 can run repeatedly against an environment that already has data. Do not run it against production.
+
+## Code style
+
+Java follows [palantir-java-format](https://github.com/palantir/palantir-java-format) (4-space indent, lines up to 120
+characters), applied in the editor when a file is saved; the build does not check formatting. Existing files get
+formatted as they are edited. Set up IntelliJ once:
+
+1. Settings → Plugins: install **palantir-java-format**, then Settings → palantir-java-format: **Enable**.
+2. Settings → Tools → Actions on Save: tick **Reformat code** and **Optimize imports**.
+
+`.editorconfig` gives every editor the basics (indentation, final newline, no trailing spaces).
 
 ## Configuration
 
