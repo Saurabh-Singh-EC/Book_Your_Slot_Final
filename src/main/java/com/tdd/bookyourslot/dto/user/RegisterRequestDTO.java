@@ -22,7 +22,7 @@ public record RegisterRequestDTO(
 
         @NotEmpty(message = "Password cannot be empty")
         @Size(min = PasswordRules.MIN_LENGTH, max = PasswordRules.MAX_LENGTH, message = PasswordRules.LENGTH_MESSAGE)
-        @Pattern(regexp = PasswordRules.NO_SPACES_PATTERN, message = PasswordRules.NO_SPACES_MESSAGE)
+        @Pattern(regexp = PasswordRules.ALLOWED_CHARACTERS_PATTERN, message = PasswordRules.ALLOWED_CHARACTERS_MESSAGE)
         String password,
 
         @NotBlank(message = "Address cannot be empty")

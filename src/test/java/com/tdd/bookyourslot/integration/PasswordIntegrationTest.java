@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PasswordIntegrationTest extends AbstractIntegrationTest {
 
     private static final String NEW_PASSWORD = "N3w!password-2030";
+    private static final String ALLOWED_CHARACTERS =
+            "Password can only contain English letters, digits and special characters, and no spaces.";
 
     @Autowired private Clock clock;
     @Autowired private PasswordEncoder passwordEncoder;
@@ -208,27 +210,37 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void newPasswordsCannotContainSpaces() throws Exception {
+    void newPasswordsAreEnglishLettersDigitsAndSpecialCharactersOnly() throws Exception {
         String withSpace = "Passw0rd! 2030-x";
-        String withNoBreakSpace = "Passw0rd!\u00A02030-x";
         Map<String, String> registration = Map.of("firstName", "Al", "lastName", "Ice", "email", uniqueEmail(),
                 "password", withSpace, "address", "1 Test Street");
         String token = registerAndLogin(uniqueEmail());
 
-        assertThat(postPublic("/auth/register", registration).assertStatus(400).text())
-                .isEqualTo("Password cannot contain spaces.");
-        for (String password : List.of(withSpace, withNoBreakSpace, "Passw0rd!\t2030-x")) {
+        assertThat(postPublic("/auth/register", registration).assertStatus(400).text()).isEqualTo(ALLOWED_CHARACTERS);
+        List<String> refused = List.of(withSpace, "Passw0rd!\u00A02030-x", "Passw0rd!\t2030-x",
+                "Pässw0rd!-2030", "Passwörd!-2030", "Passw0rd!-2030ß", "Пароль-2030-xy", "Passw0rd!-2030\uD83D\uDE00");
+        for (String password : refused) {
             assertThat(postAs(token, "/users/me/password", change(PASSWORD, password, password)).assertStatus(400).text())
-                    .isEqualTo("Password cannot contain spaces.");
+                    .as(password).isEqualTo(ALLOWED_CHARACTERS);
         }
         assertThat(postPublic("/auth/password-reset/confirm", reset("any-key", withSpace, withSpace)).assertStatus(400).text())
-                .isEqualTo("Password cannot contain spaces.");
+                .isEqualTo(ALLOWED_CHARACTERS);
     }
 
     @Test
-    void aPasswordWithSpacesFromBeforeTheRuleStillLogsInAndCanBeChanged() throws Exception {
+    void everyKeyboardSymbolIsAllowed() throws Exception {
         String email = uniqueEmail();
-        String oldPassword = "old password with spaces";
+        String token = registerAndLogin(email);
+        String symbols = "Aa1!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+
+        postAs(token, "/users/me/password", change(PASSWORD, symbols, symbols)).assertStatus(204);
+        login(email, symbols).assertStatus(200);
+    }
+
+    @Test
+    void aPasswordFromBeforeTheRuleStillLogsInAndCanBeChanged() throws Exception {
+        String email = uniqueEmail();
+        String oldPassword = "old pässword with spaces";
         register(email).assertStatus(201);
         jdbcTemplate.update("update user_info set password = ? where email = ?", passwordEncoder.encode(oldPassword), email);
 
