@@ -13,6 +13,7 @@ import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,8 @@ public class UserService {
     private static final String NEW_PASSWORD_MISMATCH_ERROR_MESSAGE = "The new password and confirmation password do not match. Please try again.";
     private static final String EMAIL_ALREADY_USED_ERROR_MESSAGE = "Email already used. Please use a new email and try again.";
     private static final String OLD_PASSWORD_MISMATCH_ERROR_MESSAGE = "The old password is incorrect. Please try again.";
+    /** The unique key on user_info.email, created in V1__create_schema.sql. */
+    private static final String EMAIL_UNIQUE_KEY = "uk_user_info_email";
     private static final String UNABLE_TO_RESET_PASSWORD = "Unable to reset password. Please try again.";
 
     private final UserRepository userRepository;
@@ -57,8 +60,23 @@ public class UserService {
             return UserResponseDTO.from(userRepository.save(userInfo));
         } catch (DataIntegrityViolationException e) {
             // Someone registered the same email at the same moment: the unique key on email refused the second one.
-            throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);
+            // Any other constraint error is not about the email and goes to CentralExceptionHandler.
+            if (isDuplicateEmail(e)) {
+                throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);
+            }
+            throw e;
         }
+    }
+
+    /**
+     * Spring's JPA translation does not tell a duplicate key from other constraint errors, but Hibernate names the
+     * constraint (MySQL prefixes the table: user_info.uk_user_info_email).
+     */
+    private static boolean isDuplicateEmail(DataIntegrityViolationException exception) {
+        return exception.getCause() instanceof ConstraintViolationException violation
+                && violation.getKind() == ConstraintViolationException.ConstraintKind.UNIQUE
+                && violation.getConstraintName() != null
+                && violation.getConstraintName().endsWith(EMAIL_UNIQUE_KEY);
     }
 
     public Optional<User> findUserByEmail(String email) {

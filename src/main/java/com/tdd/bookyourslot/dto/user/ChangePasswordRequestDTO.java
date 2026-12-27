@@ -1,6 +1,7 @@
 package com.tdd.bookyourslot.dto.user;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /** A logged-in user changing their password. */
@@ -11,6 +12,7 @@ public record ChangePasswordRequestDTO(
 
         @NotBlank(message = "New password cannot be empty")
         @Size(min = PasswordRules.MIN_LENGTH, max = PasswordRules.MAX_LENGTH, message = PasswordRules.LENGTH_MESSAGE)
+        @Pattern(regexp = PasswordRules.NO_SPACES_PATTERN, message = PasswordRules.NO_SPACES_MESSAGE)
         String newPassword,
 
         @NotBlank(message = "Confirm password cannot be empty")

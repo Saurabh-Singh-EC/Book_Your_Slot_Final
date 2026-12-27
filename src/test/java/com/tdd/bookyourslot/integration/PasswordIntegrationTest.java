@@ -4,6 +4,7 @@ import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import com.tdd.bookyourslot.integration.support.Mailbox;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -24,6 +25,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
     private static final String NEW_PASSWORD = "N3w!password-2030";
 
     @Autowired private Clock clock;
+    @Autowired private PasswordEncoder passwordEncoder;
 
     @Test
     void loggedInUserCanChangePassword() throws Exception {
@@ -203,6 +205,37 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
                 .contains("Old password cannot be empty", "Confirm password cannot be empty");
         // A failed attempt changes nothing: the token still works.
         getAs(token, "/users/me").assertStatus(200);
+    }
+
+    @Test
+    void newPasswordsCannotContainSpaces() throws Exception {
+        String withSpace = "Passw0rd! 2030-x";
+        String withNoBreakSpace = "Passw0rd!\u00A02030-x";
+        Map<String, String> registration = Map.of("firstName", "Al", "lastName", "Ice", "email", uniqueEmail(),
+                "password", withSpace, "address", "1 Test Street");
+        String token = registerAndLogin(uniqueEmail());
+
+        assertThat(postPublic("/auth/register", registration).assertStatus(400).text())
+                .isEqualTo("Password cannot contain spaces.");
+        for (String password : List.of(withSpace, withNoBreakSpace, "Passw0rd!\t2030-x")) {
+            assertThat(postAs(token, "/users/me/password", change(PASSWORD, password, password)).assertStatus(400).text())
+                    .isEqualTo("Password cannot contain spaces.");
+        }
+        assertThat(postPublic("/auth/password-reset/confirm", reset("any-key", withSpace, withSpace)).assertStatus(400).text())
+                .isEqualTo("Password cannot contain spaces.");
+    }
+
+    @Test
+    void aPasswordWithSpacesFromBeforeTheRuleStillLogsInAndCanBeChanged() throws Exception {
+        String email = uniqueEmail();
+        String oldPassword = "old password with spaces";
+        register(email).assertStatus(201);
+        jdbcTemplate.update("update user_info set password = ? where email = ?", passwordEncoder.encode(oldPassword), email);
+
+        String token = login(email, oldPassword).assertStatus(200).json().at("/access_token").asString();
+
+        postAs(token, "/users/me/password", change(oldPassword, NEW_PASSWORD, NEW_PASSWORD)).assertStatus(204);
+        login(email, NEW_PASSWORD).assertStatus(200);
     }
 
     /** Requests a reset link and takes its key from the email the user receives (the database only has its hash). */

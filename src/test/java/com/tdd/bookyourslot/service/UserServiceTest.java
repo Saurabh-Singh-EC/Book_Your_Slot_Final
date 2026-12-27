@@ -10,6 +10,8 @@ import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
 import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.UserRepository;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.CannotCreateTransactionException;
 
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -90,10 +93,20 @@ class UserServiceTest {
     void registerTurnsADuplicateEmailRaceIntoAConflict() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
         // Another registration with the same email committed between the check and the insert.
-        when(userRepository.save(any())).thenThrow(new DataIntegrityViolationException("Duplicate entry"));
+        when(userRepository.save(any())).thenThrow(constraintViolation(ConstraintKind.UNIQUE, "user_info.uk_user_info_email"));
         RegisterRequestDTO request = new RegisterRequestDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
 
         assertApiError(() -> service.registerNewUser(request), HttpStatus.CONFLICT, "Email already used");
+    }
+
+    @Test
+    void registerDoesNotCallOtherConstraintErrorsADuplicateEmail() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        DataIntegrityViolationException notNull = constraintViolation(ConstraintKind.NOT_NULL, null);
+        when(userRepository.save(any())).thenThrow(notNull);
+        RegisterRequestDTO request = new RegisterRequestDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
+
+        assertThatThrownBy(() -> service.registerNewUser(request)).isSameAs(notNull);
     }
 
     @Test
@@ -209,5 +222,11 @@ class UserServiceTest {
         assertThatThrownBy(call::run)
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(status))
                 .hasMessageContaining(messagePart);
+    }
+
+    /** As Spring hands it over from a JPA insert: Hibernate's exception, with the constraint's kind and name, inside. */
+    private static DataIntegrityViolationException constraintViolation(ConstraintKind kind, String constraintName) {
+        return new DataIntegrityViolationException("could not execute statement",
+                new ConstraintViolationException("constraint violated", new SQLException(), "insert into user_info", kind, constraintName));
     }
 }

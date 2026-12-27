@@ -1,15 +1,17 @@
 package com.tdd.bookyourslot.dto.user;
 
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record RegisterRequestDTO(
-        @NotEmpty(message = "First name cannot be empty")
+        @NotBlank(message = "First name cannot be empty")
         @Size(max = 255, message = "First name must be at most 255 characters long.")
         String firstName,
 
-        @NotEmpty(message = "Last name cannot be empty")
+        @NotBlank(message = "Last name cannot be empty")
         @Size(max = 255, message = "Last name must be at most 255 characters long.")
         String lastName,
 
@@ -20,9 +22,10 @@ public record RegisterRequestDTO(
 
         @NotEmpty(message = "Password cannot be empty")
         @Size(min = PasswordRules.MIN_LENGTH, max = PasswordRules.MAX_LENGTH, message = PasswordRules.LENGTH_MESSAGE)
+        @Pattern(regexp = PasswordRules.NO_SPACES_PATTERN, message = PasswordRules.NO_SPACES_MESSAGE)
         String password,
 
-        @NotEmpty(message = "Address cannot be empty")
+        @NotBlank(message = "Address cannot be empty")
         @Size(max = 255, message = "Address must be at most 255 characters long.")
         String address) {
 
