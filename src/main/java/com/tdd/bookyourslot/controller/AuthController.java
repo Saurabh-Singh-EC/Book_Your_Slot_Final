@@ -18,7 +18,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-
 /** Getting into an account: register, log in, refresh the access token, reset a forgotten password. All public. */
 @RestController
 @RequestMapping("/api/v1/auth")

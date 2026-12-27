@@ -8,7 +8,6 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-
 /**
  * Answers errors that happen outside Spring MVC (the servlet container forwards them to /error) as an RFC 9457
  * problem like every other error, with the real status code. Replaces Spring Boot's default error page.

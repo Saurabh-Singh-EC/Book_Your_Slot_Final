@@ -37,7 +37,6 @@ class ResetPasswordServiceTest {
         service = new ResetPasswordService(repository, clock, "https://app.example/reset?key={key}");
     }
 
-
     @Test
     void createReplacesThePreviousLinkAndExpiresIn30Minutes() {
         String url = service.createResetLink(EMAIL);

@@ -9,7 +9,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-
 /** The logged-in user's own account ("me" is whoever the token belongs to). */
 @RestController
 @RequestMapping("/api/v1/users/me")
