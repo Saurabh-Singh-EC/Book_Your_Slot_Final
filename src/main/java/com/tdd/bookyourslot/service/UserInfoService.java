@@ -30,10 +30,8 @@ import static com.tdd.bookyourslot.enumeration.RoleName.USER;
 public class UserInfoService {
 
     private static final String PASSWORD_RESET_LINK_EXPIRED_MESSAGE = "Password reset link is expired. Please reset your password again.";
-    private static final String GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
     private static final String NEW_PASSWORD_MISMATCH_ERROR_MESSAGE = "The new password and confirmation password do not match. Please try again.";
     private static final String EMAIL_ALREADY_USED_ERROR_MESSAGE = "Email already used. Please use a new email and try again.";
-    private static final String ROLE_NOT_FOUND_ERROR_MESSAGE = "Role not found";
     private static final String OLD_PASSWORD_MISMATCH_ERROR_MESSAGE = "The old password is incorrect. Please try again.";
     private static final String UNABLE_TO_RESET_PASSWORD = "Unable to reset password. Please try again.";
 
@@ -68,7 +66,7 @@ public class UserInfoService {
 
         try {
             Role role = roleService.getRoleByName(USER.name())
-                    .orElseThrow(() -> new ApiException(ROLE_NOT_FOUND_ERROR_MESSAGE));
+                    .orElseThrow(() -> new IllegalStateException("The USER role is missing: migration V2 inserts it."));
             UserRole saved = userRoleService.saveNewUserRole(new UserRole(userInfo, role));
             return fromUserInfo(saved.getUserInfo(), saved.getRole());
         } catch (DataIntegrityViolationException e) {
@@ -104,11 +102,12 @@ public class UserInfoService {
         ResetPassword link = resetPasswordService.findLink(request.getKey())
                 .orElseThrow(() -> ApiException.badRequest(UNABLE_TO_RESET_PASSWORD));
         // Same expiry rule as the verify endpoint: the link must still be valid when the new password is submitted.
-        if (resetPasswordService.isLinkExpired(request.getKey())) {
+        if (resetPasswordService.isExpired(link)) {
             throw ApiException.badRequest(PASSWORD_RESET_LINK_EXPIRED_MESSAGE);
         }
 
-        UserInfo userInfo = findUserByEmail(link.getEmail()).orElseThrow(() -> new ApiException(GENERIC_ERROR_MESSAGE));
+        UserInfo userInfo = findUserByEmail(link.getEmail())
+                .orElseThrow(() -> new IllegalStateException("Reset link " + link.getId() + " belongs to no account."));
         updatePassword(userInfo, request.getNewPassword());
         resetPasswordService.deleteLinksOf(userInfo.getEmail());
     }

@@ -35,8 +35,8 @@ class CentralExceptionHandlerTest {
     }
 
     @Test
-    void internalErrorStaysGenericSoDetailsDoNotLeak() {
-        ProblemDetail response = handler.apiException(new ApiException("Role not found"));
+    void somethingThatShouldNeverHappenIsAGeneric500() {
+        ProblemDetail response = handler.exception(new IllegalStateException("Role not found"));
 
         assertThat(response.getStatus()).isEqualTo(500);
         assertThat(response.getDetail()).isEqualTo("Something went wrong. Please try again.");

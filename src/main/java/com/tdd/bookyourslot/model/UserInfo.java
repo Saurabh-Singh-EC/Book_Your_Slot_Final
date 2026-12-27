@@ -1,8 +1,6 @@
 package com.tdd.bookyourslot.model;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotEmpty;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -18,20 +16,16 @@ public class UserInfo {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
 
-    @NotEmpty(message = "First name cannot be empty")
     @Column(name = "first_name")
     private String firstName;
 
-    @NotEmpty(message = "Last name cannot be empty")
     @Column(name = "last_name")
     private String lastName;
 
     @Column(unique = true)
-    @NotEmpty(message = "Email cannot be empty")
-    @Email(message = "Invalid email. Please enter a valid email address")
     private String email;
 
-    @NotEmpty(message = "Password cannot be empty")
+    /** BCrypt hash, never the password itself. */
     private String password;
 
     private String address;

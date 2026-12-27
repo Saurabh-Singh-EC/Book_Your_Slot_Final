@@ -58,11 +58,14 @@ public class ResetPasswordService {
         resetPasswordRepository.deleteByEmail(email);
     }
 
-    /** True if the link does not exist or its expiry time has passed. A link is still valid at its exact expiry time. */
+    /** True if the link does not exist or has expired. */
     public boolean isLinkExpired(String key) {
-        return findLink(key)
-                .map(link -> link.getExpiresAt().isBefore(LocalDateTime.now(clock)))
-                .orElse(true);
+        return findLink(key).map(this::isExpired).orElse(true);
+    }
+
+    /** A link is still valid at its exact expiry time. */
+    public boolean isExpired(ResetPassword link) {
+        return link.getExpiresAt().isBefore(LocalDateTime.now(clock));
     }
 
     public Optional<ResetPassword> findLink(String key) {

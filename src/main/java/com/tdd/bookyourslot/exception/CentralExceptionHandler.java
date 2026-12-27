@@ -75,13 +75,8 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ProblemDetail apiException(ApiException exception) {
-        HttpStatus status = exception.getStatus();
-        if (exception.isClientError()) {
-            log.warn("apiException ({}): {}", status.value(), exception.getMessage());
-            return ProblemDetail.forStatusAndDetail(status, exception.getMessage());
-        }
-        log.error("apiException ({}): {}", status.value(), exception.getMessage(), exception);
-        return ProblemDetail.forStatusAndDetail(status, GENERIC_ERROR_MESSAGE);
+        log.warn("apiException ({}): {}", exception.getStatus().value(), exception.getMessage());
+        return ProblemDetail.forStatusAndDetail(exception.getStatus(), exception.getMessage());
     }
 
     @ExceptionHandler(BadCredentialsException.class)

@@ -63,6 +63,15 @@ class UserInfoServiceTest {
     }
 
     @Test
+    void aMissingUserRoleIsABugNotAClientError() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        when(roleService.getRoleByName("USER")).thenReturn(Optional.empty());
+        UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
+
+        assertThatThrownBy(() -> service.registerNewUser(request)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void registerRejectsAnEmailThatIsAlreadyUsed() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         UserInfoRegisterDTO request = new UserInfoRegisterDTO("Alice", "T", EMAIL, "Passw0rd!-2030", "address");
@@ -145,7 +154,7 @@ class UserInfoServiceTest {
         @Test
         void rejectsExpiredLink() {
             when(resetPasswordService.findLink(KEY)).thenReturn(Optional.of(link));
-            when(resetPasswordService.isLinkExpired(KEY)).thenReturn(true);
+            when(resetPasswordService.isExpired(link)).thenReturn(true);
 
             assertApiError(() -> service.renewNotLoggedInUserPassword(reset("New1!", "New1!")),
                     HttpStatus.BAD_REQUEST, "expired");
@@ -163,7 +172,7 @@ class UserInfoServiceTest {
         @Test
         void changesPasswordAndDeletesTheLink() {
             when(resetPasswordService.findLink(KEY)).thenReturn(Optional.of(link));
-            when(resetPasswordService.isLinkExpired(KEY)).thenReturn(false);
+            when(resetPasswordService.isExpired(link)).thenReturn(false);
             when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
 
             service.renewNotLoggedInUserPassword(reset("New1!", "New1!"));
@@ -172,6 +181,16 @@ class UserInfoServiceTest {
             assertThat(passwordEncoder.matches("New1!", user.getPassword())).isTrue();
             assertThat(user.getTokenVersion()).as("existing sessions are signed out").isEqualTo(1);
             verify(resetPasswordService).deleteLinksOf(EMAIL);
+        }
+
+        @Test
+        void aLinkWithoutAnAccountIsABugNotAClientError() {
+            when(resetPasswordService.findLink(KEY)).thenReturn(Optional.of(link));
+            when(resetPasswordService.isExpired(link)).thenReturn(false);
+            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> service.renewNotLoggedInUserPassword(reset("New1!", "New1!")))
+                    .isInstanceOf(IllegalStateException.class);
         }
 
         @Test
