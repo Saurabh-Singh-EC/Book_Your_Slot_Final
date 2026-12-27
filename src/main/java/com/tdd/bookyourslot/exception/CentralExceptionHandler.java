@@ -56,17 +56,20 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body, HttpHeaders headers,
                                                              HttpStatusCode statusCode, WebRequest request) {
         HttpStatus status = HttpStatus.valueOf(statusCode.value());
-        log.warn("Request failed with {}: {}", status.value(), exception.getMessage());
+        // A JSON parser's message quotes the broken part of the body, which may be a password: only its type.
+        String reason = exception instanceof HttpMessageNotReadableException ? "unreadable body" : exception.getMessage();
+        log.warn("Request failed with {}: {}", status.value(), reason);
         return new ResponseEntity<>(ProblemDetail.forStatusAndDetail(status, clientMessage(exception, status)), headers, status);
     }
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception, HttpHeaders headers,
                                                                   HttpStatusCode status, WebRequest request) {
-        log.warn("Invalid request: {}", exception.getMessage());
         List<FieldMessage> errors = exception.getBindingResult().getFieldErrors().stream()
                 .map(error -> new FieldMessage(error.getField(), error.getDefaultMessage()))
                 .toList();
+        // Which fields failed and why, never the rejected values: they can be passwords.
+        log.warn("Invalid request: {}", errors.stream().map(e -> e.field() + ": " + e.message()).toList());
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(BAD_REQUEST,
                 errors.stream().map(FieldMessage::message).collect(Collectors.joining(", ")));
         problem.setProperty("errors", errors);

@@ -8,4 +8,10 @@ public record RefreshTokenRequestDTO(
         @NotBlank(message = "Refresh token is required")
         @JsonProperty("refresh_token")
         String refreshToken) {
+
+    /** Without the token, in case the request is ever logged. */
+    @Override
+    public String toString() {
+        return "RefreshTokenRequestDTO[]";
+    }
 }

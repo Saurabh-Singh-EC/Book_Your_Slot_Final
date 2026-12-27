@@ -21,4 +21,10 @@ public record RegisterRequestDTO(
 
         @NotEmpty(message = "Address cannot be empty")
         String address) {
+
+    /** Without the password, in case the request is ever logged. */
+    @Override
+    public String toString() {
+        return "RegisterRequestDTO[firstName=" + firstName + ", lastName=" + lastName + ", email=" + email + "]";
+    }
 }

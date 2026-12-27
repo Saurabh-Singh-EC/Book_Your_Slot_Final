@@ -11,4 +11,10 @@ public record LoginRequestDTO(
         // No length rule: accounts from before the 12-character rule must still log in.
         @NotEmpty(message = "Password cannot be empty")
         String password) {
+
+    /** Without the password, in case the request is ever logged. */
+    @Override
+    public String toString() {
+        return "LoginRequestDTO[email=" + email + "]";
+    }
 }

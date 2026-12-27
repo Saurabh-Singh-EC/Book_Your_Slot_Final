@@ -14,4 +14,10 @@ public record PasswordResetConfirmRequestDTO(
 
         @NotBlank(message = "Confirm password cannot be empty")
         String confirmNewPassword) {
+
+    /** Without the key and the passwords, in case the request is ever logged. */
+    @Override
+    public String toString() {
+        return "PasswordResetConfirmRequestDTO[]";
+    }
 }
