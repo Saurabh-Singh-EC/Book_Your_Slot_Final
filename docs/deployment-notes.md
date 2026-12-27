@@ -61,7 +61,7 @@ Spring profiles are used only for different **behaviour**, never for different e
 src/main/resources/
 ├── application.yml              one app config, placeholders for what differs per environment
 ├── application-local.yml        laptop-only extras (SQL logging, debug)
-└── db/migration/                Flyway SQL migrations (V1__create_schema.sql, V2__seed_roles.sql)
+└── db/migration/                Flyway SQL migrations (V1__create_schema.sql, V2__seed_roles.sql, ...)
 Dockerfile                       packages the Maven-built jar, non-root user
 docker-compose.yaml + .env       quick laptop runs, and the database for the local cluster
 deploy/
@@ -527,9 +527,11 @@ With Flyway, schema changes are **numbered SQL files in git**:
 
 ```
 src/main/resources/db/migration/
-├── V1__create_schema.sql       (in place: all tables, keys, indexes)
-├── V2__seed_roles.sql          (in place: ADMIN and USER roles)
-└── V3__add_ticket_price.sql    (example of a future change)
+├── V1__create_schema.sql                          all tables, keys, indexes
+├── V2__seed_roles.sql                             ADMIN and USER roles
+├── V3__hash_password_reset_keys.sql               reset links keep only a hash of their key
+├── V4__role_column_on_user.sql                    the role becomes a column of the user
+└── V5__long_user_ids_and_required_user_fields.sql BIGINT user ids, required user fields
 ```
 
 Hibernate switches to `validate`: it only checks that the entities match the schema and fails startup if not.
@@ -573,14 +575,29 @@ pending:                  V3   → run V3, record it
 - **MySQL caution:** schema statements commit immediately and cannot be rolled back, so keep one logical change
   per migration file.
 
-**Zero-downtime rule (expand, then contract):** during a rolling update the old pod still runs against the new
-schema, so migrations must be backward compatible:
+**Zero-downtime rule (expand, then contract):** during a rolling update the old pod keeps serving for a few
+seconds after the new pod has migrated the schema, and a rollback runs the old code against the new schema. So every
+migration must work with **both** the code before and after it.
+
+- **Additive** migrations (add a table, a column with a default or nullable, an index) are always safe: one release.
+- **Destructive** migrations remove or change something the running code still uses: drop or rename a table or
+  column, change a type the old code cannot handle, make a column required that the old code leaves empty. Split
+  them so no release breaks the one before:
 
 ```
-Rename column name → title:
-  release 1: add column title, copy data; new code writes both, reads title
-  release 2: drop column name (no running code uses it)
+Replace table role/user_role by column user_info.role:
+  release 1 (expand):   add user_info.role and fill it; code writes both, still reads the old way
+  release 2 (switch):   code reads user_info.role only (the old tables still exist: rollback to 1 works)
+  release 3 (contract): drop role and user_role (no running code uses them)
 ```
+
+Checklist for a migration: does it drop, rename or tighten anything? Would the previous release still work against
+the new schema? If not, split it. Large tables: plain ALTER TABLE can lock the table for minutes; use MySQL online
+DDL (`ALGORITHM=INPLACE, LOCK=NONE` where possible) or a tool such as gh-ost.
+
+So far `V3` (dropped `reset_url`, renamed `date`) and `V4` (dropped `role` and `user_role`) were applied in one
+release: acceptable only because no environment has real traffic yet. From UAT on, destructive changes follow
+expand/contract.
 
 Alternative used by larger setups: run migrations before the app starts (a Helm pre-upgrade hook Job, an init
 container or a pipeline stage), e.g. to use a more privileged DB user for schema changes. Same migration files.
