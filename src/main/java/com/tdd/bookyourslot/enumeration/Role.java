@@ -1,9 +1,5 @@
 package com.tdd.bookyourslot.enumeration;
 
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -21,11 +17,7 @@ public enum Role {
         this.permissions = List.of(permissions);
     }
 
-    /** The permissions and ROLE_ followed by the name, as Spring Security authorities. */
-    public List<GrantedAuthority> authorities() {
-        List<GrantedAuthority> authorities = new ArrayList<>();
-        permissions.forEach(permission -> authorities.add(new SimpleGrantedAuthority(permission)));
-        authorities.add(new SimpleGrantedAuthority("ROLE_" + name()));
-        return List.copyOf(authorities);
+    public List<String> permissions() {
+        return permissions;
     }
 }
