@@ -4,6 +4,7 @@ import com.tdd.bookyourslot.dto.booking.BookSeatsRequestDTO;
 import com.tdd.bookyourslot.dto.booking.BookingResponseDTO;
 import com.tdd.bookyourslot.enumeration.BookingStatus;
 import com.tdd.bookyourslot.enumeration.CancelledBy;
+import com.tdd.bookyourslot.enumeration.Role;
 import com.tdd.bookyourslot.enumeration.ShowSeatStatus;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.*;
@@ -44,8 +45,6 @@ import static org.mockito.Mockito.*;
 class BookingServiceTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2030, 1, 1, 12, 0);
-    private static final Role USER_ROLE = new Role("USER", "USER:READ");
-    private static final Role ADMIN_ROLE = new Role("ADMIN", "ADMIN:READ");
 
     @Mock private BookingRepository bookingRepository;
     @Mock private ShowSeatRepository showSeatRepository;
@@ -205,7 +204,7 @@ class BookingServiceTest {
             Booking booking = givenBookingOf(alice);
             ShowSeat held = heldBy(booking);
 
-            BookingResponseDTO cancelled = service.cancelBooking(5L, alice, USER_ROLE);
+            BookingResponseDTO cancelled = service.cancelBooking(5L, alice);
 
             assertThat(cancelled.status()).isEqualTo(BookingStatus.CANCELLED);
             assertThat(cancelled.cancelledAt()).isEqualTo(NOW);
@@ -219,7 +218,7 @@ class BookingServiceTest {
             Booking booking = givenBookingOf(alice);
             heldBy(booking);
 
-            service.cancelBooking(5L, alice, USER_ROLE);
+            service.cancelBooking(5L, alice);
 
             InOrder order = inOrder(showtimeRepository, bookingRepository, showSeatRepository);
             order.verify(showtimeRepository).findByIdForShare(3L);
@@ -233,15 +232,15 @@ class BookingServiceTest {
         void adminCanCancelAnyonesBooking() {
             givenBookingOf(alice);
 
-            assertThat(service.cancelBooking(5L, bob, ADMIN_ROLE).status()).isEqualTo(BookingStatus.CANCELLED);
+            assertThat(service.cancelBooking(5L, admin(bob)).status()).isEqualTo(BookingStatus.CANCELLED);
         }
 
         @Test
         void otherUserGetsNotFoundAndNothingChanges() {
             Booking booking = givenBookingOf(alice);
 
-            assertApiError(() -> service.cancelBooking(5L, bob, USER_ROLE), HttpStatus.NOT_FOUND);
-            assertApiError(() -> service.cancelBooking(5L, bob, null), HttpStatus.NOT_FOUND);
+            assertApiError(() -> service.cancelBooking(5L, bob), HttpStatus.NOT_FOUND);
+            assertApiError(() -> service.cancelBooking(5L, bob), HttpStatus.NOT_FOUND);
             assertThat(booking.isCancelled()).isFalse();
             verify(showSeatRepository, never()).lockSeatsOfBooking(anyLong());
         }
@@ -250,7 +249,7 @@ class BookingServiceTest {
         void missingBookingIsNotFound() {
             when(bookingRepository.findShowtimeIdById(anyLong())).thenReturn(Optional.empty());
 
-            assertApiError(() -> service.cancelBooking(5L, alice, USER_ROLE), HttpStatus.NOT_FOUND);
+            assertApiError(() -> service.cancelBooking(5L, alice), HttpStatus.NOT_FOUND);
             verifyNoInteractions(showtimeRepository, showSeatRepository);
         }
 
@@ -258,7 +257,7 @@ class BookingServiceTest {
         void cancellingTwiceIsAConflict() {
             givenBookingOf(alice).cancelByCustomer(NOW.minusHours(1));
 
-            assertApiError(() -> service.cancelBooking(5L, alice, USER_ROLE), HttpStatus.CONFLICT);
+            assertApiError(() -> service.cancelBooking(5L, alice), HttpStatus.CONFLICT);
             verify(showSeatRepository, never()).lockSeatsOfBooking(anyLong());
         }
 
@@ -267,14 +266,14 @@ class BookingServiceTest {
             showtime.setStartTime(NOW.plusHours(12));
             givenBookingOf(alice);
 
-            assertThat(service.cancelBooking(5L, alice, USER_ROLE).status()).isEqualTo(BookingStatus.CANCELLED);
+            assertThat(service.cancelBooking(5L, alice).status()).isEqualTo(BookingStatus.CANCELLED);
         }
 
         @Test
         void customerCancellationIsRecordedAsTheCustomersWithNoReason() {
             givenBookingOf(alice);
 
-            BookingResponseDTO cancelled = service.cancelBooking(5L, alice, USER_ROLE);
+            BookingResponseDTO cancelled = service.cancelBooking(5L, alice);
 
             assertThat(cancelled.cancelledBy()).isEqualTo(CancelledBy.CUSTOMER);
             assertThat(cancelled.cancellationReason()).isNull();
@@ -285,8 +284,8 @@ class BookingServiceTest {
             showtime.setStartTime(NOW.plusHours(12).minusMinutes(1));
             Booking booking = givenBookingOf(alice);
 
-            assertApiError(() -> service.cancelBooking(5L, alice, USER_ROLE), HttpStatus.BAD_REQUEST);
-            assertApiError(() -> service.cancelBooking(5L, bob, ADMIN_ROLE), HttpStatus.BAD_REQUEST);
+            assertApiError(() -> service.cancelBooking(5L, alice), HttpStatus.BAD_REQUEST);
+            assertApiError(() -> service.cancelBooking(5L, admin(bob)), HttpStatus.BAD_REQUEST);
             assertThat(booking.isCancelled()).isFalse();
             verify(showSeatRepository, never()).lockSeatsOfBooking(anyLong());
         }
@@ -359,5 +358,10 @@ class BookingServiceTest {
 
     private static void assertApiError(ThrowingCallable call, HttpStatus status) {
         assertThatThrownBy(call).isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(status));
+    }
+
+    private static UserInfo admin(UserInfo user) {
+        user.setRole(Role.ADMIN);
+        return user;
     }
 }

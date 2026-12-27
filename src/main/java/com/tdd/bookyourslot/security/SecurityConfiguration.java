@@ -20,7 +20,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.time.Duration;
 import java.util.List;
 
-import static com.tdd.bookyourslot.enumeration.RoleName.ADMIN;
+import static com.tdd.bookyourslot.enumeration.Role.ADMIN;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 

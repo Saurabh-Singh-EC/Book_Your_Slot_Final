@@ -2,6 +2,7 @@ package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.dto.booking.BookSeatsRequestDTO;
 import com.tdd.bookyourslot.dto.booking.BookingResponseDTO;
+import com.tdd.bookyourslot.enumeration.Role;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.*;
 import com.tdd.bookyourslot.repository.BookingRepository;
@@ -25,7 +26,6 @@ import java.util.stream.Collectors;
 
 import static com.tdd.bookyourslot.service.Paging.withoutSort;
 import static com.tdd.bookyourslot.exception.ErrorMessages.SHOWTIME_NOT_FOUND;
-import static com.tdd.bookyourslot.enumeration.RoleName.ADMIN;
 
 /**
  * Booking and cancelling seats.
@@ -118,7 +118,7 @@ public class BookingService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public BookingResponseDTO cancelBooking(Long bookingId, UserInfo requester, Role requesterRole) {
+    public BookingResponseDTO cancelBooking(Long bookingId, UserInfo requester) {
         // Same lock order as booking: the show (shared), then the booking, then its seats.
         // The booking is loaded only by the locked read, so it reflects any cancel that committed while we waited.
         Long showtimeId = bookingRepository.findShowtimeIdById(bookingId)
@@ -127,7 +127,7 @@ public class BookingService {
                 .orElseThrow(() -> ApiException.notFound(BOOKING_NOT_FOUND_MESSAGE));
         // Someone else's booking looks the same as a missing one, so ids cannot be probed.
         Booking booking = bookingRepository.findByIdForUpdate(bookingId)
-                .filter(found -> canCancel(found, requester, requesterRole))
+                .filter(found -> canCancel(found, requester))
                 .orElseThrow(() -> ApiException.notFound(BOOKING_NOT_FOUND_MESSAGE));
 
         if (booking.isCancelled()) {
@@ -147,10 +147,8 @@ public class BookingService {
         return BookingResponseDTO.from(booking);
     }
 
-    private static boolean canCancel(Booking booking, UserInfo requester, Role requesterRole) {
-        boolean isOwner = booking.getUser().getId() == requester.getId();
-        boolean isAdmin = requesterRole != null && ADMIN.name().equals(requesterRole.getName());
-        return isOwner || isAdmin;
+    private static boolean canCancel(Booking booking, UserInfo requester) {
+        return booking.getUser().getId() == requester.getId() || requester.getRole() == Role.ADMIN;
     }
 
     private static String alreadyBookedMessage(List<Seat> taken) {

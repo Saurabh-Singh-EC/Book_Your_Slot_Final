@@ -24,7 +24,7 @@ public class UserController {
     @GetMapping
     public UserResponseDTO profile(Authentication authentication) {
         UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();
-        return UserResponseDTO.from(user.getUserInfo(), user.getRole());
+        return UserResponseDTO.from(user.getUserInfo());
     }
 
     @PostMapping("/password")

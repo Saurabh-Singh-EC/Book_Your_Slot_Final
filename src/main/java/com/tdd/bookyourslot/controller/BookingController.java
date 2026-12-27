@@ -37,6 +37,6 @@ public class BookingController {
     @PostMapping("/{bookingId}/cancel")
     public BookingResponseDTO cancelBooking(@PathVariable Long bookingId, Authentication authentication) {
         UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();
-        return bookingService.cancelBooking(bookingId, user.getUserInfo(), user.getRole());
+        return bookingService.cancelBooking(bookingId, user.getUserInfo());
     }
 }

@@ -1,10 +1,8 @@
 package com.tdd.bookyourslot.bootstrap;
 
-import com.tdd.bookyourslot.model.Role;
 import com.tdd.bookyourslot.model.UserInfo;
-import com.tdd.bookyourslot.service.RoleService;
+import com.tdd.bookyourslot.repository.UserRepository;
 import com.tdd.bookyourslot.service.UserInfoService;
-import com.tdd.bookyourslot.service.UserRoleService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -13,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
-import static com.tdd.bookyourslot.enumeration.RoleName.ADMIN;
+import static com.tdd.bookyourslot.enumeration.Role.ADMIN;
 
 /**
  * Makes the registered account named by ADMIN_EMAIL an admin at startup. Emails are not verified, so only set it to an
@@ -25,17 +23,14 @@ public class AdminBootstrap implements ApplicationRunner {
 
     private final String adminEmail;
     private final UserInfoService userInfoService;
-    private final RoleService roleService;
-    private final UserRoleService userRoleService;
+    private final UserRepository userRepository;
 
     public AdminBootstrap(@Value("${app.admin-email:}") String adminEmail,
                           UserInfoService userInfoService,
-                          RoleService roleService,
-                          UserRoleService userRoleService) {
+                          UserRepository userRepository) {
         this.adminEmail = adminEmail == null ? "" : adminEmail.strip();
         this.userInfoService = userInfoService;
-        this.roleService = roleService;
-        this.userRoleService = userRoleService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -48,14 +43,13 @@ public class AdminBootstrap implements ApplicationRunner {
             log.warn("ADMIN_EMAIL {} has not registered yet. Register that account, then restart to make it an admin.", adminEmail);
             return;
         }
-        int userId = user.get().getId();
-        Role current = roleService.getRoleByUserId(userId);
-        if (current != null && ADMIN.name().equals(current.getName())) {
+        UserInfo admin = user.get();
+        if (admin.getRole() == ADMIN) {
             return;
         }
-        Role admin = roleService.getRoleByName(ADMIN.name())
-                .orElseThrow(() -> new IllegalStateException("The ADMIN role does not exist."));
-        userRoleService.changeRole(userId, admin);
+        // Their access tokens keep the old permissions until they log in again or refresh.
+        admin.setRole(ADMIN);
+        userRepository.save(admin);
         log.info("{} is now an admin (from ADMIN_EMAIL). Log in again to get admin access.", adminEmail);
     }
 }

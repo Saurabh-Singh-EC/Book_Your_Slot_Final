@@ -2,9 +2,8 @@ package com.tdd.bookyourslot.integration;
 
 import com.tdd.bookyourslot.bootstrap.AdminBootstrap;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
-import com.tdd.bookyourslot.service.RoleService;
+import com.tdd.bookyourslot.repository.UserRepository;
 import com.tdd.bookyourslot.service.UserInfoService;
-import com.tdd.bookyourslot.service.UserRoleService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -14,8 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private UserInfoService userInfoService;
-    @Autowired private RoleService roleService;
-    @Autowired private UserRoleService userRoleService;
+    @Autowired private UserRepository userRepository;
 
     @Test
     void registeredAccountBecomesAdminAndKeepsItOnTheNextStartup() throws Exception {
@@ -47,12 +45,10 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
     }
 
     private AdminBootstrap bootstrap(String email) {
-        return new AdminBootstrap(email, userInfoService, roleService, userRoleService);
+        return new AdminBootstrap(email, userInfoService, userRepository);
     }
 
     private String role(String email) {
-        return jdbcTemplate.queryForObject("""
-                select r.name from user_role ur join role r on r.id = ur.fk_role_id
-                join user_info u on u.id = ur.fk_user_id where u.email = ?""", String.class, email);
+        return jdbcTemplate.queryForObject("select role from user_info where email = ?", String.class, email);
     }
 }

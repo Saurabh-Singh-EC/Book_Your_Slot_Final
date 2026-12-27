@@ -468,7 +468,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
                     // The booking completes while the cancellation waits.
                     booking.execute("""
                             insert into booking (fk_user_id, fk_showtime_id, status, total_price, seat_labels, created_at)
-                            select ur.fk_user_id, ?, 'CONFIRMED', 200.00, 'A1', now() from user_role ur limit 1""", showtime.id());
+                            select u.id, ?, 'CONFIRMED', 200.00, 'A1', now() from user_info u limit 1""", showtime.id());
                     booking.execute("update show_seat set status = 'BOOKED', fk_booking_id = last_insert_id() where fk_showtime_id = ? and fk_seat_id = ?",
                             showtime.id(), seatId("A1"));
                     booking.commitOnClose();

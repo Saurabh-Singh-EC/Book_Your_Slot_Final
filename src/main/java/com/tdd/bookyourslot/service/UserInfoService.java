@@ -8,9 +8,7 @@ import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.mail.PasswordResetMailer;
 import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
-import com.tdd.bookyourslot.model.Role;
 import com.tdd.bookyourslot.model.UserInfo;
-import com.tdd.bookyourslot.model.UserRole;
 import com.tdd.bookyourslot.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -21,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
-import static com.tdd.bookyourslot.enumeration.RoleName.USER;
 
 @Service
 @Slf4j
@@ -35,21 +32,15 @@ public class UserInfoService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final RoleService roleService;
-    private final UserRoleService userRoleService;
     private final ResetPasswordService resetPasswordService;
     private final ApplicationEventPublisher events;
 
     public UserInfoService(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
-                           RoleService roleService,
-                           UserRoleService userRoleService,
                            ResetPasswordService resetPasswordService,
                            ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-        this.roleService = roleService;
-        this.userRoleService = userRoleService;
         this.resetPasswordService = resetPasswordService;
         this.events = events;
     }
@@ -63,10 +54,7 @@ public class UserInfoService {
                 passwordEncoder.encode(request.password()), request.address());
 
         try {
-            Role role = roleService.getRoleByName(USER.name())
-                    .orElseThrow(() -> new IllegalStateException("The USER role is missing: migration V2 inserts it."));
-            UserRole saved = userRoleService.saveNewUserRole(new UserRole(userInfo, role));
-            return UserResponseDTO.from(saved.getUserInfo(), saved.getRole());
+            return UserResponseDTO.from(userRepository.save(userInfo));
         } catch (DataIntegrityViolationException e) {
             // Someone registered the same email at the same moment: the unique key on email refused the second one.
             throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);

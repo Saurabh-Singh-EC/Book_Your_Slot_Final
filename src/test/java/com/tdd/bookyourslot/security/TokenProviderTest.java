@@ -6,7 +6,6 @@ import com.auth0.jwt.interfaces.DecodedJWT;
 import com.auth0.jwt.exceptions.InvalidClaimException;
 import com.auth0.jwt.exceptions.SignatureVerificationException;
 import com.tdd.bookyourslot.exception.ApiException;
-import com.tdd.bookyourslot.model.Role;
 import com.tdd.bookyourslot.model.UserInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -58,7 +57,7 @@ class TokenProviderTest {
         assertThat(token.getSubject()).isEqualTo("alice@test.com");
         assertThat(tokenProvider.getGrantedAuthorities(token))
                 .extracting(GrantedAuthority::getAuthority)
-                .containsExactlyInAnyOrder("USER:READ", "USER:WRITE", "ROLE_USER");
+                .containsExactlyInAnyOrder("USER:READ", "USER:WRITE", "USER:DELETE", "USER:CREATE", "ROLE_USER");
     }
 
     @Test
@@ -121,19 +120,19 @@ class TokenProviderTest {
 
         @BeforeEach
         void aliceExists() {
-            when(users.loadUserByUsername("alice@test.com")).thenReturn(new UserDetailsImpl(alice, new Role("USER", "USER:READ")));
+            when(users.loadUserByUsername("alice@test.com")).thenReturn(new UserDetailsImpl(alice));
         }
 
         @Test
         void tokenIssuedWithTheCurrentVersionIsAccepted() {
-            DecodedJWT token = provider.verify(provider.createAccessToken(new UserDetailsImpl(alice, new Role("USER", "USER:READ"))));
+            DecodedJWT token = provider.verify(provider.createAccessToken(new UserDetailsImpl(alice)));
 
             assertThat(provider.getAuthentication(token, new MockHttpServletRequest()).getName()).isEqualTo("alice@test.com");
         }
 
         @Test
         void tokenIssuedBeforeAPasswordChangeIsRefused() {
-            DecodedJWT token = provider.verify(provider.createAccessToken(new UserDetailsImpl(alice, new Role("USER", "USER:READ"))));
+            DecodedJWT token = provider.verify(provider.createAccessToken(new UserDetailsImpl(alice)));
             alice.setTokenVersion(alice.getTokenVersion() + 1); // the password changed
 
             assertThatThrownBy(() -> provider.getAuthentication(token, new MockHttpServletRequest()))
@@ -157,7 +156,7 @@ class TokenProviderTest {
     class RefreshToken {
 
         private final UserInfo alice = new UserInfo("Alice", "T", "alice@test.com", "hash", "address");
-        private final UserDetailsImpl aliceDetails = new UserDetailsImpl(alice, new Role("USER", "USER:READ"));
+        private final UserDetailsImpl aliceDetails = new UserDetailsImpl(alice);
         private final UserDetailsServiceImpl users = mock(UserDetailsServiceImpl.class);
         private final TokenProvider provider = new TokenProvider(users, SECRET);
 
@@ -217,6 +216,6 @@ class TokenProviderTest {
 
     private static UserDetailsImpl userDetails() {
         UserInfo user = new UserInfo("Alice", "T", "alice@test.com", "hash", "address");
-        return new UserDetailsImpl(user, new Role("USER", "USER:READ,USER:WRITE"));
+        return new UserDetailsImpl(user);
     }
 }

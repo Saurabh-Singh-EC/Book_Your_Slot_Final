@@ -147,9 +147,7 @@ public abstract class AbstractIntegrationTest {
 
     /** Gives the user the ADMIN role directly in the database (an existing token keeps its old permissions). */
     protected void makeAdmin(String email) {
-        jdbcTemplate.update("""
-                update user_role set fk_role_id = (select id from role where name = 'ADMIN')
-                where fk_user_id = (select id from user_info where email = ?)""", email);
+        jdbcTemplate.update("update user_info set role = 'ADMIN' where email = ?", email);
     }
 
     public record ApiResponse(int status, JsonNode json) {

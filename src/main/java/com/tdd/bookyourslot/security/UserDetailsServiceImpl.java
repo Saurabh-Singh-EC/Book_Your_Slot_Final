@@ -1,6 +1,5 @@
 package com.tdd.bookyourslot.security;
 
-import com.tdd.bookyourslot.service.RoleService;
 import com.tdd.bookyourslot.service.UserInfoService;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -10,11 +9,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class UserDetailsServiceImpl implements UserDetailsService {
 
-    private final RoleService roleService;
     private final UserInfoService userInfoService;
 
-    public UserDetailsServiceImpl(RoleService roleService, UserInfoService userInfoService) {
-        this.roleService = roleService;
+    public UserDetailsServiceImpl(UserInfoService userInfoService) {
         this.userInfoService = userInfoService;
     }
 
@@ -22,7 +19,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
 
         return userInfoService.findUserByEmail(email)
-                .map(user -> new UserDetailsImpl(user, roleService.getRoleByUserId(user.getId())))
+                .map(UserDetailsImpl::new)
                 .orElseThrow(() -> new UsernameNotFoundException(String.format("User with name : %s does not exist", email)));
     }
 }

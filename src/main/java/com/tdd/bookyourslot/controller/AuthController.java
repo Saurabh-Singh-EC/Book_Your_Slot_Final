@@ -48,7 +48,7 @@ public class AuthController {
         UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();
 
         return new LoginResponseDTO(tokenProvider.createAccessToken(user), tokenProvider.createRefreshToken(user),
-                UserResponseDTO.from(user.getUserInfo(), user.getRole()));
+                UserResponseDTO.from(user.getUserInfo()));
     }
 
     /**

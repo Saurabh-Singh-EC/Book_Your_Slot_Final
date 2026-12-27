@@ -1,5 +1,6 @@
 package com.tdd.bookyourslot.model;
 
+import com.tdd.bookyourslot.enumeration.Role;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -37,11 +38,17 @@ public class UserInfo {
     @Column(name = "token_version", nullable = false)
     private int tokenVersion;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Role role;
+
+    /** A new account; it is a USER until made an admin (ADMIN_EMAIL, see AdminBootstrap). */
     public UserInfo(String firstName, String lastName, String email, String password, String address) {
         this.firstName = firstName;
         this.lastName = lastName;
         this.email = email;
         this.password = password;
         this.address = address;
+        this.role = Role.USER;
     }
 }
