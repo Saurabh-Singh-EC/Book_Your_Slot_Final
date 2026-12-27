@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.security;
 
-import com.tdd.bookyourslot.enumeration.Role;
-import com.tdd.bookyourslot.model.UserInfo;
+import com.tdd.bookyourslot.model.Role;
+import com.tdd.bookyourslot.model.User;
 import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -12,18 +12,18 @@ import java.util.Collection;
 import java.util.List;
 
 @Getter
-public class UserDetailsImpl implements UserDetails {
+public class AuthenticatedUser implements UserDetails {
 
-    private final UserInfo userInfo;
+    private final User user;
 
-    public UserDetailsImpl(UserInfo userInfo) {
-        this.userInfo = userInfo;
+    public AuthenticatedUser(User user) {
+        this.user = user;
     }
 
     /** The role's permissions and ROLE_ followed by its name. */
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        Role role = userInfo.getRole();
+        Role role = user.getRole();
         List<GrantedAuthority> authorities = new ArrayList<>();
         role.permissions().forEach(permission -> authorities.add(new SimpleGrantedAuthority(permission)));
         authorities.add(new SimpleGrantedAuthority("ROLE_" + role.name()));
@@ -32,12 +32,12 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public String getPassword() {
-        return userInfo.getPassword();
+        return user.getPassword();
     }
 
     @Override
     public String getUsername() {
-        return userInfo.getEmail();
+        return user.getEmail();
     }
 
     @Override

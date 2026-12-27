@@ -2,12 +2,12 @@ package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.dto.notification.NotificationListResponseDTO;
 import com.tdd.bookyourslot.dto.notification.NotificationResponseDTO;
-import com.tdd.bookyourslot.enumeration.NotificationType;
+import com.tdd.bookyourslot.model.NotificationType;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.Booking;
 import com.tdd.bookyourslot.model.Notification;
 import com.tdd.bookyourslot.model.Showtime;
-import com.tdd.bookyourslot.model.UserInfo;
+import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.NotificationRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -54,7 +54,7 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     /** One page of the user's notifications, newest first, and how many of all of them are unread. */
-    public NotificationListResponseDTO getNotifications(UserInfo user, Pageable pageable) {
+    public NotificationListResponseDTO getNotifications(User user, Pageable pageable) {
         Page<NotificationResponseDTO> page = notificationRepository
                 .findByUserIdOrderByCreatedAtDescIdDesc(user.getId(), withoutSort(pageable))
                 .map(NotificationResponseDTO::from);
@@ -63,7 +63,7 @@ public class NotificationService {
 
     /** Someone else's notification looks the same as a missing one. */
     @Transactional
-    public NotificationResponseDTO markRead(Long notificationId, UserInfo user) {
+    public NotificationResponseDTO markRead(Long notificationId, User user) {
         Notification notification = notificationRepository.findByIdAndUserId(notificationId, user.getId())
                 .orElseThrow(() -> ApiException.notFound(NOTIFICATION_NOT_FOUND_MESSAGE));
         notification.markRead(LocalDateTime.now(clock));

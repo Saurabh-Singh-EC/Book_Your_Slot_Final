@@ -6,7 +6,7 @@ import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
-import com.tdd.bookyourslot.model.UserInfo;
+import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -30,7 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class UserInfoServiceTest {
+class UserServiceTest {
 
     private static final String EMAIL = "alice@test.com";
     private static final String KEY = "reset-key";
@@ -40,18 +40,18 @@ class UserInfoServiceTest {
     @Mock private ApplicationEventPublisher events;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4); // low cost keeps tests fast
-    private UserInfoService service;
-    private UserInfo user;
+    private UserService service;
+    private User user;
 
     @BeforeEach
     void setUp() {
-        service = new UserInfoService(userRepository, passwordEncoder, resetPasswordService, events);
-        user = new UserInfo("Alice", "T", EMAIL, passwordEncoder.encode("OldPass1!"), "address");
+        service = new UserService(userRepository, passwordEncoder, resetPasswordService, events);
+        user = new User("Alice", "T", EMAIL, passwordEncoder.encode("OldPass1!"), "address");
     }
 
     @Test
     void aResetLinkIsHandedToTheMailerNotLogged() {
-        UserInfo user = new UserInfo("Alice", "T", EMAIL, "hash", "address");
+        User user = new User("Alice", "T", EMAIL, "hash", "address");
         when(resetPasswordService.createResetLink(EMAIL)).thenReturn("https://app.example/reset?key=abc");
 
         service.generateResetPasswordLink(user);

@@ -2,10 +2,10 @@ package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.dto.booking.BookSeatsRequestDTO;
 import com.tdd.bookyourslot.dto.booking.BookingResponseDTO;
-import com.tdd.bookyourslot.enumeration.BookingStatus;
-import com.tdd.bookyourslot.enumeration.CancelledBy;
-import com.tdd.bookyourslot.enumeration.Role;
-import com.tdd.bookyourslot.enumeration.ShowSeatStatus;
+import com.tdd.bookyourslot.model.BookingStatus;
+import com.tdd.bookyourslot.model.CancelledBy;
+import com.tdd.bookyourslot.model.Role;
+import com.tdd.bookyourslot.model.ShowSeatStatus;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.*;
 import com.tdd.bookyourslot.repository.BookingRepository;
@@ -55,8 +55,8 @@ class BookingServiceTest {
     private Movie movie;
     private Screen screen;
     private Showtime showtime;
-    private UserInfo alice;
-    private UserInfo bob;
+    private User alice;
+    private User bob;
 
     @BeforeEach
     void setUp() {
@@ -202,7 +202,7 @@ class BookingServiceTest {
         @Test
         void theOwnerIsRecognisedByIdValueNotByObject() {
             // Ids are Long objects: two loads of the same user hold equal but separate ones (== fails above 127).
-            UserInfo owner = user(1000);
+            User owner = user(1000);
             givenBookingOf(owner);
 
             assertThat(service.cancelBooking(5L, user(1000)).status()).isEqualTo(BookingStatus.CANCELLED);
@@ -317,7 +317,7 @@ class BookingServiceTest {
         when(seatRepository.findByScreenIdAndIdInOrderById(eq(2L), any())).thenReturn(List.of(seats));
     }
 
-    private Booking givenBookingOf(UserInfo owner) {
+    private Booking givenBookingOf(User owner) {
         Booking booking = booking(owner);
         when(bookingRepository.findShowtimeIdById(5L)).thenReturn(Optional.of(3L));
         givenShowtime();
@@ -333,7 +333,7 @@ class BookingServiceTest {
         return held;
     }
 
-    private Booking booking(UserInfo owner) {
+    private Booking booking(User owner) {
         Booking booking = new Booking(owner, showtime, List.of(seat(101L, "A", 1)), NOW.minusDays(1));
         ReflectionTestUtils.setField(booking, "id", 5L);
         return booking;
@@ -359,8 +359,8 @@ class BookingServiceTest {
         return seat;
     }
 
-    private static UserInfo user(long id) {
-        UserInfo user = new UserInfo("Test", "User", "user" + id + "@test.com", "x", "addr");
+    private static User user(long id) {
+        User user = new User("Test", "User", "user" + id + "@test.com", "x", "addr");
         user.setId(id);
         return user;
     }
@@ -369,7 +369,7 @@ class BookingServiceTest {
         assertThatThrownBy(call).isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(status));
     }
 
-    private static UserInfo admin(UserInfo user) {
+    private static User admin(User user) {
         user.setRole(Role.ADMIN);
         return user;
     }

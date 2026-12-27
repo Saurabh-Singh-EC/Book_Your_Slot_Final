@@ -25,7 +25,7 @@ import static org.springframework.http.HttpHeaders.AUTHORIZATION;
  */
 @Component
 @Slf4j
-public class CustomizeAuthorizationFilter extends OncePerRequestFilter {
+public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String TOKEN_PREFIX = "Bearer ";
     private static final String MISSING_TOKEN_MESSAGE = "Invalid or missing authorization token";
@@ -33,7 +33,7 @@ public class CustomizeAuthorizationFilter extends OncePerRequestFilter {
     private final TokenProvider tokenProvider;
     private final ErrorResponseWriter errorResponseWriter;
 
-    public CustomizeAuthorizationFilter(TokenProvider tokenProvider, ErrorResponseWriter errorResponseWriter) {
+    public JwtAuthenticationFilter(TokenProvider tokenProvider, ErrorResponseWriter errorResponseWriter) {
         this.tokenProvider = tokenProvider;
         this.errorResponseWriter = errorResponseWriter;
     }

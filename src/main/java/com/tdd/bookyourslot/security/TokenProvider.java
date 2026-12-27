@@ -61,26 +61,26 @@ public class TokenProvider {
         }
     }
 
-    public String createAccessToken(UserDetailsImpl user) {
+    public String createAccessToken(AuthenticatedUser user) {
         String[] authorities = user.getAuthorities().stream().map(GrantedAuthority::getAuthority).toArray(String[]::new);
         return JWT.create()
                 .withIssuer(ISSUER)
                 .withAudience(AUDIENCE)
                 .withIssuedAt(new Date())
                 .withSubject(user.getUsername())
-                .withClaim(TOKEN_VERSION, user.getUserInfo().getTokenVersion())
+                .withClaim(TOKEN_VERSION, user.getUser().getTokenVersion())
                 .withArrayClaim(AUTHORITIES, authorities)
                 .withExpiresAt(new Date(currentTimeMillis() + ACCESS_TOKEN_EXPIRATION_TIME))
                 .sign(HMAC512(secret));
     }
 
-    public String createRefreshToken(UserDetailsImpl user) {
+    public String createRefreshToken(AuthenticatedUser user) {
         return JWT.create()
                 .withIssuer(ISSUER)
                 .withAudience(AUDIENCE)
                 .withIssuedAt(new Date())
                 .withSubject(user.getUsername())
-                .withClaim(TOKEN_VERSION, user.getUserInfo().getTokenVersion())
+                .withClaim(TOKEN_VERSION, user.getUser().getTokenVersion())
                 .withClaim(TOKEN_USE, REFRESH_USE)
                 .withExpiresAt(new Date(currentTimeMillis() + REFRESH_TOKEN_EXPIRATION_TIME))
                 .sign(HMAC512(secret));
@@ -100,14 +100,14 @@ public class TokenProvider {
 
     public Authentication getAuthentication(DecodedJWT token, HttpServletRequest request) {
         List<GrantedAuthority> authorities = getGrantedAuthorities(token);
-        UserDetailsImpl user = currentUser(token);
+        AuthenticatedUser user = currentUser(token);
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(user, null, authorities);
         authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
         return authentication;
     }
 
     /** Loads the user fresh, so the new access token carries their current role. */
-    public UserDetailsImpl verifyRefreshToken(String refreshToken) {
+    public AuthenticatedUser verifyRefreshToken(String refreshToken) {
         try {
             DecodedJWT token = verify(refreshToken);
             if (!REFRESH_USE.equals(token.getClaim(TOKEN_USE).asString())) {
@@ -121,9 +121,9 @@ public class TokenProvider {
         }
     }
 
-    private UserDetailsImpl currentUser(DecodedJWT token) {
-        UserDetailsImpl user = (UserDetailsImpl) userDetailsService.loadUserByUsername(token.getSubject());
-        if (tokenVersionOf(token) != user.getUserInfo().getTokenVersion()) {
+    private AuthenticatedUser currentUser(DecodedJWT token) {
+        AuthenticatedUser user = (AuthenticatedUser) userDetailsService.loadUserByUsername(token.getSubject());
+        if (tokenVersionOf(token) != user.getUser().getTokenVersion()) {
             throw new CredentialsExpiredException(PASSWORD_CHANGED_MESSAGE);
         }
         return user;

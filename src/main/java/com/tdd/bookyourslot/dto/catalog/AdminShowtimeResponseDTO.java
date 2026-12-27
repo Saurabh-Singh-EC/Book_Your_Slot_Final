@@ -1,6 +1,6 @@
 package com.tdd.bookyourslot.dto.catalog;
 
-import com.tdd.bookyourslot.enumeration.ShowtimeStatus;
+import com.tdd.bookyourslot.model.ShowtimeStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

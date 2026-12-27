@@ -2,7 +2,7 @@ package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.dto.booking.BookSeatsRequestDTO;
 import com.tdd.bookyourslot.dto.booking.BookingResponseDTO;
-import com.tdd.bookyourslot.enumeration.Role;
+import com.tdd.bookyourslot.model.Role;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.*;
 import com.tdd.bookyourslot.repository.BookingRepository;
@@ -69,7 +69,7 @@ public class BookingService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public BookingResponseDTO bookSeats(BookSeatsRequestDTO request, UserInfo user) {
+    public BookingResponseDTO bookSeats(BookSeatsRequestDTO request, User user) {
         Set<Long> seatIds = new TreeSet<>(request.seatIds());
         if (seatIds.size() != request.seatIds().size()) {
             throw ApiException.badRequest("Each seat can only be selected once.");
@@ -114,12 +114,12 @@ public class BookingService {
     }
 
     @Transactional(readOnly = true)
-    public Page<BookingResponseDTO> getUserBookings(UserInfo user, Pageable pageable) {
+    public Page<BookingResponseDTO> getUserBookings(User user, Pageable pageable) {
         return bookingRepository.findAllByUserIdNewestFirst(user.getId(), withoutSort(pageable)).map(BookingResponseDTO::from);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public BookingResponseDTO cancelBooking(Long bookingId, UserInfo requester) {
+    public BookingResponseDTO cancelBooking(Long bookingId, User requester) {
         // Same lock order as booking: the show (shared), then the booking, then its seats.
         // The booking is loaded only by the locked read, so it reflects any cancel that committed while we waited.
         Long showtimeId = bookingRepository.findShowtimeIdById(bookingId)
@@ -148,7 +148,7 @@ public class BookingService {
         return BookingResponseDTO.from(booking);
     }
 
-    private static boolean canCancel(Booking booking, UserInfo requester) {
+    private static boolean canCancel(Booking booking, User requester) {
         return Objects.equals(booking.getUser().getId(), requester.getId()) || requester.getRole() == Role.ADMIN;
     }
 

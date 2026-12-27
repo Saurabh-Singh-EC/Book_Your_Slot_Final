@@ -9,13 +9,13 @@ import org.springframework.stereotype.Component;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
 @Component
-public class AuthenticationEntryPointImpl implements AuthenticationEntryPoint {
+public class JsonAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
     private static final String AUTHENTICATION_ERROR = "Please login to access this resource.";
 
     private final ErrorResponseWriter errorResponseWriter;
 
-    public AuthenticationEntryPointImpl(ErrorResponseWriter errorResponseWriter) {
+    public JsonAuthenticationEntryPoint(ErrorResponseWriter errorResponseWriter) {
         this.errorResponseWriter = errorResponseWriter;
     }
 

@@ -1,8 +1,8 @@
 package com.tdd.bookyourslot.bootstrap;
 
-import com.tdd.bookyourslot.model.UserInfo;
+import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.UserRepository;
-import com.tdd.bookyourslot.service.UserInfoService;
+import com.tdd.bookyourslot.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
-import static com.tdd.bookyourslot.enumeration.Role.ADMIN;
+import static com.tdd.bookyourslot.model.Role.ADMIN;
 
 /**
  * Makes the registered account named by ADMIN_EMAIL an admin at startup. Emails are not verified, so only set it to an
@@ -22,14 +22,14 @@ import static com.tdd.bookyourslot.enumeration.Role.ADMIN;
 public class AdminBootstrap implements ApplicationRunner {
 
     private final String adminEmail;
-    private final UserInfoService userInfoService;
+    private final UserService userService;
     private final UserRepository userRepository;
 
     public AdminBootstrap(@Value("${app.admin-email:}") String adminEmail,
-                          UserInfoService userInfoService,
+                          UserService userService,
                           UserRepository userRepository) {
         this.adminEmail = adminEmail == null ? "" : adminEmail.strip();
-        this.userInfoService = userInfoService;
+        this.userService = userService;
         this.userRepository = userRepository;
     }
 
@@ -38,12 +38,12 @@ public class AdminBootstrap implements ApplicationRunner {
         if (adminEmail.isEmpty()) {
             return;
         }
-        Optional<UserInfo> user = userInfoService.findUserByEmail(adminEmail);
+        Optional<User> user = userService.findUserByEmail(adminEmail);
         if (user.isEmpty()) {
             log.warn("ADMIN_EMAIL {} has not registered yet. Register that account, then restart to make it an admin.", adminEmail);
             return;
         }
-        UserInfo admin = user.get();
+        User admin = user.get();
         if (admin.getRole() == ADMIN) {
             return;
         }

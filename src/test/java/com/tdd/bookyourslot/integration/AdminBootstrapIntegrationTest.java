@@ -3,7 +3,7 @@ package com.tdd.bookyourslot.integration;
 import com.tdd.bookyourslot.bootstrap.AdminBootstrap;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import com.tdd.bookyourslot.repository.UserRepository;
-import com.tdd.bookyourslot.service.UserInfoService;
+import com.tdd.bookyourslot.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 
 class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
 
-    @Autowired private UserInfoService userInfoService;
+    @Autowired private UserService userService;
     @Autowired private UserRepository userRepository;
 
     @Test
@@ -45,7 +45,7 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
     }
 
     private AdminBootstrap bootstrap(String email) {
-        return new AdminBootstrap(email, userInfoService, userRepository);
+        return new AdminBootstrap(email, userService, userRepository);
     }
 
     private String role(String email) {

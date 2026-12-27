@@ -9,8 +9,8 @@ import com.tdd.bookyourslot.dto.user.PasswordResetRequestDTO;
 import com.tdd.bookyourslot.dto.user.UserResponseDTO;
 import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
 import com.tdd.bookyourslot.security.TokenProvider;
-import com.tdd.bookyourslot.security.UserDetailsImpl;
-import com.tdd.bookyourslot.service.UserInfoService;
+import com.tdd.bookyourslot.security.AuthenticatedUser;
+import com.tdd.bookyourslot.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -25,19 +25,19 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final TokenProvider tokenProvider;
-    private final UserInfoService userInfoService;
+    private final UserService userService;
     private final AuthenticationManager authenticationManager;
 
-    public AuthController(TokenProvider tokenProvider, UserInfoService userInfoService, AuthenticationManager authenticationManager) {
+    public AuthController(TokenProvider tokenProvider, UserService userService, AuthenticationManager authenticationManager) {
         this.tokenProvider = tokenProvider;
-        this.userInfoService = userInfoService;
+        this.userService = userService;
         this.authenticationManager = authenticationManager;
     }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponseDTO registerNewUser(@RequestBody @Valid RegisterRequestDTO request) {
-        return userInfoService.registerNewUser(request);
+        return userService.registerNewUser(request);
     }
 
     @PostMapping("/login")
@@ -45,10 +45,10 @@ public class AuthController {
         // A wrong email or password throws BadCredentialsException, answered by CentralExceptionHandler.
         Authentication authentication = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
-        UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();
+        AuthenticatedUser user = (AuthenticatedUser) authentication.getPrincipal();
 
         return new LoginResponseDTO(tokenProvider.createAccessToken(user), tokenProvider.createRefreshToken(user),
-                UserResponseDTO.from(user.getUserInfo()));
+                UserResponseDTO.from(user.getUser()));
     }
 
     /**
@@ -57,7 +57,7 @@ public class AuthController {
      */
     @PostMapping("/refresh-token")
     public AccessTokenResponseDTO refreshToken(@RequestBody @Valid RefreshTokenRequestDTO request) {
-        UserDetailsImpl user = tokenProvider.verifyRefreshToken(request.refreshToken());
+        AuthenticatedUser user = tokenProvider.verifyRefreshToken(request.refreshToken());
         return new AccessTokenResponseDTO(tokenProvider.createAccessToken(user));
     }
 
@@ -65,18 +65,18 @@ public class AuthController {
     @PostMapping("/password-reset")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void requestPasswordReset(@RequestBody @Valid PasswordResetRequestDTO request) {
-        userInfoService.findUserByEmail(request.email()).ifPresent(userInfoService::generateResetPasswordLink);
+        userService.findUserByEmail(request.email()).ifPresent(userService::generateResetPasswordLink);
     }
 
     @GetMapping("/password-reset/{key}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void verifyPasswordResetKey(@PathVariable String key) {
-        userInfoService.verifyPasswordKey(key);
+        userService.verifyPasswordKey(key);
     }
 
     @PostMapping("/password-reset/confirm")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void confirmPasswordReset(@RequestBody @Valid PasswordResetConfirmRequestDTO request) {
-        userInfoService.renewNotLoggedInUserPassword(request);
+        userService.renewNotLoggedInUserPassword(request);
     }
 }

@@ -1,6 +1,5 @@
 package com.tdd.bookyourslot.model;
 
-import com.tdd.bookyourslot.enumeration.Role;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -11,7 +10,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @Entity
 @Table(name = "user_info")
-public class UserInfo {
+public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,7 +44,7 @@ public class UserInfo {
     private Role role;
 
     /** A new account; it is a USER until made an admin (ADMIN_EMAIL, see AdminBootstrap). */
-    public UserInfo(String firstName, String lastName, String email, String password, String address) {
+    public User(String firstName, String lastName, String email, String password, String address) {
         this.firstName = firstName;
         this.lastName = lastName;
         this.email = email;

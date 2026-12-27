@@ -1,6 +1,5 @@
 package com.tdd.bookyourslot.model;
 
-import com.tdd.bookyourslot.enumeration.NotificationType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -22,7 +21,7 @@ public class Notification {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "fk_user_id", nullable = false)
-    private UserInfo user;
+    private User user;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
@@ -41,7 +40,7 @@ public class Notification {
     @Column(name = "read_at")
     private LocalDateTime readAt;
 
-    public Notification(UserInfo user, NotificationType type, String message, Booking booking, LocalDateTime now) {
+    public Notification(User user, NotificationType type, String message, Booking booking, LocalDateTime now) {
         this.user = user;
         this.type = type;
         this.message = message;

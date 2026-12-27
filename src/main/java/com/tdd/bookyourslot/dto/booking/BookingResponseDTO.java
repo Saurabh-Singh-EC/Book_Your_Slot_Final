@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.dto.booking;
 
-import com.tdd.bookyourslot.enumeration.BookingStatus;
-import com.tdd.bookyourslot.enumeration.CancelledBy;
+import com.tdd.bookyourslot.model.BookingStatus;
+import com.tdd.bookyourslot.model.CancelledBy;
 import com.tdd.bookyourslot.model.Booking;
 import com.tdd.bookyourslot.model.Showtime;
 

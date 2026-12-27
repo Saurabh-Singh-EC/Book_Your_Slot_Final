@@ -1,7 +1,7 @@
 package com.tdd.bookyourslot.controller;
 
-import com.tdd.bookyourslot.dto.booking.CancelShowtimeRequestDTO;
-import com.tdd.bookyourslot.dto.booking.ShowCancellationResponseDTO;
+import com.tdd.bookyourslot.dto.catalog.CancelShowtimeRequestDTO;
+import com.tdd.bookyourslot.dto.catalog.ShowCancellationResponseDTO;
 import com.tdd.bookyourslot.dto.catalog.AdminShowtimeResponseDTO;
 import com.tdd.bookyourslot.dto.catalog.CreateMovieRequestDTO;
 import com.tdd.bookyourslot.dto.catalog.CreateScreenRequestDTO;

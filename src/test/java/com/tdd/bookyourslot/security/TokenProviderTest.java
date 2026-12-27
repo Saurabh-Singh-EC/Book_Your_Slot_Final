@@ -6,7 +6,7 @@ import com.auth0.jwt.interfaces.DecodedJWT;
 import com.auth0.jwt.exceptions.InvalidClaimException;
 import com.auth0.jwt.exceptions.SignatureVerificationException;
 import com.tdd.bookyourslot.exception.ApiException;
-import com.tdd.bookyourslot.model.UserInfo;
+import com.tdd.bookyourslot.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -114,25 +114,25 @@ class TokenProviderTest {
     @Nested
     class TokenVersion {
 
-        private final UserInfo alice = new UserInfo("Alice", "T", "alice@test.com", "hash", "address");
+        private final User alice = new User("Alice", "T", "alice@test.com", "hash", "address");
         private final UserDetailsServiceImpl users = mock(UserDetailsServiceImpl.class);
         private final TokenProvider provider = new TokenProvider(users, SECRET);
 
         @BeforeEach
         void aliceExists() {
-            when(users.loadUserByUsername("alice@test.com")).thenReturn(new UserDetailsImpl(alice));
+            when(users.loadUserByUsername("alice@test.com")).thenReturn(new AuthenticatedUser(alice));
         }
 
         @Test
         void tokenIssuedWithTheCurrentVersionIsAccepted() {
-            DecodedJWT token = provider.verify(provider.createAccessToken(new UserDetailsImpl(alice)));
+            DecodedJWT token = provider.verify(provider.createAccessToken(new AuthenticatedUser(alice)));
 
             assertThat(provider.getAuthentication(token, new MockHttpServletRequest()).getName()).isEqualTo("alice@test.com");
         }
 
         @Test
         void tokenIssuedBeforeAPasswordChangeIsRefused() {
-            DecodedJWT token = provider.verify(provider.createAccessToken(new UserDetailsImpl(alice)));
+            DecodedJWT token = provider.verify(provider.createAccessToken(new AuthenticatedUser(alice)));
             alice.setTokenVersion(alice.getTokenVersion() + 1); // the password changed
 
             assertThatThrownBy(() -> provider.getAuthentication(token, new MockHttpServletRequest()))
@@ -155,8 +155,8 @@ class TokenProviderTest {
     @Nested
     class RefreshToken {
 
-        private final UserInfo alice = new UserInfo("Alice", "T", "alice@test.com", "hash", "address");
-        private final UserDetailsImpl aliceDetails = new UserDetailsImpl(alice);
+        private final User alice = new User("Alice", "T", "alice@test.com", "hash", "address");
+        private final AuthenticatedUser aliceDetails = new AuthenticatedUser(alice);
         private final UserDetailsServiceImpl users = mock(UserDetailsServiceImpl.class);
         private final TokenProvider provider = new TokenProvider(users, SECRET);
 
@@ -214,8 +214,8 @@ class TokenProviderTest {
         }
     }
 
-    private static UserDetailsImpl userDetails() {
-        UserInfo user = new UserInfo("Alice", "T", "alice@test.com", "hash", "address");
-        return new UserDetailsImpl(user);
+    private static AuthenticatedUser userDetails() {
+        User user = new User("Alice", "T", "alice@test.com", "hash", "address");
+        return new AuthenticatedUser(user);
     }
 }

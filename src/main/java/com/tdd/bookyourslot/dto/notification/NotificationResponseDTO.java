@@ -1,6 +1,6 @@
 package com.tdd.bookyourslot.dto.notification;
 
-import com.tdd.bookyourslot.enumeration.NotificationType;
+import com.tdd.bookyourslot.model.NotificationType;
 import com.tdd.bookyourslot.model.Notification;
 
 import java.time.LocalDateTime;

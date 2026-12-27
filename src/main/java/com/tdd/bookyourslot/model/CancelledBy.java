@@ -1,4 +1,4 @@
-package com.tdd.bookyourslot.enumeration;
+package com.tdd.bookyourslot.model;
 
 /** Who cancelled a booking: the customer (or an admin on their behalf), or the cinema by cancelling the show. */
 public enum CancelledBy {

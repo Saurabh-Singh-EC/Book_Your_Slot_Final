@@ -1,9 +1,9 @@
 package com.tdd.bookyourslot.service;
 
-import com.tdd.bookyourslot.dto.booking.ShowCancellationResponseDTO;
-import com.tdd.bookyourslot.enumeration.BookingStatus;
-import com.tdd.bookyourslot.enumeration.CancelledBy;
-import com.tdd.bookyourslot.enumeration.ShowtimeStatus;
+import com.tdd.bookyourslot.dto.catalog.ShowCancellationResponseDTO;
+import com.tdd.bookyourslot.model.BookingStatus;
+import com.tdd.bookyourslot.model.CancelledBy;
+import com.tdd.bookyourslot.model.ShowtimeStatus;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.*;
 import com.tdd.bookyourslot.repository.BookingRepository;
@@ -110,7 +110,7 @@ class ShowCancellationServiceTest {
     }
 
     private Booking booking(String name) {
-        UserInfo user = new UserInfo(name, "T", name + "@test.com", "x", "addr");
+        User user = new User(name, "T", name + "@test.com", "x", "addr");
         Seat seat = new Seat(showtime.getScreen(), "A", 1);
         return new Booking(user, showtime, List.of(seat), NOW.minusDays(1));
     }

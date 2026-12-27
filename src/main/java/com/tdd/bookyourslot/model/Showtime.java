@@ -1,6 +1,5 @@
 package com.tdd.bookyourslot.model;
 
-import com.tdd.bookyourslot.enumeration.ShowtimeStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

@@ -2,8 +2,8 @@ package com.tdd.bookyourslot.controller;
 
 import com.tdd.bookyourslot.dto.user.ChangePasswordRequestDTO;
 import com.tdd.bookyourslot.dto.user.UserResponseDTO;
-import com.tdd.bookyourslot.security.UserDetailsImpl;
-import com.tdd.bookyourslot.service.UserInfoService;
+import com.tdd.bookyourslot.security.AuthenticatedUser;
+import com.tdd.bookyourslot.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -15,22 +15,22 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/users/me")
 public class UserController {
 
-    private final UserInfoService userInfoService;
+    private final UserService userService;
 
-    public UserController(UserInfoService userInfoService) {
-        this.userInfoService = userInfoService;
+    public UserController(UserService userService) {
+        this.userService = userService;
     }
 
     @GetMapping
     public UserResponseDTO profile(Authentication authentication) {
-        UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();
-        return UserResponseDTO.from(user.getUserInfo());
+        AuthenticatedUser user = (AuthenticatedUser) authentication.getPrincipal();
+        return UserResponseDTO.from(user.getUser());
     }
 
     @PostMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(@RequestBody @Valid ChangePasswordRequestDTO request, Authentication authentication) {
-        UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();
-        userInfoService.renewLoggedInUserPassword(request, user.getUserInfo());
+        AuthenticatedUser user = (AuthenticatedUser) authentication.getPrincipal();
+        userService.renewLoggedInUserPassword(request, user.getUser());
     }
 }

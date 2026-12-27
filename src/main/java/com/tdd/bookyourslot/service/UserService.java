@@ -8,7 +8,7 @@ import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.mail.PasswordResetMailer;
 import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
-import com.tdd.bookyourslot.model.UserInfo;
+import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -22,7 +22,7 @@ import java.util.Optional;
 
 @Service
 @Slf4j
-public class UserInfoService {
+public class UserService {
 
     private static final String PASSWORD_RESET_LINK_EXPIRED_MESSAGE = "Password reset link is expired. Please reset your password again.";
     private static final String NEW_PASSWORD_MISMATCH_ERROR_MESSAGE = "The new password and confirmation password do not match. Please try again.";
@@ -35,7 +35,7 @@ public class UserInfoService {
     private final ResetPasswordService resetPasswordService;
     private final ApplicationEventPublisher events;
 
-    public UserInfoService(UserRepository userRepository,
+    public UserService(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
                            ResetPasswordService resetPasswordService,
                            ApplicationEventPublisher events) {
@@ -50,7 +50,7 @@ public class UserInfoService {
         if (findUserByEmail(request.email()).isPresent()) {
             throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);
         }
-        UserInfo userInfo = new UserInfo(request.firstName(), request.lastName(), request.email(),
+        User userInfo = new User(request.firstName(), request.lastName(), request.email(),
                 passwordEncoder.encode(request.password()), request.address());
 
         try {
@@ -61,13 +61,13 @@ public class UserInfoService {
         }
     }
 
-    public Optional<UserInfo> findUserByEmail(String email) {
+    public Optional<User> findUserByEmail(String email) {
         return userRepository.findByEmail(email);
     }
 
     /** The link is emailed by {@link PasswordResetMailer} once this transaction commits; it is never logged. */
     @Transactional
-    public void generateResetPasswordLink(UserInfo userInfo) {
+    public void generateResetPasswordLink(User userInfo) {
         String link = resetPasswordService.createResetLink(userInfo.getEmail());
         events.publishEvent(new PasswordResetRequested(userInfo.getId(), userInfo.getEmail(), link));
         log.info("Password reset link created for user {}", userInfo.getId());
@@ -92,14 +92,14 @@ public class UserInfoService {
             throw ApiException.badRequest(PASSWORD_RESET_LINK_EXPIRED_MESSAGE);
         }
 
-        UserInfo userInfo = findUserByEmail(link.getEmail())
+        User userInfo = findUserByEmail(link.getEmail())
                 .orElseThrow(() -> new IllegalStateException("Reset link " + link.getId() + " belongs to no account."));
         updatePassword(userInfo, request.newPassword());
         resetPasswordService.deleteLinksOf(userInfo.getEmail());
     }
 
     @Transactional
-    public void renewLoggedInUserPassword(ChangePasswordRequestDTO request, UserInfo userInfo) {
+    public void renewLoggedInUserPassword(ChangePasswordRequestDTO request, User userInfo) {
         if (!passwordEncoder.matches(request.oldPassword(), userInfo.getPassword())) {
             throw ApiException.badRequest(OLD_PASSWORD_MISMATCH_ERROR_MESSAGE);
         }
@@ -114,7 +114,7 @@ public class UserInfoService {
     }
 
     /** Also signs out every existing session: tokens issued with the previous token version are refused. */
-    private void updatePassword(UserInfo userInfo, String newPassword) {
+    private void updatePassword(User userInfo, String newPassword) {
         userInfo.setPassword(passwordEncoder.encode(newPassword));
         userInfo.setTokenVersion(userInfo.getTokenVersion() + 1);
         userRepository.save(userInfo);

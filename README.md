@@ -442,16 +442,15 @@ end-to-end run registers that account and stops; promote it with
 ```
 src/main/java/com/tdd/bookyourslot
 ├── bootstrap/     startup tasks (making the ADMIN_EMAIL account an admin)
-├── config/        general beans (clock, password encoder)
+├── config/        general beans (the clock in the cinema's time zone)
 ├── controller/    REST endpoints
-├── dto/           request and response objects by area (user/, catalog/, booking/, notification/)
-├── enumeration/   statuses and roles
+├── dto/           request and response records by area (user/, catalog/, booking/, notification/)
 ├── exception/     error types and the central error handler
-├── model/         JPA entities
+├── mail/          emails (the password reset link)
+├── model/         JPA entities and their enums (statuses, roles)
 ├── repository/    Spring Data repositories
-├── security/      security rules, JWT filter and tokens, login
-├── service/       business logic
-└── util/          response helpers
+├── security/      security rules, JWT filter and tokens, login, password encoder
+└── service/       business logic
 ```
 
 Tests mirror this layout; `integration/` holds the tests that run against MySQL and `e2e/` those that call a

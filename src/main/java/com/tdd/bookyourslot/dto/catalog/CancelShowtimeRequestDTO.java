@@ -1,4 +1,4 @@
-package com.tdd.bookyourslot.dto.booking;
+package com.tdd.bookyourslot.dto.catalog;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

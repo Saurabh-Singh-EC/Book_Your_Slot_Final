@@ -9,13 +9,13 @@ import org.springframework.stereotype.Component;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 
 @Component
-public class AccessDeniedHandlerImpl implements AccessDeniedHandler {
+public class JsonAccessDeniedHandler implements AccessDeniedHandler {
 
     private static final String PERMISSION_DENIED = "You don't have enough permission.";
 
     private final ErrorResponseWriter errorResponseWriter;
 
-    public AccessDeniedHandlerImpl(ErrorResponseWriter errorResponseWriter) {
+    public JsonAccessDeniedHandler(ErrorResponseWriter errorResponseWriter) {
         this.errorResponseWriter = errorResponseWriter;
     }
 

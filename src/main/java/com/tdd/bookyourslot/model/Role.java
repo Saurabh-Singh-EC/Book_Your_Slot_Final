@@ -1,4 +1,4 @@
-package com.tdd.bookyourslot.enumeration;
+package com.tdd.bookyourslot.model;
 
 import java.util.List;
 

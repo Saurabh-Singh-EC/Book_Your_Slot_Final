@@ -1,7 +1,5 @@
 package com.tdd.bookyourslot.model;
 
-import com.tdd.bookyourslot.enumeration.BookingStatus;
-import com.tdd.bookyourslot.enumeration.CancelledBy;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -35,7 +33,7 @@ public class Booking {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "fk_user_id", nullable = false)
-    private UserInfo user;
+    private User user;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "fk_showtime_id", nullable = false)
@@ -66,7 +64,7 @@ public class Booking {
     @Column(name = "cancellation_reason", length = 500)
     private String cancellationReason;
 
-    public Booking(UserInfo user, Showtime showtime, List<Seat> seats, LocalDateTime now) {
+    public Booking(User user, Showtime showtime, List<Seat> seats, LocalDateTime now) {
         this.user = user;
         this.showtime = showtime;
         this.status = BookingStatus.CONFIRMED;
