@@ -189,7 +189,7 @@ with 401.
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/register` | Create an account (201). Passwords: 12 to 72 characters, no other rules |
+| POST | `/register` | Create an account (201). Passwords: 12 to 72 characters, no other rules; the other fields at most 255 |
 | POST | `/login` | Returns `access_token`, `refresh_token` and the user |
 | POST | `/refresh-token` | Body `{"refresh_token": "..."}`; returns a new `access_token` |
 | POST | `/password-reset` | Forgotten password: body `{"email": "..."}`. 202 whether or not the email exists; an account gets an email with the link (sent in the background, never logged) |

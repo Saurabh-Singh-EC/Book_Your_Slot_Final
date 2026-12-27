@@ -81,6 +81,20 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void registrationRefusesFieldsLongerThanTheirColumns() throws Exception {
+        String label = "a".repeat(63);
+        // A valid address (64-character local part, 63-character domain labels) that is still too long for the column.
+        String longEmail = "b".repeat(64) + "@" + label + "." + label + "." + label + ".com";
+        Map<String, String> registration = Map.of("firstName", "x".repeat(256), "lastName", "x".repeat(256),
+                "email", longEmail, "password", PASSWORD, "address", "x".repeat(256));
+
+        ApiResponse response = postPublic("/auth/register", registration).assertStatus(400);
+
+        assertThat(response.json().at("/errors").findValuesAsString("field"))
+                .containsExactlyInAnyOrder("firstName", "lastName", "email", "address");
+    }
+
+    @Test
     void registerAnswers201WithTheNewUserAndNoPassword() throws Exception {
         String email = uniqueEmail();
 

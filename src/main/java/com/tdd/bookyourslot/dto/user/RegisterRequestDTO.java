@@ -6,13 +6,16 @@ import jakarta.validation.constraints.Size;
 
 public record RegisterRequestDTO(
         @NotEmpty(message = "First name cannot be empty")
+        @Size(max = 255, message = "First name must be at most 255 characters long.")
         String firstName,
 
         @NotEmpty(message = "Last name cannot be empty")
+        @Size(max = 255, message = "Last name must be at most 255 characters long.")
         String lastName,
 
         @NotEmpty(message = "Email cannot be empty")
         @Email(message = "Invalid email. Please enter a valid email address")
+        @Size(max = 255, message = "Email must be at most 255 characters long.")
         String email,
 
         @NotEmpty(message = "Password cannot be empty")
@@ -20,6 +23,7 @@ public record RegisterRequestDTO(
         String password,
 
         @NotEmpty(message = "Address cannot be empty")
+        @Size(max = 255, message = "Address must be at most 255 characters long.")
         String address) {
 
     /** Without the password, in case the request is ever logged. */
