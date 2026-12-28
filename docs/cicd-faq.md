@@ -34,6 +34,57 @@ everything after it.
 Pipeline `bookyourslot-environment` (rarely): `ACTION=up` creates the cluster, registry, namespace and Secret;
 `ACTION=down` removes cluster and registry.
 
+### Which file does what?
+
+The app reads every setting from environment variables. The other files either build the app or start it
+somewhere and hand it those variables.
+
+| Job | Files |
+|---|---|
+| The app's settings | `application.yml` (placeholders like `${DB_URL}`, `${MAIL_PORT:587}` with a default); `application-test.yml` only for the integration tests, not in the jar |
+| Building | `pom.xml`, `mvnw`, `.mvn/` (the `e2e` profile runs only `*E2E` classes); `Dockerfile` puts the tested jar into an image |
+| Running without Kubernetes | `docker-compose.yaml` (the local MySQL `mysql_db`, an optional app container); `.env` (secrets, not in git) and its template `.env.example` |
+| Clusters | `deploy/kind/cluster.yaml` (the local cluster, port 9081); `deploy/kind/e2e-cluster.yaml` (throwaway, no port) |
+| Installing the app | the Helm chart: `templates/` (forms with blanks), `values.yaml` (defaults), `values-<env>.yaml` (what differs), `values.schema.json` (rules) |
+| Only in the e2e cluster | `deploy/e2e/mysql.yaml`, `deploy/e2e/mailpit.yaml` |
+| Scripts | `local-env-up.sh` / `local-env-down.sh` (the local environment), `e2e-env.sh` (throwaway clusters), `maven-in-container.sh` (Maven in Linux Java 21) |
+| Jenkins | `Jenkinsfile` (job `bookyourslot`, every release); `deploy/jenkins/environment.Jenkinsfile` (job `bookyourslot-environment`, rarely) |
+
+Jenkins does not use `.env` (it has its credentials), the compose `app` service, or `application-test.yml` outside
+the build stage. `values-uat.yaml` and `values-prod.yaml` are only checked until there are cloud environments.
+
+### How does a setting reach the app in Kubernetes?
+
+```
+values.yaml + values-local.yaml (or values-e2e.yaml)      plain settings, the environment file wins
+      │ helm fills templates/configmap.yaml
+      ▼
+ConfigMap "bookyourslot"   DB_URL, MAIL_HOST, MAIL_PORT, …
+Secret "bookyourslot"      DB_PASSWORD, JWT_SECRET, MAIL_USERNAME, … (made by a script, never by Helm)
+      │ templates/deployment.yaml: envFrom both
+      ▼
+environment variables in the container  →  application.yml  →  Spring Boot
+```
+
+`MAIL_HOST` is Mailjet in `values.yaml`; `values-e2e.yaml` overrides it with `mailpit`. So the same jar, image and
+chart send mail to Mailjet locally and to Mailpit in the e2e cluster. The Secret is filled from the Jenkins
+credentials locally (`local-env-up.sh`), with random values in the e2e cluster (`e2e-env.sh`), and from `.env` for
+docker compose.
+
+### How do the local cluster and the e2e cluster differ?
+
+| | Local (Deploy and Smoke test stages) | Throwaway e2e (End-to-end tests stage) |
+|---|---|---|
+| Cluster | `bookyourslot`, always there | `bys-e2e-<build>`, a few minutes |
+| Created by | `local-env-up.sh` | `e2e-env.sh up` |
+| Image | pulled from the registry `localhost:5001` | `kind load` straight into the node |
+| Values | `values-local.yaml` | `values-e2e.yaml` |
+| Database | `mysql_db` (compose), keeps its data | `deploy/e2e/mysql.yaml`, empty, deleted afterwards |
+| Mail | Mailjet | Mailpit |
+| Secrets | Jenkins credentials | random |
+| Reached at | `localhost:9081` | `bys-e2e-<build>-control-plane:30081`, only on the `kind` network |
+| Tests | `SmokeE2E` (read-only) | every `*E2E` class |
+
 ### Do all these steps happen inside Jenkins?
 
 Jenkins **starts and watches** them; the tools do the work. Each `sh '…'` in a Jenkinsfile is an ordinary command
@@ -112,9 +163,35 @@ environment in the cloud would get its own `values-dev.yaml` with a registry ima
 ### Why do we check the Helm chart in the pipeline before deploying?
 
 The chart is code and can break (indentation, a typo in a key, a missing value, a wrong type). Without a check, a
-broken `values-prod.yaml` would only show at the prod deploy. The check renders all three environments in seconds,
-needs no cluster, and catches it right after the change. The rules (`values.schema.json`, `required` checks) live in
-the chart, so they also protect every real deploy.
+broken `values-prod.yaml` would only show at the prod deploy. The check renders all four environments in seconds,
+needs no cluster, and catches it right after the change. All environments share one chart, so a template change
+for the local cluster could break prod; the check shows that at once. The rules (`values.schema.json`, `required`
+checks) live in the chart, so they also protect every real deploy.
+
+### What does "rendering" (filling) the chart mean?
+
+A template is a Kubernetes file with blanks in `{{ }}`. `templates/configmap.yaml` says "for every entry under
+`config`, write `KEY: "value"`". Helm takes `values.yaml`, puts the environment's values file on top, and writes the
+values into the blanks. The result is a plain, finished Kubernetes file, e.g. with `values-e2e.yaml`:
+`MAIL_HOST: "mailpit"` (from `values-e2e.yaml`) and `DB_POOL_SIZE: "10"` (not set there, so from `values.yaml`).
+`helm template` only prints the result; `helm upgrade` / `helm install` render it and send it to a cluster.
+
+### What exactly does the "Check Helm chart" stage check?
+
+For `local`, `e2e`, `uat` and `prod`, without installing anything:
+
+1. `helm lint`: `values.schema.json` checks the values (`MAIL_SMTP_AUTH: "yes"`, a number that is not quoted, an
+   unknown key outside `config` such as `replica:`, or a password in `config` instead of the Secret are refused;
+   `config` accepts extra string keys, so a misspelt one is not caught); the `required` lines refuse an environment
+   without `DB_URL` or `DB_USERNAME`; the template syntax is checked.
+2. `helm template … > rendered/<env>.yaml`: renders each environment; a failure stops the stage.
+3. kubeconform `-strict`: checks every rendered resource, plus `deploy/e2e/*.yaml`, against Kubernetes' own rules
+   (field names, types, required fields). Helm only knows it produced YAML; this checks that Kubernetes would accept
+   it. `-strict` also refuses unknown fields such as `replica:` instead of `replicas:`, which Kubernetes would
+   silently ignore.
+
+Only the End-to-end tests stage (`values-e2e.yaml`) and the Deploy stage (`values-local.yaml`) send a rendered chart
+to a cluster.
 
 ---
 
@@ -257,6 +334,31 @@ by the build, end-to-end and smoke-test stages, so those settings exist once. Fo
 (The Docker Pipeline plugin is the Jenkins-native alternative, but it needs a new plugin and does not fit the
 smoke-test stage.)
 
+### Why does Jenkins need a container to run Maven at all?
+
+Jenkins only runs the commands in the Jenkinsfile; it brings no Java or Maven for the code. Something has to
+provide them: Java installed on the Mac, a JDK registered in Jenkins' tool settings, or a container. A container
+is the usual choice: the build always gets exactly Linux and Java 21, whatever the Mac has, like a cloud runner.
+GitHub Actions (`image:`) and Jenkins' `agent { docker … }` start such a container without showing it;
+`maven-in-container.sh` does the same with a visible `docker run`.
+
+### Where does the build container run?
+
+In Docker Desktop on your Mac. Jenkins itself runs directly on macOS; containers cannot, so Docker Desktop keeps a
+hidden Linux virtual machine, and every container lives there: the build container, Testcontainers' MySQL and
+Mailpit, `mysql_db`, the registry and both kind clusters. The script shares the Jenkins workspace with the
+container, so `target/` (jar, test reports) stays behind for the next stages; the container itself is removed
+(`--rm`). Each Maven stage gets its own new container.
+
+### Which tests run in the build container?
+
+| Tests | Test code | The app | Database and mail |
+|---|---|---|---|
+| Unit | build container | none (classes with mocks) | none |
+| Integration | build container | the same Java process in the build container | MySQL and Mailpit containers from Testcontainers, next to it (through the Docker socket) |
+| End-to-end | build container on the `kind` network | the throwaway cluster | its MySQL and Mailpit pods |
+| Smoke | build container | the local cluster, `host.docker.internal:9081` | `mysql_db` and Mailjet |
+
 ### Which Java runs what?
 
 Jenkins' own Java 21 (Homebrew) runs only Jenkins. The build container's JDK 21 compiles and tests the code and runs
@@ -348,6 +450,14 @@ local one, no port on the Mac), the image loaded straight into its node, random 
 Then the full suite runs from the build container on the `kind` network. Afterwards, also when the tests fail or
 the build is aborted, Jenkins keeps the test report and `e2e-logs.txt` (pods and logs of the app, MySQL and Mailpit)
 and deletes the cluster. A cluster left by a killed run is deleted at the start of the next one.
+
+### Why does the first stage check that `openssl` is installed?
+
+`e2e-env.sh` makes the throwaway cluster's secrets with it: `openssl rand -hex 24` for the MySQL root and app
+database passwords, `openssl rand -base64 96` for the JWT secret (HS512 needs a long key). The cluster is new every
+run, so nobody has stored passwords for it, and nothing secret is kept in git. Checking at the start fails in a
+second with a clear message, instead of minutes later with a half-created cluster. macOS ships `openssl`; the check
+matters on a fresh agent or a slim Linux machine.
 
 ### What is the difference between the end-to-end tests and the smoke tests?
 
