@@ -32,6 +32,8 @@
         "APP_LOG_LEVEL": { "enum": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "OFF"] },
         "MAIL_HOST": { "type": "string", "minLength": 1 },
         "MAIL_PORT": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+        "MAIL_SMTP_AUTH": { "enum": ["true", "false"] },
+        "MAIL_SMTP_STARTTLS": { "enum": ["true", "false"] },
         "RESET_LINK_URL": { "type": "string", "pattern": "^https?://.*\\{key\\}" },
         "CORS_ALLOWED_ORIGINS": {
           "description": "Comma-separated origins: scheme, host and optional port, no path.",

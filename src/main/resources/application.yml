@@ -33,9 +33,10 @@ spring:
     username: ${MAIL_USERNAME}
     password: ${MAIL_PASSWORD}
     properties:
-      mail.smtp.auth: true
-      mail.smtp.starttls.enable: true
-      mail.smtp.starttls.required: true
+      # Only the throwaway e2e environment turns these off, for its Mailpit (no login, no encryption).
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:true}
+      mail.smtp.starttls.required: ${MAIL_SMTP_STARTTLS:true}
       # Without limits a slow mail server would hold the sending thread indefinitely.
       mail.smtp.connectiontimeout: 10000
       mail.smtp.timeout: 10000

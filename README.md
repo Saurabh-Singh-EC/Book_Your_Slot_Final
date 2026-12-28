@@ -305,6 +305,7 @@ environment variables, read by `src/main/resources/application.yml`:
 | `JWT_SECRET` | yes | (none) | Signing key for tokens, at least 64 bytes |
 | `ADMIN_EMAIL` | no | (none) | Registered account to make admin at startup |
 | `MAIL_HOST`, `MAIL_PORT` | yes, no | (none), 587 | SMTP server for the app's emails (Mailjet: `in-v3.mailjet.com`); encrypted (STARTTLS) and with a login |
+| `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS` | no | true, true | SMTP login and encryption; only the throwaway e2e environment sets them to `false`, for its Mailpit |
 | `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | yes | (none) | SMTP login (Secret) and the sender address |
 | `RESET_LINK_URL` | yes | (none) | Link in the reset email, with `{key}`: the front end's page, or the API's `/api/v1/auth/password-reset/{key}` until there is one |
 | `CORS_ALLOWED_ORIGINS` | no | (none) | Front-end addresses a browser may call the API from, comma-separated (e.g. `http://localhost:4200`); not needed when the front end is served from the same address |
