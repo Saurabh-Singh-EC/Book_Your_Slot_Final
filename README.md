@@ -282,6 +282,13 @@ the app with `docker compose up -d`, and run it again.
 Every run creates its own users, movies and screens with unique names and cancels the shows it scheduled, so it
 can run repeatedly against an environment that already has data. Do not run it against production.
 
+`SmokeE2E` is a read-only subset, a quick check after a deploy: health, the admin's login, and movies with their
+shows and seat maps. It creates nothing, and needs the admin account to exist already.
+
+```bash
+./mvnw verify -Pe2e -Dgroups=smoke -De2e.baseUrl=http://localhost:9081   # smoke tests only
+```
+
 ## Code style
 
 Java follows [palantir-java-format](https://github.com/palantir/palantir-java-format) (4-space indent, lines up to 120
