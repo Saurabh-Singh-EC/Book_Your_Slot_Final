@@ -4,7 +4,6 @@ replicaCount: 2
 
 image:
   repository: registry.example.com/bookyourslot
-  pullPolicy: IfNotPresent
 
 config:
   DB_URL: jdbc:mysql://bookyourslot-uat.mysql.example.com:3306/bookyourslot?sslMode=REQUIRED
