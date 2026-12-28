@@ -1,0 +1,53 @@
+# The throwaway cluster's database: empty at start, gone with the cluster (no volume).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      containers:
+        - name: mysql
+          # Same version as docker compose and the tests.
+          image: mysql:8.4
+          # A small buffer pool and no performance schema keep MySQL well inside its memory limit.
+          args: ["--innodb-buffer-pool-size=128M", "--performance-schema=OFF"]
+          env:
+            - name: MYSQL_DATABASE
+              value: BookYourSlot
+            - name: MYSQL_USER
+              value: bookyourslot
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: bookyourslot, key: DB_PASSWORD }
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: mysql, key: MYSQL_ROOT_PASSWORD }
+          ports:
+            - containerPort: 3306
+          # Over TCP: during first-start setup MySQL listens only on its socket, so this stays unready until done.
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            periodSeconds: 3
+            failureThreshold: 60
+          resources:
+            requests: { cpu: 100m, memory: 384Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+spec:
+  selector:
+    app: mysql
+  ports:
+    - port: 3306
