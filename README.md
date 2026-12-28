@@ -289,6 +289,22 @@ shows and seat maps. It creates nothing, and needs the admin account to exist al
 ./mvnw verify -Pe2e -Dgroups=smoke -De2e.baseUrl=http://localhost:9081   # smoke tests only
 ```
 
+The pipeline runs the full suite in a **throwaway kind cluster** with its own empty MySQL and a Mailpit that catches
+the emails, created for the run and deleted afterwards (`deploy/scripts/e2e-env.sh`, `values-e2e.yaml`). The same
+by hand, with an image built on this machine (Docker needs about 6 GB of memory next to the local cluster):
+
+```bash
+./mvnw package -DskipTests && docker build -t localhost:5001/bookyourslot:test .
+./deploy/scripts/e2e-env.sh up bys-e2e-mine localhost:5001/bookyourslot:test   # ~2 minutes
+MAVEN_NETWORK=kind MAVEN_MEMORY=1g ./deploy/jenkins/maven-in-container.sh verify -Pe2e \
+  -De2e.baseUrl=http://bys-e2e-mine-control-plane:30081
+./deploy/scripts/e2e-env.sh logs bys-e2e-mine   # pods and logs, when something failed
+./deploy/scripts/e2e-env.sh down bys-e2e-mine
+```
+
+The cluster has no port on this machine: the tests reach it from a container on the `kind` Docker network. Names
+must start with `bys-e2e-`, so the script cannot touch the local cluster.
+
 ## Code style
 
 Java follows [palantir-java-format](https://github.com/palantir/palantir-java-format) (4-space indent, lines up to 120
@@ -383,10 +399,11 @@ Two Jenkins pipelines, both started by hand (no automatic triggers), run everyth
 | Jenkins job | Pipeline file | What it does |
 |---|---|---|
 | `bookyourslot-environment` | `deploy/jenkins/environment.Jenkinsfile` | `ACTION=up`: kind cluster, local registry `localhost:5001`, namespace and Secret (`local-env-up.sh`); `ACTION=down`: removes them |
-| `bookyourslot` | `Jenkinsfile` | checks the environment → build and test (`./mvnw clean verify` in a Linux Java 21 container) → Helm chart check (lint, kubeconform) → image (build from the tested jar, Trivy scan, push to the local registry, tagged with the commit) → `helm upgrade` into kind → end-to-end tests against the deployed app |
+| `bookyourslot` | `Jenkinsfile` | checks the environment → build and test (`./mvnw clean verify` in a Linux Java 21 container) → Helm chart check (lint, kubeconform) → image (build from the tested jar, Trivy scan, push to the local registry, tagged with the commit) → end-to-end tests in a throwaway kind cluster (`e2e-env.sh`) → `helm upgrade` into kind → smoke tests against the deployed app |
 
 Each run shows its stages, logs, test results and the kept jar. A failing stage stops the rest: failing tests
-publish no image, and a failing scan deploys nothing. The app pipeline needs MySQL running
+publish no image, a failing scan deploys nothing, and failing end-to-end tests leave the local cluster on its
+previous version. The app pipeline needs MySQL running
 (`docker compose up -d mysql`) and the environment from the first job.
 
 ### One-time setup in Jenkins
@@ -450,13 +467,14 @@ cluster the app reaches the compose MySQL at `host.docker.internal:3306`.
 kubectl --context kind-bookyourslot -n bookyourslot-local get pods
 kubectl --context kind-bookyourslot -n bookyourslot-local logs deploy/bookyourslot
 kubectl --context kind-bookyourslot -n bookyourslot-local get configmap bookyourslot -o yaml
-./mvnw verify -Pe2e -De2e.baseUrl=http://localhost:9081   # end-to-end tests against the cluster
+./mvnw verify -Pe2e -Dgroups=smoke -De2e.baseUrl=http://localhost:9081   # smoke tests against the cluster
 ./deploy/scripts/local-env-down.sh         # remove the cluster and the registry (MySQL data stays)
 ```
 
-`values-local.yaml` already sets `ADMIN_EMAIL` to the end-to-end tests' admin. On a new cluster the first
-end-to-end run registers that account and stops; promote it with
-`kubectl --context kind-bookyourslot -n bookyourslot-local rollout restart deploy/bookyourslot`, then run again.
+`values-local.yaml` already sets `ADMIN_EMAIL` to the smoke tests' admin. The pipeline registers that account on
+a new database and restarts the app to promote it; by hand, register it, then run
+`kubectl --context kind-bookyourslot -n bookyourslot-local rollout restart deploy/bookyourslot`. The full
+end-to-end suite runs in the throwaway cluster, not here: it would leave test users and bookings in this database.
 
 ## Project structure
 

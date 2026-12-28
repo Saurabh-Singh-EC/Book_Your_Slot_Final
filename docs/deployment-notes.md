@@ -424,7 +424,8 @@ Ports: 8080 is taken by another local service, 9080 is docker compose, 9081 is t
 ```
 Jenkins "bookyourslot-environment" (ACTION=up, once): cluster, registry localhost:5001, namespace, Secret
 Jenkins "bookyourslot" (Build Now): build and test in a Linux container → chart check → image, Trivy, push
-      → helm upgrade into kind → e2e suite against the deployed app
+      → e2e suite in a throwaway kind cluster (own MySQL + Mailpit, deleted after) → helm upgrade into kind
+      → read-only smoke tests against the deployed app
 ```
 
 In the cloud the same pipeline shape deploys to dev, then UAT and prod after approval, with a real registry
@@ -460,9 +461,10 @@ means **adding a pipeline file and changing configuration**, not rewriting the a
    3. Scan    image vulnerability scan (Trivy / Xray)
    4. Push    docker push → Artifactory
    5. Lint    helm lint + helm template
+   6. E2E     full e2e suite in a throwaway cluster with its own database (deleted afterwards)
  CD (the same image moves forward; it is never rebuilt)
    Deploy dev    helm upgrade -f values-dev.yaml  --set image.tag=<commit>   automatic
-   Smoke test    health endpoint + a few API calls
+   Smoke test    read-only SmokeE2E (health, login, a few reads); also after UAT and prod
    Deploy UAT    helm upgrade -f values-uat.yaml  …                          manual approval
    Deploy prod   helm upgrade -f values-prod.yaml …                          approval + change window
 ```
@@ -742,7 +744,8 @@ The app behaves exactly as before: same features, same API, and the same local c
    by running old and new side by side. (done)
 
 Done alongside: an end-to-end test suite (REST Assured, `./mvnw verify -Pe2e -De2e.baseUrl=…`) that runs against
-any deployment; in CD it becomes the smoke test after each deploy to dev and UAT. Also: requests fail after 5s
+any deployment. It now runs in a throwaway kind cluster before each deploy; its read-only part (`SmokeE2E`) is the
+smoke test after each deploy. Also: requests fail after 5s
 instead of 30s when no database connection is available (`DB_CONNECTION_TIMEOUT`). Later: answer 503 while the
 database is unavailable, and a socket timeout (`DB_SOCKET_TIMEOUT`, 15s) so a frozen database (no answer, no
 refusal) cannot hang requests. Closing the encrypted (TLS) connection waits once more for the database, so a frozen
@@ -756,12 +759,14 @@ to 30s, which gave 60s when tested by pausing MySQL).
    outage and a zero-downtime update.
 
 **CI/CD with Jenkins (local):** two manual Jenkins pipelines (environment and app): tests in a Linux container,
-Helm chart checks, an image built from the tested jar, scanned with Trivy and pushed to the local registry, a Helm
-deploy to kind and the e2e suite. (A GitHub Actions CI existed before: it caught the Linux-only clock-precision bug
-and published images to ghcr.io; it was replaced by Jenkins.)
+Helm chart checks, an image built from the tested jar, scanned with Trivy and pushed to the local registry, the e2e
+suite in a throwaway kind cluster as the gate (2026-12-28; before, it ran against the local cluster and left test
+data in its database), a Helm deploy to kind and read-only smoke tests. (A GitHub Actions CI existed before: it
+caught the Linux-only clock-precision bug and published images to ghcr.io; it was replaced by Jenkins.)
 
 **Then:**
 
-- CD: a cloud cluster with dev, UAT and prod, managed databases, secrets from a vault, the e2e suite as smoke test.
+- CD: a cloud cluster with dev, UAT and prod, managed databases, secrets from a vault, the smoke tests after each
+  deploy (the e2e suite stays in a throwaway environment in CI).
 - Remaining audit items: Spring Security's resource-server JWT support, RFC 9457 error responses. (503 when the
   database is unavailable: done.)

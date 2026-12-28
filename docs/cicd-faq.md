@@ -19,15 +19,17 @@ Background and decisions: [deployment-notes.md](deployment-notes.md). How to run
 | Trivy | scanner, temporary container | checks the image for known vulnerabilities |
 | Local registry | container, `localhost:5001` | stores the images (the local "Artifactory") |
 | kind cluster | one container that is a whole Kubernetes | runs the app |
+| Throwaway e2e cluster | a second kind cluster, one per build | runs the end-to-end tests with its own MySQL and Mailpit, then is deleted |
 | Helm | program on your Mac | turns the chart + values into Kubernetes objects and sends them to the cluster |
 | kubectl | program on your Mac | talks to the cluster: checks, Secret, tunnel, restarts |
 | MySQL | docker compose container, `localhost:3306` | the app's database, outside the cluster |
 
 Pipeline `bookyourslot` (every release): check tools and environment → build and test in a Linux Java 21
-container (227 tests, jar) → check the Helm chart (lint, kubeconform) → build the image from the tested jar, scan it
-with Trivy, push it to the registry tagged with the commit → `helm upgrade` (Kubernetes pulls the image, starts the
-new pod, waits until it is ready, removes the old one) → smoke test (54 e2e tests against the running
-app). A failing stage stops everything after it.
+container (unit and integration tests, jar) → check the Helm chart (lint, kubeconform) → build the image from the
+tested jar, scan it with Trivy, push it to the registry tagged with the commit → end-to-end tests in a throwaway kind
+cluster, deleted afterwards → `helm upgrade` (Kubernetes pulls the image, starts the new pod, waits until it is
+ready, removes the old one) → smoke test (the read-only `SmokeE2E` against the running app). A failing stage stops
+everything after it.
 
 Pipeline `bookyourslot-environment` (rarely): `ACTION=up` creates the cluster, registry, namespace and Secret;
 `ACTION=down` removes cluster and registry.
@@ -250,8 +252,10 @@ Yes: the jobs have no build triggers, so they run only on "Build Now" / "Build w
 ### What is `maven-in-container.sh` for?
 
 It runs `./mvnw` in the Linux Java 21 container with the Maven cache and Testcontainers access to Docker. It is used
-by the build and smoke-test stages, so those settings exist once. (The Docker Pipeline plugin is the
-Jenkins-native alternative, but it needs a new plugin and does not fit the smoke-test stage.)
+by the build, end-to-end and smoke-test stages, so those settings exist once. For the end-to-end tests it joins the
+`kind` Docker network (`MAVEN_NETWORK`), to reach the throwaway cluster, and is capped at 1 GB (`MAVEN_MEMORY`).
+(The Docker Pipeline plugin is the Jenkins-native alternative, but it needs a new plugin and does not fit the
+smoke-test stage.)
 
 ### Which Java runs what?
 
@@ -323,6 +327,59 @@ ticks in microseconds.
 
 GitHub's robot that opens pull requests when pinned versions (actions, Maven dependencies, the Docker base image)
 have updates. Not added: the CI platform may change; Renovate works on GitHub, GitLab and Azure DevOps if needed later.
+
+---
+
+## End-to-end tests
+
+### Why do the end-to-end tests run in a throwaway cluster and not against the local cluster?
+
+Against the local cluster they tested a version that was already deployed, and every run left test users,
+bookings and cancelled shows in its database. Now they run before the deploy, in a kind cluster made for the build
+with its own empty MySQL and a Mailpit, and only a green run reaches the local cluster. The local database gets no
+test data, and a broken build never gets deployed. It is the usual setup: tests run in an environment of their own,
+and dev, UAT and prod only get a short smoke test after each deploy.
+
+### What happens in the "End-to-end tests" stage?
+
+`deploy/scripts/e2e-env.sh up bys-e2e-<build number> <image>`: a new kind cluster (same Kubernetes version as the
+local one, no port on the Mac), the image loaded straight into its node, random secrets, MySQL and Mailpit
+(`deploy/e2e/`), the app from the same chart with `values-e2e.yaml`, and the tests' admin registered and promoted.
+Then the full suite runs from the build container on the `kind` network. Afterwards, also when the tests fail or
+the build is aborted, Jenkins keeps the test report and `e2e-logs.txt` (pods and logs of the app, MySQL and Mailpit)
+and deletes the cluster. A cluster left by a killed run is deleted at the start of the next one.
+
+### What is the difference between the end-to-end tests and the smoke tests?
+
+The end-to-end suite checks the image: every feature, including writes, in an environment where writing does not
+matter. The smoke tests (`SmokeE2E`, `-Dgroups=smoke`) check a deployment: health, the admin's login, security and
+the movie and seat-map reads in the environment that was just deployed, with its own settings, secrets and data.
+They create nothing, so the same tests can later check UAT and prod.
+
+### Why does the throwaway cluster use Mailpit and not Mailjet?
+
+So tests never send real emails or use the Mailjet quota. Mailpit accepts every email and delivers none. It has no
+login and no encryption, so `values-e2e.yaml` sets `MAIL_SMTP_AUTH` and `MAIL_SMTP_STARTTLS` to `false`; everywhere
+else they stay `true`.
+
+### How much memory does it need?
+
+A run peaked at about 3.8 GB with the local cluster running next to it: a second Kubernetes node (~0.7 GB), the app
+(768 Mi limit), MySQL (512 Mi limit, a small buffer pool), Mailpit (64 Mi) and the build container (1 GB). Docker
+Desktop needs 6 GB of memory. When the Mac itself is short of memory, every step gets slower, but the run still
+passes.
+
+### How do I run it by hand?
+
+See "End-to-end tests" in the README: `e2e-env.sh up`, the tests with `MAVEN_NETWORK=kind`, `e2e-env.sh down`.
+Names must start with `bys-e2e-`, so the script can never touch the local cluster, and kubectl and helm use a
+kubeconfig of their own, so your current context does not change.
+
+### Where will this run in the cloud?
+
+The same scripts run on the CI runner's machine (e.g. a GitHub Actions or GitLab runner VM with Docker): it creates
+the kind cluster, tests and deletes it, then the image is pushed to the cloud registry and promoted through dev, UAT
+and prod, each followed by the smoke tests.
 
 ---
 
