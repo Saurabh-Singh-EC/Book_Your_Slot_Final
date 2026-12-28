@@ -326,7 +326,8 @@ environment variables, read by `src/main/resources/application.yml`:
 | `DB_URL` | yes | (none) | JDBC URL of the MySQL database |
 | `DB_USERNAME`, `DB_PASSWORD` | yes | (none) | Database account |
 | `JWT_SECRET` | yes | (none) | Signing key for tokens, at least 64 bytes |
-| `ADMIN_EMAIL` | no | (none) | Registered account to make admin at startup |
+| `ADMIN_EMAIL` | no | (none) | Account to make admin at startup |
+| `ADMIN_PASSWORD` | no | (none) | A secret: creates the `ADMIN_EMAIL` account at startup when it does not exist yet; never changes an existing account's password |
 | `MAIL_HOST`, `MAIL_PORT` | yes, no | (none), 587 | SMTP server for the app's emails (Mailjet: `in-v3.mailjet.com`); encrypted (STARTTLS) and with a login |
 | `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS` | no | true, true | SMTP login and encryption; only the throwaway e2e environment sets them to `false`, for its Mailpit |
 | `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | yes | (none) | SMTP login (Secret) and the sender address |

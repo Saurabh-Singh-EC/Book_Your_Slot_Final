@@ -91,6 +91,8 @@ logging:
 
 app:
   admin-email: ${ADMIN_EMAIL:}
+  # Only used to create the ADMIN_EMAIL account when it does not exist yet (AdminBootstrap).
+  admin-password: ${ADMIN_PASSWORD:}
   # The cinema's time zone: show times are its local times, and every rule compares them with the clock in this zone.
   time-zone: ${CINEMA_TIME_ZONE:Europe/Zurich}
   # Sender of the app's emails, e.g. "BookYourSlot <no-reply@example.com>" (an address verified at the mail provider).

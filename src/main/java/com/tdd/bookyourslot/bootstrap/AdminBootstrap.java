@@ -1,8 +1,12 @@
 package com.tdd.bookyourslot.bootstrap;
 
+import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
+import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.UserRepository;
 import com.tdd.bookyourslot.service.UserService;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -10,27 +14,37 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.tdd.bookyourslot.model.Role.ADMIN;
 
 /**
- * Makes the registered account named by ADMIN_EMAIL an admin at startup. Emails are not verified, so only set it to an
- * account that has already registered: otherwise whoever registers that address first would become admin.
+ * Makes sure the account named by ADMIN_EMAIL exists and is an admin, at startup: before the app reports itself
+ * ready, so nobody can register that address first. A missing account is created with ADMIN_PASSWORD; an existing
+ * one only gets the admin role, and its password is never changed, so a password changed or reset later stays.
+ * Without ADMIN_PASSWORD a missing account is not created: register it, then restart.
  */
 @Component
 @Slf4j
 public class AdminBootstrap implements ApplicationRunner {
 
     private final String adminEmail;
+    private final String adminPassword;
     private final UserService userService;
     private final UserRepository userRepository;
+    private final Validator validator;
 
     public AdminBootstrap(@Value("${app.admin-email:}") String adminEmail,
+                          @Value("${app.admin-password:}") String adminPassword,
                           UserService userService,
-                          UserRepository userRepository) {
+                          UserRepository userRepository,
+                          Validator validator) {
         this.adminEmail = adminEmail == null ? "" : adminEmail.strip();
+        this.adminPassword = adminPassword == null ? "" : adminPassword;
         this.userService = userService;
         this.userRepository = userRepository;
+        this.validator = validator;
     }
 
     @Override
@@ -39,8 +53,12 @@ public class AdminBootstrap implements ApplicationRunner {
             return;
         }
         Optional<User> user = userService.findUserByEmail(adminEmail);
+        if (user.isEmpty() && !adminPassword.isEmpty()) {
+            create();
+            user = userService.findUserByEmail(adminEmail);
+        }
         if (user.isEmpty()) {
-            log.warn("ADMIN_EMAIL {} has not registered yet. Register that account, then restart to make it an admin.", adminEmail);
+            log.warn("ADMIN_EMAIL {} has not registered yet. Set ADMIN_PASSWORD, or register that account, then restart.", adminEmail);
             return;
         }
         User admin = user.get();
@@ -51,5 +69,23 @@ public class AdminBootstrap implements ApplicationRunner {
         admin.setRole(ADMIN);
         userRepository.save(admin);
         log.info("{} is now an admin (from ADMIN_EMAIL). Log in again to get admin access.", adminEmail);
+    }
+
+    private void create() {
+        // Name and address are placeholders the admin can change with PUT /api/v1/users/me.
+        RegisterRequestDTO request = new RegisterRequestDTO("BookYourSlot", "Admin", adminEmail, adminPassword, "Not set");
+        Set<ConstraintViolation<RegisterRequestDTO>> violations = validator.validate(request);
+        if (!violations.isEmpty()) {
+            // A wrong setting must stop the app, not start it without an admin. The messages never contain the password.
+            throw new IllegalStateException("ADMIN_EMAIL or ADMIN_PASSWORD is invalid: " + violations.stream()
+                    .map(ConstraintViolation::getMessage).sorted().collect(Collectors.joining(" ")));
+        }
+        try {
+            userService.registerNewUser(request);
+            log.info("Created the admin account {} (from ADMIN_EMAIL and ADMIN_PASSWORD).", adminEmail);
+        } catch (ApiException e) {
+            // Another copy of the app, starting at the same moment, created it first: it only needs the role.
+            log.info("The admin account {} was created by another instance.", adminEmail);
+        }
     }
 }

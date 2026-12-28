@@ -1,26 +1,32 @@
 package com.tdd.bookyourslot.integration;
 
+import tools.jackson.databind.JsonNode;
 import com.tdd.bookyourslot.bootstrap.AdminBootstrap;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import com.tdd.bookyourslot.repository.UserRepository;
 import com.tdd.bookyourslot.service.UserService;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
 
+    private static final String ADMIN_PASSWORD = "Admin-password-2030";
+
     @Autowired private UserService userService;
     @Autowired private UserRepository userRepository;
+    @Autowired private Validator validator;
 
     @Test
     void registeredAccountBecomesAdminAndKeepsItOnTheNextStartup() throws Exception {
         String email = uniqueEmail();
         String oldToken = registerAndLogin(email);
 
-        bootstrap("  " + email + " ").run(null);
+        bootstrap("  " + email + " ", "").run(null);
 
         assertThat(role(email)).isEqualTo("ADMIN");
         // Existing tokens keep the permissions they were issued with: log in again for admin access.
@@ -28,7 +34,7 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
         String newToken = login(email, PASSWORD).assertStatus(200).json().at("/access_token").asString();
         assertThat(getAs(newToken, "/users/me").json().at("/roleName").asString()).isEqualTo("ADMIN");
 
-        assertThatCode(() -> bootstrap(email).run(null)).doesNotThrowAnyException();
+        assertThatCode(() -> bootstrap(email, "").run(null)).doesNotThrowAnyException();
         assertThat(role(email)).isEqualTo("ADMIN");
     }
 
@@ -36,16 +42,57 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
     void unregisteredOrBlankEmailChangesNothing() throws Exception {
         String bystander = uniqueEmail();
         registerAndLogin(bystander);
+        String unregistered = uniqueEmail();
 
-        assertThatCode(() -> bootstrap(uniqueEmail()).run(null)).doesNotThrowAnyException();
-        assertThatCode(() -> bootstrap("").run(null)).doesNotThrowAnyException();
-        assertThatCode(() -> bootstrap(null).run(null)).doesNotThrowAnyException();
+        assertThatCode(() -> bootstrap(unregistered, "").run(null)).doesNotThrowAnyException();
+        assertThatCode(() -> bootstrap("", ADMIN_PASSWORD).run(null)).doesNotThrowAnyException();
+        assertThatCode(() -> bootstrap(null, null).run(null)).doesNotThrowAnyException();
 
+        assertThat(userService.findUserByEmail(unregistered)).isEmpty();
         assertThat(role(bystander)).isEqualTo("USER");
     }
 
-    private AdminBootstrap bootstrap(String email) {
-        return new AdminBootstrap(email, userService, userRepository);
+    @Test
+    void missingAccountIsCreatedAsAdminWithThePassword() throws Exception {
+        String email = uniqueEmail();
+
+        bootstrap(email, ADMIN_PASSWORD).run(null);
+
+        String token = login(email, ADMIN_PASSWORD).assertStatus(200).json().at("/access_token").asString();
+        JsonNode me = getAs(token, "/users/me").json();
+        assertThat(me.at("/roleName").asString()).isEqualTo("ADMIN");
+        assertThat(me.at("/email").asString()).isEqualTo(email);
+        getUrl(token, "/api/v1/admin/screens").assertStatus(200);
+
+        assertThatCode(() -> bootstrap(email, ADMIN_PASSWORD).run(null)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void existingAccountKeepsItsOwnPassword() throws Exception {
+        String email = uniqueEmail();
+        registerAndLogin(email);
+
+        bootstrap(email, ADMIN_PASSWORD).run(null);
+
+        assertThat(role(email)).isEqualTo("ADMIN");
+        login(email, PASSWORD).assertStatus(200);
+        login(email, ADMIN_PASSWORD).assertStatus(400);
+    }
+
+    @Test
+    void invalidPasswordStopsTheStartupWithoutCreatingTheAccount() {
+        String email = uniqueEmail();
+        String tooShort = "Short-1";
+
+        assertThatThrownBy(() -> bootstrap(email, tooShort).run(null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("between 12 and 72 characters")
+                .hasMessageNotContaining(tooShort);
+        assertThat(userService.findUserByEmail(email)).isEmpty();
+    }
+
+    private AdminBootstrap bootstrap(String email, String password) {
+        return new AdminBootstrap(email, password, userService, userRepository, validator);
     }
 
     private String role(String email) {
