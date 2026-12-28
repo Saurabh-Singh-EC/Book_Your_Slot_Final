@@ -190,9 +190,9 @@ spec:
             - secretRef:    { name: bookyourslot }
 ```
 
-The Secret `bookyourslot` (`DB_PASSWORD`, `JWT_SECRET`) is created in the namespace outside the chart: locally by
-`local-env-up.sh` (from Jenkins credentials or `.env`), in the cloud from a vault. Each environment has its own, in its own namespace, so a
-UAT token never works in prod.
+The Secret `bookyourslot` (`DB_PASSWORD`, `JWT_SECRET`, the `MAIL_` login and sender, `ADMIN_PASSWORD`) is created in
+the namespace outside the chart: locally by `local-env-up.sh` (from Jenkins credentials or `.env`), in the cloud from
+a vault. Each environment has its own, in its own namespace, so a UAT token never works in prod.
 
 See the real ones on a running cluster:
 
@@ -224,7 +224,7 @@ values-<env>.yaml ──Helm──► ConfigMap "bookyourslot"  (DB_URL=…, LOG
                               envFrom:
                                 - configMapRef: bookyourslot   ← a reference, not the values
                                 - secretRef:    bookyourslot   ← a reference
-(created separately) ─────► Secret "bookyourslot" (JWT_SECRET, DB_PASSWORD)
+(created separately) ─────► Secret "bookyourslot" (JWT_SECRET, DB_PASSWORD, MAIL_…, ADMIN_PASSWORD)
 
 Pod starts ──► kubelet reads ConfigMap + Secret ──► real env variables in the container
            ──► Spring reads env ──► fills ${DB_URL}, ${JWT_SECRET} … in application.yml
@@ -395,9 +395,9 @@ The **environment** and the **app** are separate, as in the cloud:
 
 - `./deploy/scripts/local-env-up.sh` (rarely) creates what the app is deployed into: the kind cluster (keeping your
   default kubectl context), a local registry container on `localhost:5001` connected to the cluster (kind's documented
-  setup), the namespace and the Secret `bookyourslot` (`DB_PASSWORD`, `JWT_SECRET` from the environment, e.g.
-  Jenkins credentials, or else from `.env`). It only creates what is missing. `local-env-down.sh` removes the cluster
-  and the registry; the compose MySQL is not touched.
+  setup), the namespace and the Secret `bookyourslot` (`DB_PASSWORD`, `JWT_SECRET`, the `MAIL_` values and
+  `ADMIN_PASSWORD` from the environment, e.g. Jenkins credentials, or else from `.env`). It only creates what is
+  missing. `local-env-down.sh` removes the cluster and the registry; the compose MySQL is not touched.
 - Deploying the app (every release, the job of the CI/CD pipeline): build the jar, `docker build` and
   `docker push localhost:5001/bookyourslot:<commit>`, then
   `helm upgrade --install … -f values-local.yaml --set image.tag=<commit> --wait`; the cluster pulls the image from
@@ -758,11 +758,13 @@ to 30s, which gave 60s when tested by pausing MySQL).
 2. Local kind cluster (now created by `local-env-up.sh`, with a local registry), verified with the e2e suite, self-healing, a database
    outage and a zero-downtime update.
 
-**CI/CD with Jenkins (local):** two manual Jenkins pipelines (environment and app): tests in a Linux container,
-Helm chart checks, an image built from the tested jar, scanned with Trivy and pushed to the local registry, the e2e
-suite in a throwaway kind cluster as the gate (2026-12-28; before, it ran against the local cluster and left test
-data in its database), a Helm deploy to kind and read-only smoke tests. (A GitHub Actions CI existed before: it
-caught the Linux-only clock-precision bug and published images to ghcr.io; it was replaced by Jenkins.)
+**CI/CD with Jenkins (local):** two manual Jenkins pipelines (environment and app): tests in a Linux container, Helm
+chart checks, an image built from the tested jar, scanned with Trivy and pushed to the local registry, the e2e suite
+in a throwaway kind cluster as the gate (2026-12-28; before, it ran against the local cluster and left test data in
+its database), a Helm deploy to kind and read-only smoke tests. The admin account is created by the app at startup
+from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (2026-12-28; before, the pipeline registered it and restarted the app). (A
+GitHub Actions CI existed before: it caught the Linux-only clock-precision bug and published images to ghcr.io; it was
+replaced by Jenkins.)
 
 **Then:**
 

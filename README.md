@@ -59,7 +59,7 @@ cp .env.example .env
 | `JWT_SECRET` | yes | Key that signs login tokens, at least 64 bytes. Generate: `openssl rand -base64 64` |
 | `MYSQL_PASSWORD` | yes | Password of the app's database user. Generate: `openssl rand -hex 24` |
 | `MYSQL_ROOT_PASSWORD` | yes | MySQL root password. Generate: `openssl rand -hex 24` |
-| `ADMIN_EMAIL` | no | A registered account to make admin at startup (see [First steps](#first-steps-create-an-admin-and-a-show)) |
+| `ADMIN_EMAIL` | no | The account to make admin at startup (see [First steps](#first-steps-create-an-admin-and-a-show)) |
 | `ADMIN_PASSWORD` | no | With `ADMIN_EMAIL`: creates that account at startup when it does not exist yet (12–72 characters) |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | yes | Mailjet SMTP login: the API key and the secret key from your Mailjet account |
 | `MAIL_FROM` | yes | Sender of the app's emails, verified at Mailjet, in quotes: `"BookYourSlot <you@example.com>"` |
@@ -108,28 +108,27 @@ See [Deployment](#deployment): the same Helm chart as UAT and prod, on a kind cl
 The app starts with an empty catalogue: movies, screens and shows are created by an admin. The examples use the
 Docker port 9080; use 8080 if you run with Maven.
 
-**1. Register the account that will be the admin**
+**1. Set the admin's email and first password** in `.env`, then start the app (`docker compose up -d` recreates
+the app container with the new settings):
 
 ```bash
-curl -X POST http://localhost:9080/api/v1/auth/register -H 'Content-Type: application/json' \
-  -d '{"firstName":"Ada","lastName":"Admin","email":"admin@example.com","password":"Choose-a-password1","address":"1 Main Street"}'
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=Choose-a-password1
 ```
 
-**2. Make it admin**: add `ADMIN_EMAIL=admin@example.com` to `.env` and restart the app
-(`docker compose up -d` recreates the app container with the new setting). The log shows
-`admin@example.com is now an admin`.
+At startup the app creates that account as an admin; the log shows `Created the admin account admin@example.com`.
+`ADMIN_PASSWORD` is only the first password: change it later like any user (`POST /api/v1/users/me/password`, or a
+password reset); the app never changes an existing account's password. An account that already registered becomes
+admin with `ADMIN_EMAIL` alone.
 
-> Emails are not verified yet. Only set `ADMIN_EMAIL` to an account that **already registered**: otherwise whoever
-> registers that address first would become admin.
-
-**3. Log in** and copy `access_token` from the response:
+**2. Log in** and copy `access_token` from the response:
 
 ```bash
 curl -X POST http://localhost:9080/api/v1/auth/login -H 'Content-Type: application/json' \
   -d '{"email":"admin@example.com","password":"Choose-a-password1"}'
 ```
 
-**4. Create a movie, a screen and a show**, using the ids from each response:
+**3. Create a movie, a screen and a show**, using the ids from each response:
 
 ```bash
 TOKEN=<access_token>
@@ -276,9 +275,8 @@ environment variables, startup with Flyway, and the network. It is not part of `
 ```
 
 It needs an admin account on that deployment (default `e2e-admin@bookyourslot.local` /
-`E2e-admin-password1`). On a fresh local deployment, run the suite once: it registers that account and stops
-with the instructions, which are: set `ADMIN_EMAIL=e2e-admin@bookyourslot.local` (for example in `.env`), restart
-the app with `docker compose up -d`, and run it again.
+`E2e-admin-password1`). The app creates it at startup when `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set to those
+values (for docker compose: in `.env`, then `docker compose up -d`).
 
 Every run creates its own users, movies and screens with unique names and cancels the shows it scheduled, so it
 can run repeatedly against an environment that already has data. Do not run it against production.
@@ -413,10 +411,12 @@ previous version. The app pipeline needs MySQL running
 1. **Tools on Jenkins' PATH:** Manage Jenkins → System → Global properties → Environment variables: add
    `PATH+EXTRA` = `/opt/homebrew/bin:/usr/local/bin` (where Homebrew's kind, helm and kubectl and Docker Desktop's
    docker are).
-2. **Credentials:** Manage Jenkins → Credentials → (global) → Add credentials, kind *Secret text*, five times:
+2. **Credentials:** Manage Jenkins → Credentials → (global) → Add credentials, kind *Secret text*, six times:
    ID `bookyourslot-db-password` (the value of `MYSQL_PASSWORD` in `.env`), `bookyourslot-jwt-secret` (`JWT_SECRET`),
-   `bookyourslot-mail-username` and `bookyourslot-mail-password` (Mailjet's API key and secret key) and
-   `bookyourslot-mail-from` (the sender, e.g. `BookYourSlot <you@example.com>`, without quotes).
+   `bookyourslot-mail-username` and `bookyourslot-mail-password` (Mailjet's API key and secret key),
+   `bookyourslot-mail-from` (the sender, e.g. `BookYourSlot <you@example.com>`, without quotes) and
+   `bookyourslot-admin-password` (the first password of the admin `e2e-admin@bookyourslot.local`; the smoke tests log
+   in with it, so update it if you change that admin's password).
 3. **The two jobs:** New Item → *Pipeline*, then under *Pipeline*: Definition *Pipeline script from SCM*, SCM *Git*,
    repository URL of this repository, branch `*/main`, Script Path `Jenkinsfile` (job `bookyourslot`) or
    `deploy/jenkins/environment.Jenkinsfile` (job `bookyourslot-environment`). Leave all build triggers off.
@@ -473,16 +473,15 @@ kubectl --context kind-bookyourslot -n bookyourslot-local get configmap bookyour
 ./deploy/scripts/local-env-down.sh         # remove the cluster and the registry (MySQL data stays)
 ```
 
-`values-local.yaml` already sets `ADMIN_EMAIL` to the smoke tests' admin. The pipeline registers that account on
-a new database and restarts the app to promote it; by hand, register it, then run
-`kubectl --context kind-bookyourslot -n bookyourslot-local rollout restart deploy/bookyourslot`. The full
+`values-local.yaml` sets `ADMIN_EMAIL` to the smoke tests' admin and the Secret has its `ADMIN_PASSWORD`, so the app
+creates that account on a new database; the Smoke test stage passes the same credential to the tests. The full
 end-to-end suite runs in the throwaway cluster, not here: it would leave test users and bookings in this database.
 
 ## Project structure
 
 ```
 src/main/java/com/tdd/bookyourslot
-├── bootstrap/     startup tasks (making the ADMIN_EMAIL account an admin)
+├── bootstrap/     startup tasks (creating the ADMIN_EMAIL admin account)
 ├── config/        general beans (the clock in the cinema's time zone)
 ├── controller/    REST endpoints
 ├── dto/           request and response records by area (user/, catalog/, booking/, notification/)
