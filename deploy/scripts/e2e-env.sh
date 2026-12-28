@@ -2,6 +2,7 @@
 # Throwaway environment for one end-to-end test run, separate from the local cluster:
 #   e2e-env.sh up <name> <image>   creates kind cluster <name> with its own MySQL, Mailpit and the app (<image>,
 #                                  built on this machine), registers the tests' admin and prints the app's URL
+#   e2e-env.sh logs <name>         prints the pods and the logs of the app, MySQL and Mailpit (for a failed run)
 #   e2e-env.sh down <name>         deletes the cluster and everything in it
 # <name> must start with bys-e2e-, so this script can never touch the local cluster. The app is reached at
 # http://<name>-control-plane:30081 from containers on the "kind" Docker network (maven-in-container.sh with
@@ -16,7 +17,7 @@ ADMIN_EMAIL=e2e-admin@bookyourslot.local
 ADMIN_PASSWORD=E2e-admin-password1
 
 fail() { echo "$1" >&2; exit 1; }
-usage() { fail "Usage: $0 up <name> <image> | down <name>   (<name> starts with bys-e2e-)"; }
+usage() { fail "Usage: $0 up <name> <image> | logs <name> | down <name>   (<name> starts with bys-e2e-)"; }
 
 ACTION=${1:-}
 NAME=${2:-}
@@ -80,6 +81,15 @@ up() {
   echo "E2E environment $NAME ready: http://$NODE:30081 (on the kind Docker network)."
 }
 
+logs() {
+  kind get clusters | grep -qx "$NAME" || fail "No cluster $NAME."
+  kubectl -n "$NAMESPACE" get pods -o wide || true
+  for deployment in bookyourslot mysql mailpit; do
+    echo "===== $deployment ====="
+    kubectl -n "$NAMESPACE" logs "deployment/$deployment" --all-containers --tail=-1 || true
+  done
+}
+
 down() {
   # Also cleans up after an 'up' that failed half-way.
   if kind get clusters | grep -qx "$NAME"; then
@@ -90,6 +100,7 @@ down() {
 
 case "$ACTION" in
   up) [ $# -eq 3 ] || usage; up "$3" ;;
+  logs) [ $# -eq 2 ] || usage; logs ;;
   down) [ $# -eq 2 ] || usage; down ;;
   *) usage ;;
 esac

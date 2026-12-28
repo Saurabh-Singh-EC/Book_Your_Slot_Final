@@ -1,5 +1,6 @@
-// Jenkins job "bookyourslot": builds, tests, packages and deploys the app to the local kind cluster, then runs the
-// end-to-end tests against it. Started manually. Expects the environment from the "bookyourslot-environment" job.
+// Jenkins job "bookyourslot": builds, tests and packages the app, runs the end-to-end tests in a throwaway kind
+// cluster, and only when they pass deploys to the local kind cluster and smoke-tests it. Started manually. Expects
+// the environment from the "bookyourslot-environment" job.
 pipeline {
     agent any
 
@@ -10,10 +11,6 @@ pipeline {
         timeout(time: 45, unit: 'MINUTES')
     }
 
-    parameters {
-        booleanParam(name: 'RUN_E2E', defaultValue: true, description: 'Run the end-to-end tests against the deployed app')
-    }
-
     environment {
         CONTEXT = 'kind-bookyourslot'
         NAMESPACE = 'bookyourslot-local'
@@ -21,13 +18,14 @@ pipeline {
         REGISTRY = 'localhost:5001'
         TRIVY_IMAGE = 'aquasec/trivy:0.77.0'
         KUBECONFORM_IMAGE = 'ghcr.io/yannh/kubeconform:v0.8.0'
+        E2E_CLUSTER = "bys-e2e-${env.BUILD_NUMBER}"
     }
 
     stages {
         stage('Check tools and environment') {
             steps {
                 sh '''
-                    for tool in docker kind helm kubectl; do
+                    for tool in docker kind helm kubectl openssl; do
                       command -v "$tool" >/dev/null || { echo "Jenkins cannot find $tool: add /opt/homebrew/bin and /usr/local/bin to its PATH."; exit 1; }
                     done
                     missing="Run the bookyourslot-environment job (ACTION=up) first."
@@ -36,6 +34,10 @@ pipeline {
                     curl -sf -o /dev/null "http://$REGISTRY/v2/" || { echo "No registry on $REGISTRY. $missing"; exit 1; }
                     kubectl --context "$CONTEXT" -n "$NAMESPACE" get secret bookyourslot >/dev/null || { echo "No Secret. $missing"; exit 1; }
                     nc -z localhost 3306 || { echo "MySQL is not reachable on localhost:3306: run 'docker compose up -d mysql'."; exit 1; }
+                    # Throwaway e2e clusters left behind by a run that was killed before its clean-up.
+                    for cluster in $(kind get clusters | grep '^bys-e2e-' || true); do
+                      ./deploy/scripts/e2e-env.sh down "$cluster"
+                    done
                 '''
                 script {
                     env.TAG = sh(script: 'git rev-parse --short=7 HEAD', returnStdout: true).trim()
@@ -60,10 +62,11 @@ pipeline {
             steps {
                 sh '''
                     rm -rf rendered && mkdir rendered
-                    for env in local uat prod; do
+                    for env in local e2e uat prod; do
                       helm lint "$CHART" -f "$CHART/values-$env.yaml" --set image.tag="$TAG"
                       helm template bookyourslot "$CHART" -f "$CHART/values-$env.yaml" --set image.tag="$TAG" > "rendered/$env.yaml"
                     done
+                    cp deploy/e2e/*.yaml rendered/
                     docker run --rm -v "$WORKSPACE/rendered:/rendered" "$KUBECONFORM_IMAGE" -strict -summary /rendered
                 '''
             }
@@ -81,6 +84,27 @@ pipeline {
             }
         }
 
+        stage('End-to-end tests') {
+            steps {
+                // A throwaway cluster with its own database and mail server: dev's data is never touched.
+                sh '''
+                    ./deploy/scripts/e2e-env.sh up "$E2E_CLUSTER" "$IMAGE"
+                    MAVEN_NETWORK=kind MAVEN_MEMORY=1g ./deploy/jenkins/maven-in-container.sh verify -Pe2e \
+                      -De2e.baseUrl="http://$E2E_CLUSTER-control-plane:30081"
+                '''
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: 'target/failsafe-reports/*.xml'
+                    sh '''
+                        ./deploy/scripts/e2e-env.sh logs "$E2E_CLUSTER" > e2e-logs.txt 2>&1 || true
+                        ./deploy/scripts/e2e-env.sh down "$E2E_CLUSTER"
+                    '''
+                    archiveArtifacts artifacts: 'e2e-logs.txt', allowEmptyArchive: true
+                }
+            }
+        }
+
         stage('Deploy') {
             steps {
                 sh '''
@@ -91,7 +115,6 @@ pipeline {
         }
 
         stage('Smoke test') {
-            when { expression { params.RUN_E2E } }
             steps {
                 // The app stays reachable at http://localhost:9081 (a fixed NodePort mapped by kind), also after the run.
                 sh '''
@@ -105,7 +128,7 @@ pipeline {
                     admin='{"email":"e2e-admin@bookyourslot.local","password":"E2e-admin-password1"}'
 
                     wait_ready
-                    # The end-to-end tests need their admin (ADMIN_EMAIL in values-local.yaml). On a new database it is
+                    # The smoke tests need the admin (ADMIN_EMAIL in values-local.yaml). On a new database it is
                     # registered here, and a restart promotes it.
                     curl -s -o /dev/null -X POST "$url/api/v1/auth/register" -H 'Content-Type: application/json' \
                       -d '{"firstName":"E2E","lastName":"Admin","email":"e2e-admin@bookyourslot.local","password":"E2e-admin-password1","address":"1 Test Street"}'
@@ -115,7 +138,9 @@ pipeline {
                       wait_ready
                     fi
 
-                    ./deploy/jenkins/maven-in-container.sh verify -Pe2e -De2e.baseUrl=http://host.docker.internal:9081
+                    # Read-only: creates no test data in dev.
+                    rm -rf target/failsafe-reports
+                    ./deploy/jenkins/maven-in-container.sh verify -Pe2e -Dgroups=smoke -De2e.baseUrl=http://host.docker.internal:9081
                 '''
             }
             post {
