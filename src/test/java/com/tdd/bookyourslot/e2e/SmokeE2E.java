@@ -15,8 +15,7 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /**
  * A quick check that a deployment works, run after each deploy: {@code ./mvnw verify -Pe2e -Dgroups=smoke}.
- * Read-only, so it never leaves data behind: it creates no users, movies or bookings, and does not register the
- * admin account if it is missing (it fails instead).
+ * Read-only, so it never leaves data behind: it creates no users, movies or bookings.
  */
 @Tag("smoke")
 class SmokeE2E extends E2ESupport {

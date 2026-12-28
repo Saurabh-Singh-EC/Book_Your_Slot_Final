@@ -117,31 +117,21 @@ pipeline {
         stage('Smoke test') {
             steps {
                 // The app stays reachable at http://localhost:9081 (a fixed NodePort mapped by kind), also after the run.
-                sh '''
-                    url=http://localhost:9081
-                    wait_ready() {
-                      i=0
-                      until curl -sf -o /dev/null "$url/actuator/health/readiness"; do
-                        i=$((i + 1)); [ "$i" -lt 60 ] || { echo "The app is not reachable at $url."; exit 1; }; sleep 2
-                      done
-                    }
-                    admin='{"email":"e2e-admin@bookyourslot.local","password":"E2e-admin-password1"}'
+                withCredentials([string(credentialsId: 'bookyourslot-admin-password', variable: 'ADMIN_PASSWORD')]) {
+                    sh '''
+                        url=http://localhost:9081
+                        i=0
+                        until curl -sf -o /dev/null "$url/actuator/health/readiness"; do
+                          i=$((i + 1)); [ "$i" -lt 60 ] || { echo "The app is not reachable at $url."; exit 1; }; sleep 2
+                        done
 
-                    wait_ready
-                    # The smoke tests need the admin (ADMIN_EMAIL in values-local.yaml). On a new database it is
-                    # registered here, and a restart promotes it.
-                    curl -s -o /dev/null -X POST "$url/api/v1/auth/register" -H 'Content-Type: application/json' \
-                      -d '{"firstName":"E2E","lastName":"Admin","email":"e2e-admin@bookyourslot.local","password":"E2e-admin-password1","address":"1 Test Street"}'
-                    if ! curl -s -X POST "$url/api/v1/auth/login" -H 'Content-Type: application/json' -d "$admin" | grep -q '"roleName":"ADMIN"'; then
-                      kubectl --context "$CONTEXT" -n "$NAMESPACE" rollout restart deployment/bookyourslot
-                      kubectl --context "$CONTEXT" -n "$NAMESPACE" rollout status deployment/bookyourslot --timeout=180s
-                      wait_ready
-                    fi
-
-                    # Read-only: creates no test data in dev.
-                    rm -rf target/failsafe-reports
-                    ./deploy/jenkins/maven-in-container.sh verify -Pe2e -Dgroups=smoke -De2e.baseUrl=http://host.docker.internal:9081
-                '''
+                        # Read-only: creates no test data in dev. The admin (ADMIN_EMAIL in values-local.yaml) is
+                        # created by the app at startup when missing.
+                        rm -rf target/failsafe-reports
+                        ./deploy/jenkins/maven-in-container.sh verify -Pe2e -Dgroups=smoke \
+                          -De2e.baseUrl=http://host.docker.internal:9081 -De2e.adminPassword="$ADMIN_PASSWORD"
+                    '''
+                }
             }
             post {
                 always { junit allowEmptyResults: true, testResults: 'target/failsafe-reports/*.xml' }

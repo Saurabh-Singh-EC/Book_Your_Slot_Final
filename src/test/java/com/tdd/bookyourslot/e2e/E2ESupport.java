@@ -125,24 +125,19 @@ abstract class E2ESupport {
     }
 
     /**
-     * An access token of the configured admin. The account must already exist and be an admin; on a fresh local
-     * deployment it is registered here, and the failure message says how to make it an admin.
+     * An access token of the configured admin. The deployment creates that account at startup from its ADMIN_EMAIL
+     * and ADMIN_PASSWORD settings.
      */
     static synchronized String adminToken() {
         if (adminToken != null) {
             return adminToken;
         }
         Response login = loginResponse(ADMIN_EMAIL, ADMIN_PASSWORD);
-        if (login.statusCode() != 200 && register(ADMIN_EMAIL, ADMIN_PASSWORD).statusCode() == 201) {
-            throw new IllegalStateException("Registered the e2e admin account " + ADMIN_EMAIL + ". Make it an admin: "
-                    + "restart the app with ADMIN_EMAIL=" + ADMIN_EMAIL + ", then run the tests again.");
+        if (login.statusCode() != 200 || !"ADMIN".equals(login.jsonPath().getString("user.roleName"))) {
+            throw new IllegalStateException("Cannot log in as the admin " + ADMIN_EMAIL + ". Start the app with "
+                    + "ADMIN_EMAIL=" + ADMIN_EMAIL + " and ADMIN_PASSWORD set to the tests' admin password.");
         }
-        JsonPath body = login.then().statusCode(200).extract().jsonPath();
-        if (!"ADMIN".equals(body.getString("user.roleName"))) {
-            throw new IllegalStateException(ADMIN_EMAIL + " is not an admin. Restart the app with ADMIN_EMAIL="
-                    + ADMIN_EMAIL + " (it promotes that registered account at startup), then log in again.");
-        }
-        adminToken = body.getString("access_token");
+        adminToken = login.jsonPath().getString("access_token");
         return adminToken;
     }
 

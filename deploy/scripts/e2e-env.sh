@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Throwaway environment for one end-to-end test run, separate from the local cluster:
 #   e2e-env.sh up <name> <image>   creates kind cluster <name> with its own MySQL, Mailpit and the app (<image>,
-#                                  built on this machine), registers the tests' admin and prints the app's URL
+#                                  built on this machine), checks the tests' admin and prints the app's URL
 #   e2e-env.sh logs <name>         prints the pods and the logs of the app, MySQL and Mailpit (for a failed run)
 #   e2e-env.sh down <name>         deletes the cluster and everything in it
 # <name> must start with bys-e2e-, so this script can never touch the local cluster. The app is reached at
@@ -68,16 +68,10 @@ up() {
     --set image.repository="${image%:*}" --set image.tag="${image##*:}" --wait --timeout 4m
   wait_ready
 
-  # The tests need an admin (ADMIN_EMAIL in values-e2e.yaml): the app promotes it at startup, so register it, then
-  # restart the app.
-  app -o /dev/null -X POST http://localhost:30081/api/v1/auth/register -H 'Content-Type: application/json' \
-    -d "{\"firstName\":\"E2E\",\"lastName\":\"Admin\",\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\",\"address\":\"1 Test Street\"}"
-  kubectl rollout restart deployment/bookyourslot
-  kubectl rollout status deployment/bookyourslot --timeout=4m
-  wait_ready
+  # The app creates the tests' admin at startup (ADMIN_EMAIL in values-e2e.yaml, ADMIN_PASSWORD in the Secret).
   app -X POST http://localhost:30081/api/v1/auth/login -H 'Content-Type: application/json' \
     -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" | grep -q '"roleName":"ADMIN"' ||
-    fail "The tests' admin $ADMIN_EMAIL did not become admin."
+    fail "The tests' admin $ADMIN_EMAIL cannot log in as admin."
 
   echo "E2E environment $NAME ready: http://$NODE:30081 (on the kind Docker network)."
 }
