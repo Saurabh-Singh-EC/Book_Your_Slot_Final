@@ -212,3 +212,171 @@ simpler model. With several cinemas in different zones, the zone moves onto each
 - **Two admins scheduling overlapping shows on one screen at the same moment** could both pass: the overlap check
   is "check, then insert". The planned fix is to lock the screen row while scheduling; it is not built yet.
 - **Seat holds while paying** (a HELD status with an expiry) come with payments, on top of the same seat locks.
+
+---
+
+## API conventions
+
+### Errors with the right status first
+
+*2026-12-15, `57cbeb1`*
+
+Before the movie booking work, every error answered 500 "Something went wrong". That was fixed first (400, 404,
+409 with the real message), because every new booking rule ("Seat C7 is already booked") would otherwise have been
+hidden behind a 500.
+
+### URLs that match what they do; one controller per URL family
+
+*2026-12-22, `1660cba`*
+
+**Question:** "Why do we have separate controllers for notifications and showtimes, and where are they called from?"
+
+**Answer:** one URL family per class (`/showtimes/...` in `ShowtimeController`), so a URL tells you which file to
+open; different callers and security (the seat map is public, notifications are private, admin actions need ADMIN);
+each can grow on its own; small classes are easier to test. The seat map belongs to one show time, not to a film, so
+it is `/showtimes/{id}/seats`. Browsing (movies, show times, seat maps) needs no login.
+
+The answer also found a leftover from the laundry app: login, registration and password reset lived under
+`/api/v1/booking/...`. **Decision:** `/api/v1/auth/...` for login and reset, `/api/v1/users/me` for the account,
+and (asked: "include the booking URLs too") `/api/v1/bookings` in plural with the id in the URL
+(`POST /bookings/{id}/cancel`) instead of verbs like `/booking/book`. Changed once, before a front end exists. The
+old URLs were removed, with a test that they answer 404; it stayed `v1`, because nothing outside the project used
+them.
+
+### 503 while the database is unavailable
+
+*2026-12-22, `2ceceaa`*
+
+**Question:** "What do you mean by 503?"
+
+**Answer:** 500 means "something is broken in the server", usually a bug; 503 means "I am fine, but cannot serve you
+right now, try again shortly". With 503 a front end can say "temporarily unavailable" and retry, load balancers treat
+it as temporary, and monitoring keeps "500 = a bug" meaningful.
+
+**Decision:** "database unreachable" answers 503 from all three places that write errors (the controllers' handler,
+the security filter, registration). The health checks did not change: readiness already checks the database, and
+liveness deliberately does not (restarting the app does not fix the database). A `Retry-After` header was left out.
+
+### Errors in the RFC 9457 "Problem Details" format
+
+*2026-12-22, `bf5b071`*
+
+**Question:** "What do you mean by a standard error format?" Errors had the app's own shape (`timeStamp`,
+`statusCode`, `reason`). RFC 9457 is the internet standard for error responses (`type`, `title`, `status`,
+`detail`, `instance`, content type `application/problem+json`), recognised by tools and developers without reading
+our documentation, and supported by Spring out of the box.
+
+**Decision:** switch the errors now, before a front end depends on the old shape, with a field-error list for
+validation; errors never show internals (no stack traces or database messages). The success responses were a
+separate decision (option B: errors now, success responses as their own step afterwards, so each change stays
+reviewable).
+
+### One fixed message for every invalid token
+
+*2026-12-22, `52a5d85`*
+
+**Question:** "What is with the malformed token?" A bad token got the JWT library's own text as the 401 message
+("The token was expected to have 3 parts…", one even named the signing algorithm): technical, inconsistent,
+revealing internals, and changing with library upgrades.
+
+**Decision:** every invalid or expired token gets one fixed message ("Your session has expired or is not valid.
+Please log in again."); the library's reason goes only to the log. Our own meaningful messages stay, such as "Your
+password was changed. Please log in again."
+
+### Plain success responses, the status in the status line
+
+*2026-12-23, `fc38fab`*
+
+**Decision:** successful responses return the data itself (an object, or a page of a list), not a wrapper with
+`statusCode`, `message` and `data`. Message-only answers became status codes: 204 for a password change or reset,
+202 for "reset link requested" (which still says nothing about whether the email exists).
+
+**Question:** "Is this standard, and how would the front end know what message to show when a booking is fetched or
+cancelled?"
+
+| Message | Who words it | Why |
+|---|---|---|
+| Success ("Booking cancelled") | the front end | it knows the action, and controls the wording, design and language |
+| Loading data ("Bookings retrieved") | nobody | users see the list, not a message |
+| Errors ("Seat A2 is already booked") | the server, in `detail` | only the server knows why it failed |
+| Facts about the result ("2 bookings cancelled") | the server, as fields | the front end builds its own sentence |
+
+Status codes the front end uses: 200 data, 201 created, 202 accepted, 204 done with nothing to return, 4xx/5xx
+failed (show `detail`). Front-end HTTP libraries already treat 2xx as success.
+
+**Question:** "What about `ResponseEntity`? Is returning the DTO standard?" Yes: return the DTO when the success
+status is always the same (`@ResponseStatus` declares 201/202/204), and use `ResponseEntity` only when the status or
+headers depend on the situation at runtime (a `Location` header, 200-or-404, caching). Nothing needs that yet, so
+`ResponseEntity.ok(x)` everywhere would only add noise; a single method can switch later.
+
+### No permissions in the user response
+
+*2026-12-26, `5625377`*
+
+**Decision:** the user object in register, login and `/users/me` has only `id`, `firstName`, `lastName`, `email`,
+`address` and `roleName`. The permissions are an internal detail: they stay in the access token and are checked by
+the security configuration. A test pins the exact fields, so new ones cannot leak by accident.
+
+### CORS for the front end's development servers
+
+*2026-12-26, `5033284`*
+
+**Questions:** "Why do we need to enable CORS? So we add these localhost addresses so traffic from them is allowed?
+I did not understand CORS yet."
+
+**Answer:** CORS is a rule that **browsers** enforce to protect their users: a page from one website may not read
+the answers of another website's API unless that API says so. The "origin" is the address the page was loaded from
+(`http://localhost:4200`), not the visitor. Postman, curl, the tests and other servers are not browsers and are never
+blocked. So CORS is **not access control**: the login and permissions protect the API. It is needed only when the
+website and the API are at different addresses; served from one address, browsers never ask. (Try it: from the
+console of any website, `fetch("http://localhost:9081/api/v1/movies")` is blocked by CORS policy, while Postman
+gets the answer.)
+
+**Decision:** first the plan was to serve website and API from one address and skip CORS; then CORS was switched on
+for the front end's development servers: `CORS_ALLOWED_ORIGINS`, locally Angular's `localhost:4200` and Vite's
+`localhost:5173` (keep the one in use), empty by default and in UAT and prod until the front end's address exists.
+Only `GET` and `POST`, `Authorization` and `Content-Type`, no cookies.
+
+**Question:** "Why is the CORS customizer `withDefaults()`, and why does `application-test.yml` define a URL?"
+`withDefaults()` means "use our `CorsConfigurationSource` bean"; without that bean nothing is allowed, Spring does not
+invent permissive rules. The tests set one fake origin (`http://frontend.example`), so they can prove both sides: an
+allowed page gets the CORS headers, any other (`evil.example`) is refused. They run without the Helm chart, so the
+local values are not used there.
+
+### Lists come in pages
+
+*2026-12-26, `d50eb14`*
+
+**Decision:** movies, my bookings, notifications and the admin's show times are paged with `?page=&size=`: 20 by
+default, at most 100 (chosen), with Spring Boot's standard settings and Spring Data's stable JSON
+(`{"content": [...], "page": {...}}`). The admin's screen list stays a plain list (chosen: it is short). `sort` is
+ignored: each list has its own fixed order.
+
+**Question:** "What do you mean by the final id tie-breaker?" Paging needs a total, repeatable order. Sorting only by
+title lets the database order equal titles differently on each query, so an item can be skipped or shown twice across
+pages. Every list ends its order with the id (`title, id`; `createdAt desc, id desc`), and a test reads 25 items in
+pages of 10 and checks each appears exactly once, in order.
+
+**Question:** "How does `Pageable` work? Does the front end send a Pageable object?" No: it sends only `page` and
+`size` in the URL. Spring builds the `Pageable` (applying the default and the cap), Spring Data turns it into
+`LIMIT`/`OFFSET` plus a count query, and the answer carries the items and the totals for page buttons or "load more".
+
+**Question:** "Why a separate `countQuery` in the booking repository?" Spring Data derives the count from the list
+query, but that fails with `join fetch` and is wrong with `group by` or a DTO projection. So my bookings and the
+admin's show times have an explicit, cheaper count. Rule of thumb: write a `countQuery` when the list query uses
+`join fetch`, `group by` or `select new`.
+
+**Question:** "Is the paging code standard, accurate and extensible?" Yes. Possible later: sorting with an
+allow-list per list, one-based page numbers (one setting), keyset paging for very deep pages, an index on
+`showtime(start_time)` for the admin list once there are many thousands of shows, and `Slice` instead of `Page` to
+skip the count for a huge "load more" list.
+
+### Open points
+
+- **API documentation (OpenAPI with Swagger UI)** was planned before the front end: generated from the controllers,
+  on locally and in UAT, off in prod, so a front end can generate a typed client. It is not built yet.
+- **CORS allows only `GET` and `POST`**, but editing the profile (`PUT /api/v1/users/me`, added on 2026-12-27) uses
+  `PUT`, so a browser front end on another address would be refused there. `PUT` needs to be added to the allowed
+  methods.
+- Possible later, when a front end needs them: a `Location` header on 201 responses, `expires_in` in the login
+  response.
