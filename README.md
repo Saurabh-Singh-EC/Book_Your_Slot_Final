@@ -60,6 +60,7 @@ cp .env.example .env
 | `MYSQL_PASSWORD` | yes | Password of the app's database user. Generate: `openssl rand -hex 24` |
 | `MYSQL_ROOT_PASSWORD` | yes | MySQL root password. Generate: `openssl rand -hex 24` |
 | `ADMIN_EMAIL` | no | A registered account to make admin at startup (see [First steps](#first-steps-create-an-admin-and-a-show)) |
+| `ADMIN_PASSWORD` | no | With `ADMIN_EMAIL`: creates that account at startup when it does not exist yet (12–72 characters) |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | yes | Mailjet SMTP login: the API key and the secret key from your Mailjet account |
 | `MAIL_FROM` | yes | Sender of the app's emails, verified at Mailjet, in quotes: `"BookYourSlot <you@example.com>"` |
 

@@ -31,9 +31,9 @@ config:
   # Heap = 75% of the container's memory limit.
   JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
 
-# An existing Secret in the release namespace with DB_PASSWORD, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD and
-# MAIL_FROM, created outside the chart so secrets never reach git or Helm. Each environment has its own, in its own
-# namespace.
+# An existing Secret in the release namespace with DB_PASSWORD, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD, MAIL_FROM
+# and optionally ADMIN_PASSWORD, created outside the chart so secrets never reach git or Helm. Each environment has its
+# own, in its own namespace.
 secret:
   name: bookyourslot
 

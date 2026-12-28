@@ -42,7 +42,8 @@
         "DB_PASSWORD": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
         "JWT_SECRET": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
         "MAIL_USERNAME": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
-        "MAIL_PASSWORD": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." }
+        "MAIL_PASSWORD": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
+        "ADMIN_PASSWORD": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." }
       },
       "additionalProperties": { "type": "string" }
     },

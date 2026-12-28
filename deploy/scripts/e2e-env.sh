@@ -57,7 +57,8 @@ up() {
     --from-literal=DB_PASSWORD="$(openssl rand -hex 24)" \
     --from-literal=JWT_SECRET="$(openssl rand -base64 96 | tr -d '\n')" \
     --from-literal=MAIL_USERNAME=e2e --from-literal=MAIL_PASSWORD=e2e \
-    --from-literal=MAIL_FROM="BookYourSlot E2E <no-reply@bookyourslot.test>"
+    --from-literal=MAIL_FROM="BookYourSlot E2E <no-reply@bookyourslot.test>" \
+    --from-literal=ADMIN_PASSWORD="$ADMIN_PASSWORD"
 
   kubectl apply -f deploy/e2e/
   kubectl rollout status deployment/mysql --timeout=5m

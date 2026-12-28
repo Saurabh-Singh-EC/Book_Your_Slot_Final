@@ -34,6 +34,7 @@ pipeline {
                     string(credentialsId: 'bookyourslot-mail-username', variable: 'MAIL_USERNAME'),
                     string(credentialsId: 'bookyourslot-mail-password', variable: 'MAIL_PASSWORD'),
                     string(credentialsId: 'bookyourslot-mail-from', variable: 'MAIL_FROM'),
+                    string(credentialsId: 'bookyourslot-admin-password', variable: 'ADMIN_PASSWORD'),
                 ]) {
                     sh './deploy/scripts/local-env-up.sh'
                 }

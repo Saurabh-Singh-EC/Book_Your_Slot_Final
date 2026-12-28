@@ -4,8 +4,9 @@
 # It does not build or deploy the app. Safe to run again: it only creates or starts what is missing or stopped.
 # Nothing restarts by itself: after a Docker or Mac restart, run this again.
 #
-# Secret values: DB_PASSWORD, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD and MAIL_FROM from the environment (Jenkins
-# credentials); when any is not set, from .env (DB_PASSWORD = MYSQL_PASSWORD), for running it by hand.
+# Secret values: DB_PASSWORD, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD, MAIL_FROM and ADMIN_PASSWORD from the
+# environment (Jenkins credentials); when any is not set, from .env (DB_PASSWORD = MYSQL_PASSWORD), for running it by
+# hand.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -22,7 +23,7 @@ for tool in docker kind kubectl; do
   command -v "$tool" >/dev/null || fail "Missing $tool: install it first."
 done
 
-SECRETS="DB_PASSWORD JWT_SECRET MAIL_USERNAME MAIL_PASSWORD MAIL_FROM"
+SECRETS="DB_PASSWORD JWT_SECRET MAIL_USERNAME MAIL_PASSWORD MAIL_FROM ADMIN_PASSWORD"
 missing() { for name in $SECRETS; do [ -n "${!name:-}" ] || return 0; done; return 1; }
 if missing; then
   [ -f .env ] || fail "Set $SECRETS, or create .env from .env.example."
@@ -89,7 +90,7 @@ kubectl --context "$CONTEXT" create namespace "$NAMESPACE" --dry-run=client -o y
 kubectl --context "$CONTEXT" -n "$NAMESPACE" create secret generic bookyourslot \
   --from-literal=DB_PASSWORD="$DB_PASSWORD" --from-literal=JWT_SECRET="$JWT_SECRET" \
   --from-literal=MAIL_USERNAME="$MAIL_USERNAME" --from-literal=MAIL_PASSWORD="$MAIL_PASSWORD" \
-  --from-literal=MAIL_FROM="$MAIL_FROM" \
+  --from-literal=MAIL_FROM="$MAIL_FROM" --from-literal=ADMIN_PASSWORD="$ADMIN_PASSWORD" \
   --dry-run=client -o yaml | kubectl --context "$CONTEXT" apply -f - >/dev/null
 
 echo "Local environment ready: cluster $CLUSTER, registry localhost:$REGISTRY_PORT, namespace $NAMESPACE."
