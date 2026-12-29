@@ -145,4 +145,15 @@ class AccountE2E extends E2ESupport {
                 .post(CHANGE_PASSWORD).then().statusCode(400)
                 .body("detail", equalTo("The new password and confirmation password do not match. Please try again."));
     }
+
+    @Test
+    void deletingTheAccountSignsOutEverywhereAndFreesTheEmail() {
+        Account user = newUser();
+
+        as(user.accessToken()).body(Map.of("password", PASSWORD)).delete(PROFILE).then().statusCode(204);
+
+        as(user.accessToken()).get(PROFILE).then().statusCode(401);
+        loginResponse(user.email(), PASSWORD).then().statusCode(400);
+        register(user.email(), PASSWORD).then().statusCode(201);
+    }
 }

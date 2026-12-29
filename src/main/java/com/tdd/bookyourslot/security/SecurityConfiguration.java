@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.util.List;
 
 import static com.tdd.bookyourslot.model.Role.ADMIN;
+import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
@@ -56,6 +57,7 @@ public class SecurityConfiguration {
                     configurer
                             .requestMatchers(GET, "/api/v1/users/me").hasAnyAuthority("USER:READ","ADMIN:READ")
                             .requestMatchers(PUT, "/api/v1/users/me").hasAnyAuthority("USER:WRITE","ADMIN:WRITE")
+                            .requestMatchers(DELETE, "/api/v1/users/me").hasAnyAuthority("USER:DELETE","ADMIN:DELETE")
                             .requestMatchers(POST, "/api/v1/users/me/password").hasAnyAuthority("USER:WRITE","ADMIN:WRITE")
                             .requestMatchers(POST, "/api/v1/bookings").hasAnyAuthority("USER:CREATE","ADMIN:CREATE")
                             .requestMatchers(POST, "/api/v1/bookings/*/cancel").hasAnyAuthority("USER:DELETE","ADMIN:DELETE")
@@ -85,7 +87,7 @@ public class SecurityConfiguration {
     CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.allowed-origins:}") List<String> allowedOrigins) {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(allowedOrigins.stream().filter(StringUtils::hasText).map(String::trim).toList());
-        cors.setAllowedMethods(List.of("GET", "POST", "PUT"));
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cors.setMaxAge(Duration.ofHours(1));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

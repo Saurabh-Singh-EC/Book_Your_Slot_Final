@@ -65,7 +65,7 @@ class CorsIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void onlyTheMethodsTheApiUsesAreAllowed() throws Exception {
-        assertThat(perform(preflight(ALLOWED, "/api/v1/bookings", "DELETE")).getStatus()).isEqualTo(403);
+        assertThat(perform(preflight(ALLOWED, "/api/v1/bookings", "PATCH")).getStatus()).isEqualTo(403);
     }
 
     @Test
@@ -76,7 +76,7 @@ class CorsIntegrationTest extends AbstractIntegrationTest {
                 .filter(mapping -> mapping.getPatternValues().stream().anyMatch(path -> path.startsWith("/api/")))
                 .forEach(mapping -> mapping.getMethodsCondition().getMethods().stream().map(RequestMethod::name).forEach(used::add));
 
-        assertThat(used).contains("GET", "POST", "PUT");
+        assertThat(used).contains("GET", "POST", "PUT", "DELETE");
         for (String method : used) {
             assertThat(perform(preflight(ALLOWED, "/api/v1/movies", method)).getStatus()).as(method).isEqualTo(200);
         }

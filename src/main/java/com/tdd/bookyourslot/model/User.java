@@ -49,6 +49,10 @@ public class User {
     @Column(name = "email_verified_at")
     private LocalDateTime emailVerifiedAt;
 
+    /** When the account was deleted at the user's request (AccountDeletionService); null while it exists. */
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
     /** A new account; it is a USER until made an admin (ADMIN_EMAIL, see AdminBootstrap). */
     public User(String firstName, String lastName, String email, String password, String address) {
         this.firstName = firstName;
@@ -61,5 +65,19 @@ public class User {
 
     public boolean isEmailVerified() {
         return emailVerifiedAt != null;
+    }
+
+    /**
+     * Erases the person: the row stays only so their past bookings keep an owner. Existing tokens stop working, and
+     * the email address is free to register again ({@code .invalid} is reserved, so no real address looks like it).
+     */
+    public void anonymize(String unusablePasswordHash, LocalDateTime now) {
+        email = "deleted-" + id + "@invalid";
+        firstName = "Deleted";
+        lastName = "user";
+        address = "";
+        password = unusablePasswordHash;
+        tokenVersion++;
+        deletedAt = now;
     }
 }

@@ -1,9 +1,11 @@
 package com.tdd.bookyourslot.controller;
 
 import com.tdd.bookyourslot.dto.user.ChangePasswordRequestDTO;
+import com.tdd.bookyourslot.dto.user.DeleteAccountRequestDTO;
 import com.tdd.bookyourslot.dto.user.UpdateProfileRequestDTO;
 import com.tdd.bookyourslot.dto.user.UserResponseDTO;
 import com.tdd.bookyourslot.security.AuthenticatedUser;
+import com.tdd.bookyourslot.service.AccountDeletionService;
 import com.tdd.bookyourslot.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -16,9 +18,11 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final UserService userService;
+    private final AccountDeletionService accountDeletionService;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, AccountDeletionService accountDeletionService) {
         this.userService = userService;
+        this.accountDeletionService = accountDeletionService;
     }
 
     @GetMapping
@@ -38,5 +42,12 @@ public class UserController {
     public void changePassword(@RequestBody @Valid ChangePasswordRequestDTO request, Authentication authentication) {
         AuthenticatedUser user = (AuthenticatedUser) authentication.getPrincipal();
         userService.renewLoggedInUserPassword(request, user.getUser());
+    }
+
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAccount(@RequestBody @Valid DeleteAccountRequestDTO request, Authentication authentication) {
+        AuthenticatedUser user = (AuthenticatedUser) authentication.getPrincipal();
+        accountDeletionService.deleteAccount(user.getUser().getId(), request.password());
     }
 }

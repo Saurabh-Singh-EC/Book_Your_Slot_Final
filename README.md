@@ -224,6 +224,7 @@ with 401.
 | GET | *(base path)* | The current user |
 | PUT | *(base path)* | Change my name and address: `firstName`, `lastName`, `address` (all required). The email cannot be changed yet |
 | POST | `/password` | Change password: `oldPassword`, `newPassword`, `confirmNewPassword` |
+| DELETE | *(base path)* | Delete my account: `password`. Erases name, email and address at once and signs out everywhere; future bookings are cancelled, except within 12 hours of the show; past bookings stay, anonymous. Admins cannot delete their account (409) |
 
 **Paged lists:** `?page=0&size=20` (page numbers start at 0; size 20 by default, at most 100). Each list has a fixed
 order; there is no `sort` parameter. The answer carries the items in `content` and the totals in `page`.
@@ -408,6 +409,7 @@ The schema is owned by [Flyway](https://documentation.red-gate.com/flyway). Ever
 | `V6__email_verification.sql` | when each account's email was verified (accounts that existed before count as verified), and the verification links (only a hash of their key) |
 | `V7__one_email_verification_link_per_user.sql` | at most one verification link per user (a unique key; older duplicates removed) |
 | `V8__index_reset_password_email.sql` | an index on the reset links' email, so replacing or deleting one email's links does not read the whole table |
+| `V9__account_deletion.sql` | when an account was deleted (its personal data is overwritten then) |
 
 At startup Flyway applies, in order, the files the database has not had yet, and records them in the
 `flyway_schema_history` table. Hibernate then only checks that the entities match the tables
@@ -534,7 +536,8 @@ Mailpit, scripts, the environment pipeline); the app pipeline is the `Jenkinsfil
 - One cinema only.
 - Logout happens only in the client: the server keeps accepting a token until it expires (a server-side logout is
   planned).
-- An account cannot be deleted or change its email yet, and no admin can verify an email by hand.
+- An account cannot change its email yet, and no admin can verify an email by hand. Deleting an account sends no
+  confirmation email yet, and accounts that never verified their email are not removed yet.
 - No API documentation (OpenAPI/Swagger) yet.
 
 Why these are postponed, and what is planned: [docs/design-decisions.md](docs/design-decisions.md#deferred-decisions).

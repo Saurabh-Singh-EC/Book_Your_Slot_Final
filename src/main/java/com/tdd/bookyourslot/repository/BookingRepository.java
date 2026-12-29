@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +29,14 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("select b from Booking b where b.showtime.id = :showtimeId " +
             "and b.status = CONFIRMED order by b.id")
     List<Booking> findConfirmedByShowtimeId(@Param("showtimeId") Long showtimeId);
+
+    /**
+     * The user's confirmed bookings of shows starting at or after {@code earliestStart}, ordered by show, so cancelling
+     * them one by one takes the shows' locks in a fixed order.
+     */
+    @Query("select b.id from Booking b where b.user.id = :userId and b.status = CONFIRMED " +
+            "and b.showtime.startTime >= :earliestStart order by b.showtime.id, b.id")
+    List<Long> findConfirmedIdsOfUserStartingFrom(@Param("userId") Long userId, @Param("earliestStart") LocalDateTime earliestStart);
 
     /** The booking's showtime id, read without loading the booking (so a later locked read loads it fresh). */
     @Query("select b.showtime.id from Booking b where b.id = :id")

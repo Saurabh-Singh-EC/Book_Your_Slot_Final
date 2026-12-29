@@ -610,8 +610,8 @@ does not expire.
   verifies, as the reset link proved the inbox.
 - An admin endpoint "verify this user" (for someone whose email never arrives) was recommended and is **postponed**:
   "I don't need the admin endpoint for now". Until then such a user asks for a new link, or an operator marks the
-  email verified in the database. Deleting accounts never verified (e.g. after 30 days, nDSG) comes later with
-  "delete my account".
+  email verified in the database. Deleting accounts never verified comes with
+  [Delete my account](#delete-my-account-erase-the-person-keep-the-anonymous-history) (step 3).
 - e2e: the tests read the link from the throwaway cluster's Mailpit, so the real flow is tested on every run and
   nothing goes to Mailjet. (Asked earlier: "if we do this, the e2e tests fail; what is the standard way?" Accounts
   verified through a real admin feature, one or two tests that read a test mail server, never a test-only endpoint
@@ -630,6 +630,59 @@ conditional update above, `64d9050`), and a missing unit test for the time rules
 fixed clock far from UTC; the expired-link integration test now uses the app's clock, it passed before only because
 the database's clock was an hour behind). Still open: the admin endpoint (postponed), deleting never-verified
 accounts, and the front end's `/verify-email` page.
+
+### Delete my account: erase the person, keep the anonymous history
+
+*2026-12-29*
+
+**Question:** "How do you want to do the delete my account step? What is your approach?" Required by the Swiss data
+protection law (nDSG, like the GDPR's right to erasure) before real users. Bookings, notifications and verification
+links point to the user; reset links hold the email.
+
+| Approach | What happens | Verdict |
+|---|---|---|
+| Hard delete | the user row and everything attached disappear | no: past bookings vanish from the cinema's history, future ones leave seats in a broken state |
+| Soft delete (a flag) | hidden, but name, email and address stay | no: that is not deletion |
+| **Anonymize** | the row stays as an empty shell, every personal detail overwritten | **chosen**: the person is gone, bookings keep a valid owner, seat counts stay right |
+
+**What deleting does**, in one transaction (`DELETE /api/v1/users/me` with the password, 204): asks the password
+again (a session left open must not be enough for something final); cancels the future bookings that can still be
+cancelled, through the normal cancellation (same locks, seats sold again); deletes notifications, verification and
+reset links; overwrites email (`deleted-<id>@invalid`, so the address can register again), name and address, and the
+password with a hash of a random key nobody knows; raises the token version, so every token stops working at once;
+records `deleted_at` (V9, only adds a column). Logs keep only the user id, as before.
+
+**Asked:** "What is this anonymous row?" The user's own `user_info` row: same id, every personal field overwritten
+(e.g. Alice, id 42, becomes "Deleted user", `deleted-42@invalid`, no address). It stays because every booking must
+point to an existing user (`booking.fk_user_id`); deleting the row would mean deleting her bookings and the cinema's
+seat history with it. Registering again with her address creates a new row with no link to the old one.
+
+**Asked:** "Why not keep all the data in its real form? Is it not the standard approach?" That is a soft delete. As a
+permanent state it is not allowed for an account the user asked to delete: the nDSG (and the GDPR) allow personal
+data only as long as its purpose lasts, and users can demand its erasure; a hidden flag is not erasure. The only
+exception is a legal duty to keep records (accounting: 10 years), which would apply to payment records once there
+are payments, and only to those. Keeping it also exposes people who left in any data breach, and the nDSG can fine
+the responsible person. Big products soft delete only for a grace period (e.g. 30 days to undo), then anonymize or
+delete; here immediately, as decided. Copies made before a deletion (database backups, the mail provider's records)
+are not touched by it: to mention in the privacy notice.
+
+**Asked:** "Why do we have some logic in the user model?" `User.anonymize` holds only what "deleted" means for the
+user's own fields, which must always change together (no wiping the email but forgetting the address), next to the
+fields a future change would add. The service does the process: password, admins, bookings, other tables, the
+transaction. The same split as `Booking.cancelByCustomer` and `ShowSeat.release` (a rich domain model; the
+alternative keeps all rules in services, also common). "Yes keep it."
+
+**Decisions** (2026-12-29, "I liked the deletion of the accounts proposed idea"):
+- Future bookings within the 12-hour cutoff: kept, anonymous ("keep them, anonymous"), like any booking that can no
+  longer be cancelled. Not chosen: cancel them anyway, or refuse the deletion until the show is over.
+- Admin accounts: refused, 409 ("I'd refuse self-deletion"), so the cinema cannot lose its admins; the ADMIN_EMAIL
+  account would be created again at the next restart anyway.
+- Immediately, no grace period ("immediately: it's simpler"): nothing to undo, no scheduled job.
+- Endpoint: `DELETE` on the user's own resource, so CORS now allows DELETE.
+
+**Steps:** 1. the deletion itself (this); 2. a confirmation email to the old address ("Your account was deleted",
+which also warns the real owner if someone else did it); 3. a daily job that really deletes accounts never verified
+7 days after registering (they cannot log in, so they have no bookings or notifications); 4. docs.
 
 ### Edit profile now; email change later
 
@@ -756,8 +809,8 @@ its own 2-minute limit.
 **Search and filter for films** (by date, language, genre), for the front end's browsing page. Left out of the first
 version on purpose; no endpoint yet.
 
-**Email change**, with verification of the new address. **Delete my account**, required by the Swiss data protection
-law (nDSG) before real users.
+**Email change**, with verification of the new address. (Delete my account, also on this list before, is being
+built: [Delete my account](#delete-my-account-erase-the-person-keep-the-anonymous-history).)
 
 **Front end: Angular** (leaning), *2026-12-26/27.* Compared with React: Angular is a complete framework with one
 standard way, dependency injection and services, familiar coming from Spring; React has the biggest community and

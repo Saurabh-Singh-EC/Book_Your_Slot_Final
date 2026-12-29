@@ -15,6 +15,7 @@ class SecretsInToStringTest {
                 .doesNotContain(SECRET).contains("ada@example.com");
         assertThat(new LoginRequestDTO("ada@example.com", SECRET).toString()).doesNotContain(SECRET).contains("ada@example.com");
         assertThat(new ChangePasswordRequestDTO(SECRET, SECRET, SECRET).toString()).doesNotContain(SECRET);
+        assertThat(new DeleteAccountRequestDTO(SECRET).toString()).doesNotContain(SECRET);
         assertThat(new PasswordResetConfirmRequestDTO(SECRET, SECRET, SECRET).toString()).doesNotContain(SECRET);
         assertThat(new RefreshTokenRequestDTO(SECRET).toString()).doesNotContain(SECRET);
         assertThat(new EmailVerificationConfirmRequestDTO(SECRET).toString()).doesNotContain(SECRET);
