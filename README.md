@@ -25,6 +25,7 @@ Why it is built the way it is: [docs/design-decisions.md](docs/design-decisions.
 - [Deployment](#deployment)
 - [Project structure](#project-structure)
 - [Known limitations](#known-limitations)
+- [License](#license)
 
 ## Features
 
@@ -542,3 +543,8 @@ Mailpit, scripts, the environment pipeline); the app pipeline is the `Jenkinsfil
 - No API documentation (OpenAPI/Swagger) yet.
 
 Why these are postponed, and what is planned: [docs/design-decisions.md](docs/design-decisions.md#deferred-decisions).
+
+## License
+
+Copyright (c) 2024-2026 Saurabh Singh. All rights reserved. The code is public for viewing only; copying, changing,
+deploying or reusing any of it needs written permission. See [LICENSE](LICENSE).

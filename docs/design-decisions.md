@@ -805,6 +805,34 @@ so a new address is confirmed before it is used.
 
 ## Code and process
 
+### Ownership: all rights reserved
+
+*2026-12-29*
+
+**Question:** "My backend app is public on GitHub, so anybody can take it and call it theirs. How do I have it on my
+name, is there a license?" Copyright belongs to the author automatically from the moment the code is written (Berne
+Convention, which Switzerland follows); nothing to register. A public repository without a license already means all
+rights reserved: others may view it and fork it on GitHub (GitHub's terms), nothing more. A license does not make it
+yours; it says what others may do. The git history, dated commits under the author's account, shows who wrote it
+first. No license can stop copying in practice; it gives the legal ground to act, e.g. a takedown request to GitHub.
+
+| Option | Others may | Fits |
+|---|---|---|
+| **All rights reserved** (chosen) | only look | a portfolio, keeping the option to sell or build a product |
+| MIT / Apache-2.0 | use, change, sell, if they keep the author's name and notice | wanting the work used, with credit |
+| GPL / AGPL | use, if what they build on it is open too | wanting it to stay open |
+| Private repository | nothing, not even look | keeping it secret |
+
+**Asked:** "What is the difference between all rights reserved and MIT?" Both keep the author's name on it and make
+"calling it theirs" infringement. With MIT anyone may copy, run, change and sell it as long as the notice stays, and
+cannot hold the author liable; with all rights reserved every use beyond viewing needs permission. Switching from all
+rights reserved to MIT later is possible at any time; the other way round does not take back copies made under MIT.
+
+**Decision:** "go with all rights reserved": a `LICENSE` file saying so (viewing only, use needs written permission,
+no warranty) and a README section. Noted: the commits are AI-assisted (`Co-Authored-By: Claude`); Anthropic's terms
+give the output to the user, but in some countries purely AI-generated material is not protected by copyright, while
+the human design, choices and review are; for a commercial use, ask a lawyer. General information, not legal advice.
+
 ### One change at a time, reviewed
 
 *From 2026-12-15*
