@@ -6,6 +6,9 @@ the customers.
 
 Built with Spring Boot 4.2, Java 21, Spring Security (JWT), JPA/Hibernate and MySQL.
 
+Why it is built the way it is: [docs/design-decisions.md](docs/design-decisions.md) (the app) and
+[docs/cicd-faq.md](docs/cicd-faq.md) and [docs/deployment-notes.md](docs/deployment-notes.md) (deployment and CI/CD).
+
 ## Contents
 
 - [Features](#features)
@@ -249,7 +252,8 @@ order; there is no `sort` parameter. The answer carries the items in `content` a
 - Cancelling a show (any time before it starts) cancels all its bookings (`cancelledBy: CINEMA`, with the reason),
   frees the seats, notifies each customer, hides the show from browsing and frees its time slot on the screen.
 - Two shows on the same screen cannot overlap; a show ends after the movie's duration.
-- Times are the cinema's local time, without a time zone (the server's time zone; containers default to UTC).
+- Times are the cinema's local times. Every rule compares them with the clock in the cinema's time zone
+  (`CINEMA_TIME_ZONE`, default `Europe/Zurich`), whatever zone the server runs in.
 
 ## Tests
 
@@ -257,7 +261,7 @@ order; there is no `sort` parameter. The answer carries the items in `content` a
 ./mvnw test
 ```
 
-Runs about 200 unit and integration tests. Docker must be running: the integration tests start a real MySQL 8.4
+Runs about 290 unit and integration tests. Docker must be running: the integration tests start a real MySQL 8.4
 in a container (Testcontainers) and call the API through the full security and web stack. They include
 concurrency tests that fire many bookings and cancellations at the same moment and check that the data stays
 consistent.
@@ -494,11 +498,17 @@ src/main/java/com/tdd/bookyourslot
 ```
 
 Tests mirror this layout; `integration/` holds the tests that run against MySQL and `e2e/` those that call a
-running deployment. Deployment files live in `deploy/` (Helm chart, kind cluster, local scripts).
+running deployment. Deployment files live in `deploy/` (Helm chart, kind clusters, the e2e cluster's MySQL and
+Mailpit, scripts, the environment pipeline); the app pipeline is the `Jenkinsfile`.
 
 ## Known limitations
 
-- No email is sent yet: a password-reset link is written to the application log.
 - No payments: a booking is confirmed straight away.
-- Lists are not paginated yet.
-- No CORS configuration yet, so a browser frontend on another address cannot call the API.
+- One cinema only.
+- Logout happens only in the client: the server keeps accepting a token until it expires (a server-side logout is
+  planned).
+- Email addresses are not verified, and an account cannot be deleted or change its email yet.
+- No API documentation (OpenAPI/Swagger) yet.
+- CORS allows only `GET` and `POST`, so a browser front end on another address cannot edit the profile (`PUT`) yet.
+
+Why these are postponed, and what is planned: [docs/design-decisions.md](docs/design-decisions.md#deferred-decisions).

@@ -1,8 +1,12 @@
 # Deployment notes: config per environment, images, Helm and Kubernetes
 
-Notes on how BookYourSlot is configured and deployed to several environments (local, UAT, prod; a cloud dev later).
-The Helm chart, the local kind cluster and its scripts exist (`deploy/`); UAT and prod are written but not deployed
-yet, and the CI/CD pipeline is still to come.
+Notes on how BookYourSlot is configured and deployed to several environments (local, UAT, prod; a cloud dev later):
+the concepts, the deployment decisions and the roadmap. The Helm chart, the local kind cluster, the throwaway e2e
+cluster and the two Jenkins pipelines exist (`deploy/`, `Jenkinsfile`); UAT and prod are written but not deployed
+yet.
+
+Questions and answers about the pipeline and the tools: [cicd-faq.md](cicd-faq.md). Decisions about the app itself:
+[design-decisions.md](design-decisions.md).
 
 ---
 
@@ -40,7 +44,7 @@ Spring profiles are used only for different **behaviour**, never for different e
 | Setting | Where | Differs per environment? |
 |---|---|---|
 | DB URL, log level, CORS origins, admin email | Helm `values-<env>.yaml` → ConfigMap | yes |
-| DB password, JWT secret | Kubernetes Secret (never in git) | yes |
+| DB password, JWT secret, mail login and sender, first admin password | Kubernetes Secret (never in git) | yes |
 | Replicas, CPU/memory, hostname, TLS | Helm values only (Deployment, Ingress) | yes |
 | Schema handling (`validate` + Flyway) | `application.yml` | no |
 | SQL logging, debug logs | `application-local.yml` | laptop only |
@@ -63,24 +67,35 @@ src/main/resources/
 ├── application-local.yml        laptop-only extras (SQL logging, debug)
 └── db/migration/                Flyway SQL migrations (V1__create_schema.sql, V2__seed_roles.sql, ...)
 Dockerfile                       packages the Maven-built jar, non-root user
-docker-compose.yaml + .env       quick laptop runs, and the database for the local cluster
+docker-compose.yaml + .env       the database for the local cluster, and the app without Kubernetes
+Jenkinsfile                      the app pipeline (job bookyourslot)
 deploy/
 ├── helm/bookyourslot/           the app chart
 │   ├── Chart.yaml
 │   ├── values.yaml              shared defaults
 │   ├── values-local.yaml        kind on your machine (a future cloud dev gets values-dev.yaml)
+│   ├── values-e2e.yaml          the throwaway e2e cluster
 │   ├── values-uat.yaml          only what differs in UAT
 │   ├── values-prod.yaml         only what differs in prod
 │   ├── values.schema.json       checks every values file before deploying
 │   └── templates/               deployment, service, configmap, ingress, poddisruptionbudget, _helpers
-├── kind/cluster.yaml            local cluster definition
+├── e2e/                         MySQL and Mailpit for the throwaway e2e cluster
+├── jenkins/
+│   ├── environment.Jenkinsfile  the environment pipeline (job bookyourslot-environment)
+│   └── maven-in-container.sh    runs Maven in a Linux Java 21 container
+├── kind/
+│   ├── cluster.yaml             the local cluster
+│   └── e2e-cluster.yaml         a throwaway e2e cluster
 └── scripts/
     ├── local-env-up.sh          create the local environment: cluster, registry, namespace, Secret
-    └── local-env-down.sh        remove it
+    ├── local-env-down.sh        remove it
+    └── e2e-env.sh               create, inspect or delete a throwaway e2e cluster
 ```
 
+What each file does in the pipeline: [cicd-faq.md](cicd-faq.md#which-file-does-what).
+
 The database always runs **outside** Kubernetes: the docker compose MySQL locally, a managed database in the cloud.
-So there is no MySQL chart.
+So there is no MySQL chart. (The throwaway e2e cluster's empty MySQL is a plain manifest, deleted with the cluster.)
 
 Adding an environment means adding one values file, with no code change.
 
@@ -98,7 +113,7 @@ is different about one environment**:
 | Hostname | none (`localhost:9081`, NodePort) | uat.… | … |
 | Database | compose MySQL on the host | managed UAT DB | managed prod DB |
 | App log level | DEBUG | INFO | INFO (root WARN) |
-| Secret `bookyourslot` | from `.env` | from a vault | from a vault |
+| Secret `bookyourslot` | from Jenkins credentials (or `.env` by hand) | from a vault | from a vault |
 
 Benefits:
 
@@ -329,22 +344,13 @@ Spring Boot starts      →  reads env → connects to MySQL → Flyway migrates
 - **Readiness probe** (`/actuator/health/readiness`): only ready pods receive traffic.
 - **Liveness probe**: a stuck pod is restarted.
 - **Rolling update:** a new pod starts and becomes ready before the old one stops, so there is no downtime.
-- **Service:** stable name (`bookyourslot`, `mysql`) routing to healthy pods; `DB_URL` points at the `mysql`
-  service.
+- **Service:** a stable name (`bookyourslot`) routing to healthy pods. (In the throwaway e2e cluster, `DB_URL`
+  points at its `mysql` Service; locally it points at the compose MySQL on the host.)
 - From the Mac: `http://localhost:9081` (kind maps it to the Service's NodePort); in the cloud, an **Ingress** gives a
   real hostname.
 
-### Who does what
-
-| Tool | Its single job |
-|---|---|
-| Maven | Java code → jar (+ tests) |
-| Dockerfile / docker build | jar → image |
-| Registry | stores and shares images |
-| kind | provides a Kubernetes cluster inside Docker |
-| Helm | templates + per-environment values → Kubernetes YAML → cluster, with history and rollback |
-| Kubernetes | keeps the desired state true: runs, heals, updates, routes |
-| ConfigMap / Secret | deliver per-environment settings into the container at start |
+Who does what in the pipeline (Jenkins, the build container, Trivy, the registry, kind, Helm, kubectl, MySQL):
+[cicd-faq.md](cicd-faq.md#how-does-everything-come-together-when-i-run-the-pipeline).
 
 ---
 
@@ -421,12 +427,9 @@ Ports: 8080 is taken by another local service, 9080 is docker compose, 9081 is t
 
 ### With Jenkins (now, locally)
 
-```
-Jenkins "bookyourslot-environment" (ACTION=up, once): cluster, registry localhost:5001, namespace, Secret
-Jenkins "bookyourslot" (Build Now): build and test in a Linux container → chart check → image, Trivy, push
-      → e2e suite in a throwaway kind cluster (own MySQL + Mailpit, deleted after) → helm upgrade into kind
-      → read-only smoke tests against the deployed app
-```
+Two pipelines: `bookyourslot-environment` creates the environment once, `bookyourslot` releases (build and test,
+chart check, image, e2e in a throwaway cluster, deploy, smoke). Stage by stage:
+[cicd-faq.md](cicd-faq.md#how-does-everything-come-together-when-i-run-the-pipeline).
 
 In the cloud the same pipeline shape deploys to dev, then UAT and prod after approval, with a real registry
 (e.g. Artifactory) and secrets from a vault.
@@ -445,9 +448,9 @@ means **adding a pipeline file and changing configuration**, not rewriting the a
 | Dockerfile / image | yes | nothing |
 | Helm chart templates | yes | nothing |
 | `values-<env>.yaml` | yes | image repository → Artifactory; `DB_URL` → cloud DB; cloud hostnames |
-| Build and deploy steps | as scripts | the pipeline calls the same scripts |
-| Pipeline file | no | new: `azure-pipelines.yml` or `.gitlab-ci.yml` |
-| Secrets | `kubectl create secret` by hand | a vault (Azure Key Vault, HashiCorp Vault) feeds Kubernetes Secrets |
+| Build and deploy steps | stages in the `Jenkinsfile` (Maven, Docker, Helm) | the same steps in the new pipeline file; `e2e-env.sh` is reused |
+| Pipeline file | the `Jenkinsfile` (Jenkins on the Mac) | `azure-pipelines.yml`, `.gitlab-ci.yml` or Jenkins on a server |
+| Secrets | Jenkins credentials → `local-env-up.sh` → Kubernetes Secret | a vault (Azure Key Vault, HashiCorp Vault) feeds Kubernetes Secrets |
 | Cluster | kind on a laptop | AKS, EKS or GKE |
 | MySQL | a container | managed server, e.g. Azure Database for MySQL |
 
@@ -492,7 +495,7 @@ Two standard ways to deploy, both reusing the same chart and values:
 |---|---|---|
 | Where | MySQL container | managed server (Azure Database for MySQL, AWS RDS) |
 | `DB_URL` | `jdbc:mysql://mysql:3306/…` | `jdbc:mysql://bys-uat.mysql.database.azure.com:3306/…?sslMode=REQUIRED` |
-| Password | Secret created from `.env` | Key Vault → Kubernetes Secret |
+| Password | Secret from Jenkins credentials | Key Vault → Kubernetes Secret |
 | Schema | Flyway on startup | Flyway on startup (same migrations) |
 | Backups, failover, patching | none | handled by the provider |
 | Network | inside Docker | private network between cluster and DB |
@@ -504,13 +507,11 @@ the cluster); prod always uses a managed DB with backups and high availability.
 
 ## 10. Why `.sh` scripts?
 
-`deploy/scripts/local-env-up.sh` and `local-env-down.sh` only **create and remove the local environment** (cluster,
-registry, namespace, Secret): the laptop equivalent of what Terraform or a platform team does in the cloud. They do
-not build or deploy the app; that is the pipeline's job.
-
-A CI/CD pipeline does **not** run them. Its steps differ (push to a registry, secrets from a vault, approvals) and
-are written in the pipeline file itself, calling Maven, Docker and Helm directly. What local runs and the pipeline
-share is everything that matters: the Maven build and tests, the Dockerfile, the Helm chart and its values files.
+`local-env-up.sh` and `local-env-down.sh` only **create and remove the local environment** (cluster, registry,
+namespace, Secret): the laptop equivalent of what Terraform or a platform team does in the cloud. They do not build
+or deploy the app; that is the pipeline's job, and a cloud pipeline does not run them. `e2e-env.sh` creates and
+deletes the throwaway e2e cluster, and a CI runner in the cloud can run it the same way. The questions about the
+scripts (why scripts, alternatives, line by line): [cicd-faq.md](cicd-faq.md#the-scripts).
 
 ---
 
@@ -676,7 +677,8 @@ changes, each fixing a real problem.
 ### 1. The app no longer runs as "root"
 
 Inside the container, the app used to run as the all-powerful administrator account (root). It now runs as a normal,
-limited user (`app`, UID 10001).
+limited user (`app`, UID 10001). That is what the Dockerfile's `RUN groupadd … && useradd …` line does: it creates
+that group and user, with no home folder and no login shell, and `USER 10001:10001` makes the app run as it.
 
 Why: it is like giving a shop assistant the master key to the whole building when they only need the key to the
 till. If someone ever tricked the app through a security hole, as root they could do anything in the container; as a
@@ -770,5 +772,8 @@ replaced by Jenkins.)
 
 - CD: a cloud cluster with dev, UAT and prod, managed databases, secrets from a vault, the smoke tests after each
   deploy (the e2e suite stays in a throwaway environment in CI).
-- Remaining audit items: Spring Security's resource-server JWT support, RFC 9457 error responses. (503 when the
-  database is unavailable: done.)
+- Remaining audit item: Spring Security's OAuth2 resource-server JWT support, worthwhile with a central login
+  system. (503 when the database is unavailable and RFC 9457 error responses: done.)
+- The socket timeout (30 s) was committed with "keep this in mind, we will revisit this".
+- App work that was postponed (real logout, email verification, delete account, API documentation, the front end):
+  [design-decisions.md](design-decisions.md#deferred-decisions).

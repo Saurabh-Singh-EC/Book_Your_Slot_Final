@@ -1,7 +1,8 @@
 # CI/CD questions and answers
 
 Questions asked while setting up Kubernetes, the Helm chart, CI and the Jenkins pipelines, with short answers.
-Background and decisions: [deployment-notes.md](deployment-notes.md). How to run things: the README.
+Deployment concepts and the roadmap: [deployment-notes.md](deployment-notes.md). Decisions about the app itself:
+[design-decisions.md](design-decisions.md). How to run things: the README.
 
 ---
 
@@ -55,16 +56,11 @@ the build stage. `values-uat.yaml` and `values-prod.yaml` are only checked until
 
 ### How does a setting reach the app in Kubernetes?
 
-```
-values.yaml + values-local.yaml (or values-e2e.yaml)      plain settings, the environment file wins
-      │ helm fills templates/configmap.yaml
-      ▼
-ConfigMap "bookyourslot"   DB_URL, MAIL_HOST, MAIL_PORT, …
-Secret "bookyourslot"      DB_PASSWORD, JWT_SECRET, MAIL_USERNAME, … (made by a script, never by Helm)
-      │ templates/deployment.yaml: envFrom both
-      ▼
-environment variables in the container  →  application.yml  →  Spring Boot
-```
+Helm merges `values.yaml` with the environment's values file (`values-local.yaml` or `values-e2e.yaml`; the
+environment file wins) and renders the plain settings into the ConfigMap `bookyourslot`. The passwords are in the
+Secret `bookyourslot`, made by a script, never by Helm. The Deployment loads both as environment variables, and
+`application.yml` fills its placeholders from them. The full chain, with an example, is in
+[deployment-notes.md](deployment-notes.md#4-example-local).
 
 `MAIL_HOST` is Mailjet in `values.yaml`; `values-e2e.yaml` overrides it with `mailpit`. So the same jar, image and
 chart send mail to Mailjet locally and to Mailpit in the e2e cluster. The Secret is filled from the Jenkins
@@ -207,7 +203,9 @@ Compose stays the quick local way to run the app and provides the database.
 ### Why is there no MySQL chart?
 
 The database stays **outside** Kubernetes: the compose MySQL locally, a managed database in the cloud (as prod
-will use anyway). Running databases inside Kubernetes properly is a specialist topic many teams avoid.
+will use anyway). Running databases inside Kubernetes properly is a specialist topic many teams avoid. The only
+exception is the throwaway e2e cluster: its empty MySQL is a plain manifest (`deploy/e2e/mysql.yaml`) with no data
+volume, deleted with the cluster, so none of that applies.
 
 ### What is kind, and how is the cluster created?
 
@@ -217,6 +215,15 @@ it as one container, starts the Kubernetes parts in it (memory, API server, sche
 up networking, and writes the address and key into `~/.kube/config` (context `kind-bookyourslot`). In our setup
 `local-env-up.sh` runs that command when the cluster does not exist yet. `cluster.yaml` pins the name and the
 Kubernetes version.
+
+### What is `bookyourslot-control-plane`?
+
+The local cluster's only node: one Docker container that is a whole Kubernetes (kind names it `<cluster>-control-
+plane`). Inside it run Kubernetes itself (the API server that `kubectl` and `helm` talk to, its database etcd, the
+scheduler and controllers), a container runtime that runs the pods, and the app's pod in `bookyourslot-local`. Port
+9081 on the Mac leads into it. Next to it run two more containers: `kind-registry` (images) and `mysql_db` (the
+database, outside the cluster). A throwaway e2e cluster is a second such container, `bys-e2e-<build>-control-plane`,
+which is where its extra memory goes. Diagram: [deployment-notes.md](deployment-notes.md#what-kind-is).
 
 ### Are Helm, kubectl or the cluster in docker compose?
 
@@ -259,8 +266,8 @@ told "`localhost:5001` really means `kind-registry:5000`".
 
 The environment script stores them in the cluster as the Secret `bookyourslot`. Helm only writes the Secret's
 **name** into the Deployment (`envFrom: secretRef: bookyourslot`). When the pod starts, Kubernetes fetches the Secret
-and sets `DB_PASSWORD` and `JWT_SECRET` as environment variables in the container; Spring fills
-`${DB_PASSWORD}` and `${JWT_SECRET}` from them. The values never pass through Helm, its history or git, so the
+and sets its values (`DB_PASSWORD`, `JWT_SECRET`, the `MAIL_` login and sender, `ADMIN_PASSWORD`) as environment
+variables in the container; Spring fills `${DB_PASSWORD}`, `${JWT_SECRET}` and the others from them. The values never pass through Helm, its history or git, so the
 Secret must exist before the deploy (the pipeline checks).
 
 ---
@@ -271,7 +278,8 @@ Secret must exist before the deploy (the pipeline checks).
 
 They write the setup down once. Alternatives: commands in the README, a Makefile, ctlptl (a tool for kind + local
 registry), Terraform (the industry standard for creating environments, and what the cloud would use), or a Jenkins
-job. We chose a simple script for the local environment, run by a Jenkins job.
+job. We chose simple scripts: `local-env-up.sh`/`local-env-down.sh` for the local environment, run by a Jenkins
+job, and `e2e-env.sh` for the throwaway e2e cluster, run by the app pipeline.
 
 ### Why was `local-up.sh` split?
 
@@ -290,10 +298,12 @@ The Jenkins job `bookyourslot-environment`, so the secrets come from Jenkins' cr
 1. `set -euo pipefail`: stop at the first failed command, unset variable or failed pipe.
 2. Go to the project root, define the names (cluster, context, namespace, registry, port, registry image).
 3. Check `docker`, `kind`, `kubectl` are installed.
-4. Get `DB_PASSWORD` and `JWT_SECRET` from the environment (Jenkins), or else from `.env`; stop if empty.
-5. Registry: if `kind-registry` is not running, start it, or create it (`registry:3.1.4`, `localhost:5001`,
-   restarts with Docker).
-6. Cluster: if `bookyourslot` does not exist, remember your kubectl default, `kind create cluster`, restore the default.
+4. Get the secret values (`DB_PASSWORD`, `JWT_SECRET`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`,
+   `ADMIN_PASSWORD`) from the environment (Jenkins), or else from `.env`; stop if any is empty.
+5. Registry: if `kind-registry` is not running, start it, or create it (`registry:3.1.4`, `localhost:5001`).
+6. Cluster: if `bookyourslot` does not exist, remember your kubectl default, `kind create cluster`, restore the
+   default. Turn off kind's automatic restart of the node and start it if it is stopped, wait until it is ready, and
+   check that the fixed app port (9081) exists.
 7. Inside the node, write the note that `localhost:5001` means `kind-registry:5000`; attach the registry to the
    `kind` network; store the standard "local registry" ConfigMap.
 8. Create the namespace and the Secret, or update them if they exist (`--dry-run=client -o yaml | kubectl apply`).
@@ -303,8 +313,11 @@ Every step checks first and only creates what is missing; every kubectl call nam
 
 ### Will a real CI/CD pipeline run these scripts?
 
-Not the local ones: a cloud pipeline pushes to a real registry, takes secrets from a vault and has approvals. What
-local runs and pipelines share is the Maven build and tests, the Dockerfile, the Helm chart and the values files.
+Not `local-env-up.sh`/`local-env-down.sh`: in the cloud, environments are created once (Terraform or a platform
+team), images go to a real registry, secrets come from a vault and deploys have approvals. `e2e-env.sh` does carry
+over: a CI runner with Docker creates the throwaway cluster the same way (see "Where will this run in the cloud?").
+What local runs and pipelines share is the Maven build and tests, the Dockerfile, the Helm chart and the values
+files.
 
 ---
 
@@ -333,6 +346,13 @@ by the build, end-to-end and smoke-test stages, so those settings exist once. Fo
 `kind` Docker network (`MAVEN_NETWORK`), to reach the throwaway cluster, and is capped at 1 GB (`MAVEN_MEMORY`).
 (The Docker Pipeline plugin is the Jenkins-native alternative, but it needs a new plugin and does not fit the
 smoke-test stage.)
+
+**Question:** "Why does it need the `kind` network?" The throwaway cluster publishes no port on the Mac, so a
+container on the same Docker network reaches it directly at `http://bys-e2e-<build>-control-plane:30081`.
+Alternatives not taken: a second fixed port would mean recreating the local cluster and allow one run at a time;
+`kubectl port-forward` is meant for debugging and can drop during a long run; running the tests as a pod in the
+cluster needs a test image or Job to maintain. In the cloud this goes away: the CI runner reaches the cluster over
+its own network.
 
 ### Why does Jenkins need a container to run Maven at all?
 
@@ -375,6 +395,14 @@ application pipelines in companies.
 
 No. Jenkins pipelines are Jenkinsfiles (Jenkins' pipeline language, based on Groovy). GitHub Actions' `ci.yml` was
 removed when Jenkins took over.
+
+### Why was Jenkins upgraded?
+
+*2026-12-22.* Jenkins 2.452.3 was about two and a half years old and no longer got security fixes (only the current
+long-term-support line does), and its 92 plugins could no longer be updated. It runs code and holds the secrets, so
+it was upgraded to the current LTS (2.580.3, with a Java 21 patch update), after a backup of `~/.jenkins` and the old
+program; then the plugins were updated and both pipelines run once. Jobs, credentials, settings and the repository
+did not change.
 
 ### Jenkins asks for a username and password.
 
@@ -434,6 +462,49 @@ have updates. Not added: the CI platform may change; Renovate works on GitHub, G
 
 ## End-to-end tests
 
+### Why do we need end-to-end tests at all? Are they regression tests?
+
+The unit and integration tests check the code inside a test program. Only the e2e tests start the real app (the
+real jar and image, configuration from environment variables, Flyway, the network) and use it like a customer and an
+admin, over HTTP. When the suite was created (2026-12-17) it found problems the other tests had missed: a confusing
+error for a missing database setting, and Docker quietly running MySQL 26.10 instead of the tested 8.4. Yes, they
+are regression tests, for the running app ("regression" says why a test runs, "end-to-end" how much it covers). They
+live in git (`src/test/java/.../e2e`), so they cannot get lost like one-off scripts, and the pipeline runs them on
+every build.
+
+### What is a throwaway environment, and is it standard?
+
+For each run: create a fresh environment (a kind cluster with an empty MySQL and Mailpit), put the new version in,
+run the tests, and delete the whole thing with all its data, passed or failed. The next run starts empty again.
+Like trying a recipe in a temporary test kitchen instead of the restaurant's open kitchen. It is standard: review
+apps per pull request (GitLab, Heroku, Argo CD), kind inside CI (used by Kubernetes itself and Helm's chart
+testing), or a namespace per run in a shared non-prod cluster. Its limits: outside services must be faked (Mailpit
+for Mailjet), every run starts with an empty database, and shared environments are still needed for manual testing.
+The real connections are checked by the smoke tests after each deploy.
+
+### Should the e2e step be in the same pipeline as the deploy to dev?
+
+Yes, but **before** dev, not on it: build → image → e2e on temporary infrastructure → deploy to dev → smoke. A broken
+build then stops before dev, and dev only gets passing builds. One pipeline with stages fits now; in the cloud the
+usual split is CI per pull request (build, tests, image, e2e, never deploys) and CD after a merge (promote the same
+tested image through dev, UAT and prod with smoke tests after each).
+
+### Why a throwaway cluster and not a namespace per run?
+
+*2026-12-28.* A namespace per run next to the local app, in the existing cluster, was considered and first chosen:
+lighter and faster on one Mac (no second Kubernetes), and what teams in the cloud often do. The trade-off: it shares
+the node and cluster-wide settings with the local app, and a runaway run could take its CPU and memory. **Decision:**
+the throwaway cluster, "I want to keep the e2e setup different than dev": full isolation, nothing shared with the
+local cluster, at the cost of about 0.7 GB more memory and a minute to create the cluster.
+
+### Why not stop the local cluster during a run to save memory?
+
+Asked when Docker's memory was short. Deleting it means recreating cluster, registry and Secret on every run
+(minutes, and more places to fail), leaves the local app down for the whole run (even when e2e fails, the opposite of
+the gate's purpose), and would not carry over to the cloud. Pausing the container instead is a workaround kind does not
+officially support. So Docker Desktop got more memory (6 GB, the most this Mac can give) and the e2e pods got small
+limits.
+
 ### Why do the end-to-end tests run in a throwaway cluster and not against the local cluster?
 
 Against the local cluster they tested a version that was already deployed, and every run left test users,
@@ -474,11 +545,19 @@ matter. The smoke tests (`SmokeE2E`, `-Dgroups=smoke`) check a deployment: healt
 the movie and seat-map reads in the environment that was just deployed, with its own settings, secrets and data.
 They create nothing, so the same tests can later check UAT and prod.
 
+**Question:** "Why smoke tests at all, when we have unit, integration and e2e tests? Is it standard?" The other tests
+check the image in a test environment; only the smoke tests check the environment that was just deployed: its
+secrets (login works), its admin, its database and network. Without them the pipeline could say "green" while dev is
+broken. A short check after each deploy is standard (deployment verification), and essential in prod, where the full
+suite cannot run because it writes data. It stays small: one class, five tests, a few seconds. Kept (decided).
+
 ### Why does the throwaway cluster use Mailpit and not Mailjet?
 
 So tests never send real emails or use the Mailjet quota. Mailpit accepts every email and delivers none. It has no
 login and no encryption, so `values-e2e.yaml` sets `MAIL_SMTP_AUTH` and `MAIL_SMTP_STARTTLS` to `false`; everywhere
-else they stay `true`.
+else they stay `true`. (That is what "make the mail security configurable" meant: before, login and encryption were
+always on in `application.yml`; now they are settings that default to on, and only the throwaway cluster turns them
+off.)
 
 ### How much memory does it need?
 
