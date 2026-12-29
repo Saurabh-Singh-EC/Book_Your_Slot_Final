@@ -520,8 +520,8 @@ and dev, UAT and prod only get a short smoke test after each deploy.
 local one, no port on the Mac), the image loaded straight into its node, random secrets, MySQL and Mailpit
 (`deploy/e2e/`), and the app from the same chart with `values-e2e.yaml`, which creates the tests' admin at startup.
 Then the full suite runs from the build container on the `kind` network. Afterwards, also when the tests fail or
-the build is aborted, Jenkins keeps the test report and `e2e-logs.txt` (pods and logs of the app, MySQL and Mailpit)
-and deletes the cluster. A cluster left by a killed run is deleted at the start of the next one.
+the build is aborted, Jenkins keeps the test report and `e2e-logs.txt` (the pods, the logs of the app, MySQL and
+Mailpit, and for a container that restarted, why and its log before the restart) and deletes the cluster. A cluster left by a killed run is deleted at the start of the next one.
 
 ### Where does the tests' admin come from?
 

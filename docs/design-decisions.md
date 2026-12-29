@@ -563,7 +563,10 @@ does not expire.
 **Status:** done 2026-12-29, in three steps: `974aa13` sends and confirms the links; `04a14f5` refuses login until
 verified (the integration tests mark their users verified in the database, the e2e users confirm through the
 throwaway cluster's Mailpit, see the [CI/CD FAQ](cicd-faq.md#how-do-the-end-to-end-tests-log-in-when-a-new-user-must-confirm-their-email-first));
-then the docs (README "First steps", FAQ). Still open: the admin endpoint (postponed), deleting never-verified
+then the docs (README "First steps", FAQ). Jenkins build #7 green (323 tests, e2e 60 with 1 skipped, smoke 5 with 1
+skipped) and deployed to the local cluster, where V6 marked both existing accounts verified. (Build #6 failed in the
+e2e stage: the app container restarted during the tests for a reason the logs did not record, so `e2e-env.sh logs`
+now also saves why a container restarted and its log before the restart.) Still open: the admin endpoint (postponed), deleting never-verified
 accounts, and the front end's `/verify-email` page.
 
 ### Edit profile now; email change later

@@ -2,7 +2,8 @@
 # Throwaway environment for one end-to-end test run, separate from the local cluster:
 #   e2e-env.sh up <name> <image>   creates kind cluster <name> with its own MySQL, Mailpit and the app (<image>,
 #                                  built on this machine), checks the tests' admin and prints the app's URL
-#   e2e-env.sh logs <name>         prints the pods and the logs of the app, MySQL and Mailpit (for a failed run)
+#   e2e-env.sh logs <name>         prints the pods, why a container restarted, and the logs of the app, MySQL and
+#                                  Mailpit (for a failed run)
 #   e2e-env.sh down <name>         deletes the cluster and everything in it
 # <name> must start with bys-e2e-, so this script can never touch the local cluster. The app is reached at
 # http://<name>-control-plane:30081 and Mailpit's API at http://<name>-control-plane:30825 from containers on the
@@ -80,9 +81,18 @@ up() {
 logs() {
   kind get clusters | grep -qx "$NAME" || fail "No cluster $NAME."
   kubectl -n "$NAMESPACE" get pods -o wide || true
+  # A restarted container's reason (e.g. OOMKilled, a failed liveness probe) is only in its Last State and events.
+  echo "===== pod details ====="
+  kubectl -n "$NAMESPACE" describe pods || true
   for deployment in bookyourslot mysql mailpit; do
     echo "===== $deployment ====="
     kubectl -n "$NAMESPACE" logs "deployment/$deployment" --all-containers --tail=-1 || true
+    local previous
+    if previous=$(kubectl -n "$NAMESPACE" logs "deployment/$deployment" --all-containers --previous --tail=-1 \
+        2>/dev/null); then
+      echo "===== $deployment, the container before the restart ====="
+      printf '%s\n' "$previous"
+    fi
   done
 }
 
