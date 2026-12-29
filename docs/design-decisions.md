@@ -380,3 +380,239 @@ skip the count for a huge "load more" list.
   methods.
 - Possible later, when a front end needs them: a `Location` header on 201 responses, `expires_in` in the login
   response.
+
+---
+
+## Accounts, security and email
+
+### First fixes to the inherited login code
+
+*2026-12-15/16, `57cbeb1`, `fd4f4b4`*
+
+The first review of the app found, among others: the JWT secret was a fixed string anyone could read in the code
+(a typo, `&{jwt.secret}` instead of `${jwt.secret}`), anyone could cancel anyone's booking, expired reset links still
+worked, the public reset route did not match, and every error was a 500. Fixed one by one, each reviewed. The JWT
+secret now comes from the environment; locally from `.env`.
+
+**Question:** "Why do we need `.env.example`?" `.env` holds real secrets and is not in git, so a fresh clone would
+not know what to create. `.env.example` lists the names with empty values and how to generate each, so it is safe to
+commit, and a new setting shows up in the history.
+
+A password change signs out every existing session: tokens carry a version that the password change increases.
+
+### A refresh-token endpoint
+
+*2026-12-16, `941a2ab`*
+
+The login returned a refresh token that nothing accepted. `POST /api/v1/auth/refresh-token` now gives a new access
+token for a valid refresh token (marked `token_use: refresh`, refused after a password change). Real renewal
+(rotation) and a real logout need refresh tokens stored on the server: that is the deferred logout work below.
+
+### Let Spring Security wire the login itself
+
+*2026-12-17, `0e7ba75`*
+
+**Question:** "Why did we remove the DAO provider and user details from the security config?" With exactly one user
+lookup bean and one password encoder, Spring Security builds the same `DaoAuthenticationProvider` by itself; ours was
+an identical hand-made copy, Spring warned about it, and the way it was built is removed in Spring Security 7. The
+user lookup and the BCrypt encoder are still used; only the wiring went away.
+
+**Question:** "JWT handling can be done as we do now; is the industry standard always Spring Security's?" Our own
+JWT filter works and is common. Spring's OAuth2 resource-server module pays off with a central login system
+(Keycloak, Azure AD). Skipped for now.
+
+### The role is a column of the user, its permissions in code
+
+*2026-12-27, `2fbdbf8`, `8c19958`*
+
+The role used to live in separate tables with the permissions as data. It became one column of the user, with each
+role's permissions defined in code, and the `Role` enum stays free of Spring Security. Changing it was a destructive
+migration, which led to the expand/contract rule (see "Code and process").
+
+### Password rules
+
+*2026-12-25, `b83bc05`; 2026-12-27, `5389430`, `8a9bb7f`, `c4c41e0`*
+
+- **12 to 72 characters** (chosen over 8). Length is what makes a password hard to guess, so there are no rules about
+  symbols or digits (NIST SP 800-63B, OWASP); 72 is BCrypt's limit.
+- **No spaces** ("only numbers, characters and special characters, not spaces") and **only English letters**, no
+  accents ("plain English letters only"): printable ASCII without the space.
+- The rules apply to new passwords only (register, change, reset), so older passwords still log in.
+- Registration refuses fields longer than their columns, blank names and addresses, and a taken email (also when
+  two registrations race: the unique key decides).
+- Passwords never reach the logs: validation logs only which field failed, and records holding a password or token
+  override `toString()`.
+
+### Password reset: hashed keys, then a real email
+
+*2026-12-25, `b83bc05`; 2026-12-26, `de0083b`, `9d0493c`*
+
+- Only a **hash** of the reset key is stored, like a password; checking a link reveals nothing about the account.
+- The link is **emailed** instead of logged. `RESET_LINK_URL` points to the API's check for now and to the front
+  end's page once it exists.
+
+**Question:** "Why do we need an async job, and why a mail host and port?" The email is sent in the background,
+after the database change commits: the answer is equally fast for registered and unknown addresses (otherwise the
+timing reveals which emails have accounts), a slow mail server does not hold the request, and an email never points
+to a link that was rolled back. Host and port tell the app where the mail server is, like `DB_URL` for the database;
+they differ per environment, so switching providers needs no code change.
+
+**Question:** "Is the recipient hard-coded? From and To are the same address." No: To is the account's stored
+address, From is the `MAIL_FROM` setting. They matched only because the test account used the same Gmail. The review
+also kept the recipient and the link out of error logs, and the email event's `toString()` free of the link.
+(Checking `MAIL_FROM` at startup and limiting reset emails per account were found too, and left for later.)
+
+### Real email with Mailjet locally, Mailpit only in tests
+
+*2026-12-25/26*
+
+**Question:** "Can we not integrate a real mail service instead of Mailpit?" **Decision:** "for automated tests I want
+the throwaway Mailpit, but for the local cluster the real server, Mailjet." The local environment stays as close to
+dev, UAT and prod as possible ("when we say locally, I want to keep it as similar to the dev environment"), so it
+sends real email; fakes are only inside automated tests (and, since 2026-12-28, in the throwaway e2e cluster). Mailjet
+was chosen as the provider: free tier, SMTP, a verified single sender address to start; a domain of your own with
+its DNS records later, so mail does not land in spam (the first emails did).
+
+**Questions:** "How are the key and secret made available to Kubernetes? Why in `.env`? Why entries in docker
+compose?" The Mailjet login is a Jenkins credential that `local-env-up.sh` puts into the cluster's Secret, like the
+database password; `.env` holds the same values for running things by hand. Compose has them so the app can run
+without Kubernetes; kept on purpose ("maybe in future I want to run the app locally without Kubernetes"). Secrets are
+never in git, logs or chat. In the cloud they come from a vault (Azure Key Vault, AWS Secrets Manager), and the app
+does not change.
+
+### The first admin
+
+*2026-12-16, `923fef5`; 2026-12-28, `1740af8`*
+
+First: `ADMIN_EMAIL` made an already registered account an admin at startup (chosen over a documented SQL command).
+That needed "register, then restart" everywhere, in three places, and left a gap: whoever registered that address
+first became admin. **Since 2026-12-28 the app creates the account itself** from `ADMIN_EMAIL` and `ADMIN_PASSWORD`
+(a Secret), before it reports itself ready.
+
+**Question:** "But the password can be changed normally, when logged in or forgotten?" Yes, like any user.
+`ADMIN_PASSWORD` is only the first password: it is used only when the account does not exist, so a restart never
+undoes a change or reset. An invalid value stops the app at startup. (Pattern: Keycloak, Grafana, Jenkins.)
+
+### Edit profile now; email change later
+
+*2026-12-27, `4d97857`*
+
+`PUT /api/v1/users/me` changes first name, last name and address. Changing the email waits for email verification,
+so a new address is confirmed before it is used.
+
+---
+
+## Code and process
+
+### One change at a time, reviewed
+
+*From 2026-12-15*
+
+"Let's fix the issues one by one: you make the change, I review and approve. Make sure you don't introduce any
+regression." Every change is explained, tested, shown, and committed only after approval; then pushed when asked.
+Commits go straight to `main` (asked "what do you mean by committing to a new branch?": a branch allows review
+before merging, but for a project developed alone `main` was chosen).
+
+### Tests with every step, on a real MySQL
+
+*2026-12-15*
+
+Tests are added with each step, not at the end, and `./mvnw test` is the regression check. Unit tests (JUnit,
+Mockito) for the rules; integration tests start the whole app against a **real MySQL in Docker (Testcontainers)**,
+not H2, because H2 behaves differently on exactly what the app relies on: unique-key errors, locking and times.
+
+**Question:** "Why do we need spring-security-test?" Not needed: the integration tests log in for real and use real
+tokens. Each test creates its own data with unique names, so tests do not interfere.
+
+### Standard approaches, no workarounds
+
+*2026-12-17*
+
+**Question:** "Why do we need a required-settings check? A production-grade app doesn't have this." Right: the custom
+`RequiredSettingsCheck` was removed. Missing settings are caught by standard means: Spring Boot's own startup report
+(`${DB_URL:}`), Helm's `required` and `values.schema.json` before anything is deployed, and the readiness probe,
+which stops a broken version from receiving traffic. **Rule:** "I want to follow the standard industry approach, so I
+don't want workarounds." The code was audited for other hand-made workarounds, and the rule applies to every change.
+
+### Comments only where the why is not obvious
+
+*2026-12-17*
+
+"I don't want a comment for every single line." Comments explain a non-obvious reason or a decision we discussed;
+no comments that repeat the code, and no unnecessary files or code.
+
+### Package by layer, base package `com.tdd.bookyourslot`
+
+*2026-12-16, `6edaec2`; 2026-12-27*
+
+**Question:** "Does the package structure follow industry standards?" Package-by-feature was offered; **decision:
+keep package-by-layer** (`controller`, `service`, `repository`, `model`, `dto`, `security`, …), fix only misplaced
+classes, and rename the base package to `com.tdd` ("I want to make it com.tdd"). Confirmed again on 2026-12-27: no
+grouping by feature; a round of renames and moves only.
+
+**Question:** "Why are there many DTO packages?" **Option A:** DTOs grouped by business area (`dto/user`,
+`dto/catalog`, `dto/booking`, `dto/notification`), so a request sits next to its response; not one flat package, not
+split into request/response.
+
+**Question:** "Is the use of records correct?" Yes: every DTO is an immutable record with a clear name. Records print
+all fields in `toString()`, so the ones holding passwords or tokens override it.
+
+### Formatting on save, no build check
+
+*2026-12-27, `04b7b40`, `b6cb0db`*
+
+**Questions:** "What is Spotless with palantir-java-format? Do we run a Maven command every time? Why does the build
+need to check?" **Decision:** "I don't want the build to check and fail because the format is a bit wrong, I only want
+formatting done on saving." The editor formats on save (palantir-java-format in IntelliJ, `.editorconfig`, 120
+columns); no Spotless, no build check, no one-time reformat: existing files get formatted as they are edited. (Asked
+again later how to format the old code at once: a one-time run with a `.git-blame-ignore-revs` entry is possible;
+not done.)
+
+### Destructive database changes go in steps (expand/contract)
+
+*2026-12-27*
+
+**Question:** "What do you mean by destructive migrations?" A migration that removes or changes something the running
+code still uses. With real traffic it is split into add the new, switch to the new, remove the old, so old and new
+versions both work during a deploy. Additive changes go in one step. The rule is in
+[deployment-notes.md](deployment-notes.md) (Flyway section), and every migration is checked against it.
+
+---
+
+## Deferred decisions
+
+Discussed, understood and postponed on purpose. Each has its reasoning above or here.
+
+**Real logout with server-side sessions (option B)**, *2026-12-27.* Today logout only means the browser forgets the
+token. Asked: "Normally, after logout the user needs the password again. Is that standard? Do these systems store
+session data? Then our app is not stateless." Yes, they store something, and that is the only way to log someone out
+for real. The app stays stateless where it matters: sessions live in MySQL, not in an app's memory, so any copy can
+answer any request. Plan: a `user_session` table; the access token stays a JWT with a session id, checked on each
+request; the refresh token becomes a random string (only its hash stored), rotated on each use, with reuse ending the
+session; `POST /auth/logout` (refresh token in the body, always 204) and `POST /users/me/logout-all`; a password
+change ends all sessions. Asked: "So will we not have JWT then?" We keep JWTs for the access token (signature,
+identity, standard header); only the refresh token stops being one, since the server looks it up anyway. Recommended
+choices: fixed 5-day session, 30-minute access token, no device list yet. In two steps (sessions and logout, then
+rotation). "I don't want to do this change now. I want to understand it first."
+
+**Email verification at registration.** The email goes out right after registration, in the background (as the
+reset email does), with a resend button (rate-limited) and a 24-hour single-use link. Leaning: log in and browse yes,
+book no, until verified. Asked: "If we do this, the e2e tests fail; what is the standard way to make them pass?" Most
+tests use accounts verified through a real admin feature ("verify this user", which support staff need anyway); one
+or two tests read the email from a test mail server; never a test-only endpoint that hands out keys (an anti-pattern
+and a workaround). The throwaway e2e cluster's Mailpit now makes reading the email possible without touching
+Mailjet.
+
+**Email change**, with verification of the new address. **Delete my account**, required by the Swiss data protection
+law (nDSG) before real users. **Limit reset emails per account** (e.g. one every 2 minutes) and **check `MAIL_FROM` at
+startup.**
+
+**Front end: Angular** (leaning), *2026-12-26/27.* Compared with React: Angular is a complete framework with one
+standard way, dependency injection and services, familiar coming from Spring; React has the biggest community and
+more freedom. Angular builds into static files served by an nginx container in the same cluster, built and deployed by
+Jenkins like the backend. Open: one address through an Ingress (recommended, matches UAT and prod) or two addresses
+with CORS; a `frontend/` folder in this repository or a separate one. Before it: the API documentation, and `PUT` in
+CORS (see "API conventions").
+
+**Also later:** several cinemas, payments and seat holds, the screen lock when scheduling (see "Domain and booking"),
+Spring's OAuth2 resource server with a central login system.
