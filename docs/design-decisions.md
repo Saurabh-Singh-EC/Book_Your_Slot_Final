@@ -479,6 +479,15 @@ address, From is the `MAIL_FROM` setting. They matched only because the test acc
 also kept the recipient and the link out of error logs, and the email event's `toString()` free of the link.
 (Checking `MAIL_FROM` at startup and limiting reset emails per account were found too, and left for later.)
 
+*2026-12-29:* **`MAIL_FROM` is checked at startup.** Asked: "what will change, and why is it needed now?" A wrong
+sender (a typo, a missing `@` or `>`) let the app start normally and pass readiness, and then every reset email
+failed in the background with only an ERROR line in the log: users simply never got their email. Now the mail
+library's own strict parser checks it when the app starts, and a wrong value stops it with a clear message, like an
+invalid time zone. In Kubernetes the new version then never becomes ready, the old one keeps serving and the
+pipeline goes red. Not urgent, but cheap, and the sender is set in several places (Jenkins, `.env`, the e2e script,
+the tests, later UAT and prod), and email verification will depend on it. (`@Email` validation was not used: it
+refuses the `BookYourSlot <no-reply@…>` form.)
+
 ### Real email with Mailjet locally, Mailpit only in tests
 
 *2026-12-25/26*
@@ -629,7 +638,7 @@ passwords can be guessed at the login without limit. For reset emails: at most o
 version on purpose; no endpoint yet.
 
 **Email change**, with verification of the new address. **Delete my account**, required by the Swiss data protection
-law (nDSG) before real users. **Check `MAIL_FROM` at startup.**
+law (nDSG) before real users.
 
 **Front end: Angular** (leaning), *2026-12-26/27.* Compared with React: Angular is a complete framework with one
 standard way, dependency injection and services, familiar coming from Spring; React has the biggest community and

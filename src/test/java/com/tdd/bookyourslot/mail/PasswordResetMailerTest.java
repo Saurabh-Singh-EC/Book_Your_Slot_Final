@@ -7,12 +7,16 @@ import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -51,6 +55,22 @@ class PasswordResetMailerTest {
                         .isEqualTo("Password reset email for user 42 could not be sent (MailSendException)"));
         assertThat(logs.list).filteredOn(event -> event.getLevel().isGreaterOrEqual(Level.INFO))
                 .allSatisfy(event -> assertThat(event.getFormattedMessage()).doesNotContain(EMAIL, "secret-key"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"no-reply@example.com", "BookYourSlot <no-reply@example.com>", "\"BookYourSlot E2E\" <no-reply@bookyourslot.test>"})
+    void aValidSenderIsAccepted(String from) {
+        assertThat(PasswordResetMailer.validSender(from)).isEqualTo(from);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "no-reply", "no-reply@", "BookYourSlot <no-reply@example.com", "BookYourSlot no-reply@example.com",
+            "a@b@example.com"})
+    void anInvalidSenderStopsTheStartup(String from) {
+        assertThatThrownBy(() -> new PasswordResetMailer(mailSender, from))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageStartingWith("MAIL_FROM is not a valid email address");
     }
 
     @Test

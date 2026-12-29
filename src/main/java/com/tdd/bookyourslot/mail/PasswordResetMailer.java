@@ -1,6 +1,8 @@
 package com.tdd.bookyourslot.mail;
 
 import com.tdd.bookyourslot.service.ResetPasswordService;
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
@@ -26,7 +28,24 @@ public class PasswordResetMailer {
 
     public PasswordResetMailer(JavaMailSender mailSender, @Value("${app.mail-from}") String from) {
         this.mailSender = mailSender;
-        this.from = from;
+        this.from = validSender(from);
+    }
+
+    /**
+     * Stops the app at startup on a wrong sender: otherwise it would start normally and every email would fail in
+     * the background. Parsed by the mail library itself, strictly, so it fails exactly where sending would.
+     */
+    static String validSender(String from) {
+        try {
+            if (from == null || from.isBlank()) {
+                throw new AddressException("empty");
+            }
+            new InternetAddress(from, true);
+            return from;
+        } catch (AddressException e) {
+            throw new IllegalStateException("MAIL_FROM is not a valid email address: '" + from
+                    + "'. Expected e.g. 'BookYourSlot <no-reply@example.com>' or 'no-reply@example.com'.", e);
+        }
     }
 
     @Async
