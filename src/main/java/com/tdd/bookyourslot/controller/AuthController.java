@@ -13,6 +13,7 @@ import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
 import com.tdd.bookyourslot.security.TokenProvider;
 import com.tdd.bookyourslot.security.AuthenticatedUser;
 import com.tdd.bookyourslot.service.EmailVerificationService;
+import com.tdd.bookyourslot.service.ResetPasswordService;
 import com.tdd.bookyourslot.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -32,13 +33,16 @@ public class AuthController {
     private final TokenProvider tokenProvider;
     private final UserService userService;
     private final EmailVerificationService emailVerificationService;
+    private final ResetPasswordService resetPasswordService;
     private final AuthenticationManager authenticationManager;
 
     public AuthController(TokenProvider tokenProvider, UserService userService,
-                          EmailVerificationService emailVerificationService, AuthenticationManager authenticationManager) {
+                          EmailVerificationService emailVerificationService, ResetPasswordService resetPasswordService,
+                          AuthenticationManager authenticationManager) {
         this.tokenProvider = tokenProvider;
         this.userService = userService;
         this.emailVerificationService = emailVerificationService;
+        this.resetPasswordService = resetPasswordService;
         this.authenticationManager = authenticationManager;
     }
 
@@ -86,7 +90,7 @@ public class AuthController {
     @PostMapping("/password-reset")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void requestPasswordReset(@RequestBody @Valid PasswordResetRequestDTO request) {
-        userService.findUserByEmail(request.email()).ifPresent(userService::generateResetPasswordLink);
+        userService.findUserByEmail(request.email()).ifPresent(resetPasswordService::sendLink);
     }
 
     @GetMapping("/password-reset/{key}")

@@ -52,7 +52,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
     private static final int USERS = 20;
     private static final String ALREADY_BOOKED = "already booked";
-    private static final String BUSY = "The booking is being processed by another user. Please try again.";
+    private static final String BUSY = "Someone else is changing the same data right now. Please try again.";
     private static final Duration NOT_BLOCKED = Duration.ofSeconds(3);
 
     /** Users are expensive to create (password hashing), so the race users are shared by all tests. */

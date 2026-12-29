@@ -67,7 +67,7 @@ public class AccountMailer {
     @Async
     @TransactionalEventListener
     public void send(EmailVerificationRequested request) {
-        send(request.userId(), request.email(), "Email verification", VERIFICATION_SUBJECT, """
+        send(request.userId(), request.email(), "Verification", VERIFICATION_SUBJECT, """
                 Welcome to BookYourSlot!
 
                 To confirm that this is your email address, open this link within %d hours:

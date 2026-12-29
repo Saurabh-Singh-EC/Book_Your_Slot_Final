@@ -6,7 +6,6 @@ import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
 import com.tdd.bookyourslot.dto.user.UpdateProfileRequestDTO;
 import com.tdd.bookyourslot.dto.user.UserResponseDTO;
 import com.tdd.bookyourslot.exception.ApiException;
-import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
 import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.UserRepository;
@@ -18,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -43,7 +41,6 @@ class UserServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private ResetPasswordService resetPasswordService;
     @Mock private EmailVerificationService emailVerificationService;
-    @Mock private ApplicationEventPublisher events;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4); // low cost keeps tests fast
     private UserService service;
@@ -51,18 +48,8 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserService(userRepository, passwordEncoder, resetPasswordService, emailVerificationService, events);
+        service = new UserService(userRepository, passwordEncoder, resetPasswordService, emailVerificationService);
         user = new User("Alice", "T", EMAIL, passwordEncoder.encode("OldPass1!"), "address");
-    }
-
-    @Test
-    void aResetLinkIsHandedToTheMailerNotLogged() {
-        User user = new User("Alice", "T", EMAIL, "hash", "address");
-        when(resetPasswordService.createResetLink(EMAIL)).thenReturn("https://app.example/reset?key=abc");
-
-        service.generateResetPasswordLink(user);
-
-        verify(events).publishEvent(new PasswordResetRequested(user.getId(), EMAIL, "https://app.example/reset?key=abc"));
     }
 
     @Test

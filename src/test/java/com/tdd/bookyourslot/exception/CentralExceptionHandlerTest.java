@@ -53,7 +53,7 @@ class CentralExceptionHandlerTest {
                 .allSatisfy(exception -> {
                     ProblemDetail response = handler.handleLockTimeout(exception);
                     assertThat(response.getStatus()).isEqualTo(409);
-                    assertThat(response.getDetail()).isEqualTo("The booking is being processed by another user. Please try again.");
+                    assertThat(response.getDetail()).isEqualTo("Someone else is changing the same data right now. Please try again.");
                 });
     }
 

@@ -6,13 +6,9 @@ import com.tdd.bookyourslot.dto.user.UserResponseDTO;
 import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
 import com.tdd.bookyourslot.dto.user.UpdateProfileRequestDTO;
 import com.tdd.bookyourslot.exception.ApiException;
-import com.tdd.bookyourslot.mail.AccountMailer;
-import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
 import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.UserRepository;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 @Service
-@Slf4j
 public class UserService {
 
     private static final String PASSWORD_RESET_LINK_EXPIRED_MESSAGE = "Password reset link is expired. Please reset your password again.";
@@ -37,18 +32,15 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final ResetPasswordService resetPasswordService;
     private final EmailVerificationService emailVerificationService;
-    private final ApplicationEventPublisher events;
 
     public UserService(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
                            ResetPasswordService resetPasswordService,
-                           EmailVerificationService emailVerificationService,
-                           ApplicationEventPublisher events) {
+                           EmailVerificationService emailVerificationService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.resetPasswordService = resetPasswordService;
         this.emailVerificationService = emailVerificationService;
-        this.events = events;
     }
 
     /** The new account gets an email with a verification link. */
@@ -99,14 +91,6 @@ public class UserService {
 
     public Optional<User> findUserByEmail(String email) {
         return userRepository.findByEmail(email);
-    }
-
-    /** The link is emailed by {@link AccountMailer} once this transaction commits; it is never logged. */
-    @Transactional
-    public void generateResetPasswordLink(User userInfo) {
-        String link = resetPasswordService.createResetLink(userInfo.getEmail());
-        events.publishEvent(new PasswordResetRequested(userInfo.getId(), userInfo.getEmail(), link));
-        log.info("Password reset link created for user {}", userInfo.getId());
     }
 
     /** Only says whether the link can still be used: whoever holds a link learns nothing about the account. */

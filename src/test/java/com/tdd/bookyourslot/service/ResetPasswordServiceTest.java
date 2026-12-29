@@ -1,6 +1,8 @@
 package com.tdd.bookyourslot.service;
 
+import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
+import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.ResetPasswordRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,10 +11,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,18 +33,23 @@ class ResetPasswordServiceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2030, 1, 1, 12, 0);
 
     @Mock private ResetPasswordRepository repository;
+    @Mock private ApplicationEventPublisher events;
     private ResetPasswordService service;
+    private User user;
 
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE);
-        service = new ResetPasswordService(repository, clock, "https://app.example/reset?key={key}");
+        service = new ResetPasswordService(repository, events, clock, "https://app.example/reset?key={key}");
+        user = new User("Alice", "T", EMAIL, "hash", "address");
+        user.setId(7L);
     }
 
     @Test
-    void createReplacesThePreviousLinkAndExpiresIn30Minutes() {
-        String url = service.createResetLink(EMAIL);
+    void aNewLinkReplacesThePreviousOneExpiresIn30MinutesAndGoesToTheMailer() {
+        service.sendLink(user);
 
+        String url = publishedLinks().getFirst();
         InOrder inOrder = inOrder(repository);
         inOrder.verify(repository).deleteByEmail(EMAIL);
         ArgumentCaptor<ResetPassword> saved = ArgumentCaptor.forClass(ResetPassword.class);
@@ -58,7 +67,10 @@ class ResetPasswordServiceTest {
 
     @Test
     void eachLinkGetsADifferentKey() {
-        assertThat(service.createResetLink(EMAIL)).isNotEqualTo(service.createResetLink(EMAIL));
+        service.sendLink(user);
+        service.sendLink(user);
+
+        assertThat(publishedLinks()).doesNotHaveDuplicates().hasSize(2);
     }
 
     @Test
@@ -94,6 +106,17 @@ class ResetPasswordServiceTest {
         when(repository.findByKeyHash(anyString())).thenReturn(Optional.empty());
 
         assertThat(service.isLinkExpired(KEY)).isTrue();
+    }
+
+    /** The links handed to the mailer (the email is sent once the link is committed); they are never logged. */
+    private List<String> publishedLinks() {
+        ArgumentCaptor<PasswordResetRequested> published = ArgumentCaptor.forClass(PasswordResetRequested.class);
+        verify(events, atLeastOnce()).publishEvent(published.capture());
+        assertThat(published.getAllValues()).allSatisfy(event -> {
+            assertThat(event.userId()).isEqualTo(7L);
+            assertThat(event.email()).isEqualTo(EMAIL);
+        });
+        return published.getAllValues().stream().map(PasswordResetRequested::link).toList();
     }
 
     private void givenLinkExpiringAt(LocalDateTime expiresAt) {

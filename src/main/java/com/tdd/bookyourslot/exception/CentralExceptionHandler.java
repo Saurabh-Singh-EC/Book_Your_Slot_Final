@@ -41,7 +41,7 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler {
 
     static final String GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
     static final String BAD_CREDENTIALS_MESSAGE = "Incorrect email or password.";
-    static final String CONCURRENT_CHANGE_MESSAGE = "The booking is being processed by another user. Please try again.";
+    static final String CONCURRENT_CHANGE_MESSAGE = "Someone else is changing the same data right now. Please try again.";
     static final String DATA_CONFLICT_MESSAGE = "This conflicts with existing data. Please check your input and try again.";
     static final String ACCESS_DENIED_MESSAGE = "You don't have enough permission.";
     static final String EMAIL_NOT_VERIFIED_MESSAGE =

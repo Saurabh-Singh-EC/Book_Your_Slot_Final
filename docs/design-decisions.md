@@ -234,6 +234,7 @@ default, REPEATABLE READ. There, a delete that finds nothing still locks the gap
 be. Registering (since email verification) and asking for a password reset both "delete the old link, insert the
 new one", so people doing it at the same moment locked each other's inserts out: a deadlock. Of 10 people
 registering at once, only 1 to 4 got their account, the others 409 "The booking is being processed by another user."
+(that message is generic now: "Someone else is changing the same data right now. Please try again.")
 Of 10 reset requests at once, up to 8 got 409 and no email. (Found by a test sending them at the same moment; under
 READ COMMITTED, 50 of 50 registrations worked.)
 
@@ -603,7 +604,8 @@ does not expire.
 - The link points to the front end's page (`VERIFICATION_LINK_URL`), which sends the key to
   `POST /auth/email-verification/confirm`. Not a GET that verifies: email scanners and link previews open links by
   themselves, and a GET must not change data.
-- Accounts that existed before count as verified (the migration sets them); the admin the app creates from
+- Accounts that existed before count as verified (the migration sets them; with the database's time, UTC, while the
+  app writes the cinema's time: only whether it is set is used, and a migration that ran is never edited, so it stays); the admin the app creates from
   `ADMIN_EMAIL` is verified without an email (the operator chose the address); a completed password reset also
   verifies, as the reset link proved the inbox.
 - An admin endpoint "verify this user" (for someone whose email never arrives) was recommended and is **postponed**:
