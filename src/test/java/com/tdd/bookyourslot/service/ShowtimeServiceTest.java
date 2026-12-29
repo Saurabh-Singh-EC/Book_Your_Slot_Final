@@ -112,7 +112,7 @@ class ShowtimeServiceTest {
 
     private void givenMovieAndScreen() {
         when(movieService.getMovie(1L)).thenReturn(movie);
-        when(screenService.getScreen(2L)).thenReturn(screen);
+        when(screenService.lockScreen(2L)).thenReturn(screen);
     }
 
     private static CreateShowtimeRequestDTO request(LocalDateTime start) {

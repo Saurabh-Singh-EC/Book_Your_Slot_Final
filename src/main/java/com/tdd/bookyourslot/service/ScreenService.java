@@ -46,9 +46,10 @@ public class ScreenService {
         return ScreenResponseDTO.of(screen, request.rows(), request.seatsPerRow());
     }
 
-    @Transactional(readOnly = true)
-    public Screen getScreen(Long screenId) {
-        return screenRepository.findById(screenId)
+    /** The screen, locked until the caller's transaction ends (see {@link ScreenRepository#findByIdForUpdate}). */
+    @Transactional
+    public Screen lockScreen(Long screenId) {
+        return screenRepository.findByIdForUpdate(screenId)
                 .orElseThrow(() -> ApiException.notFound(SCREEN_NOT_FOUND_MESSAGE));
     }
 

@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -46,14 +47,16 @@ public class ShowtimeService {
      * Schedules a movie on a screen. Rules: the movie exists and is active, the screen exists,
      * the start time is in the future, and the screen is free for the whole duration of the movie.
      * Also creates the showtime's seats (one {@code show_seat} row per seat of the screen), which bookings lock.
+     * Concurrent schedulings on one screen wait for each other on the screen's lock; READ COMMITTED lets the
+     * overlap check see a show that was saved while waiting.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ScheduledShowtimeResponseDTO scheduleShowtime(CreateShowtimeRequestDTO request) {
         Movie movie = movieService.getMovie(request.movieId());
         if (!movie.isActive()) {
             throw ApiException.badRequest("Cannot schedule '" + movie.getTitle() + "' because the movie is not active.");
         }
-        Screen screen = screenService.getScreen(request.screenId());
+        Screen screen = screenService.lockScreen(request.screenId());
 
         LocalDateTime start = request.startTime();
         if (!start.isAfter(LocalDateTime.now(clock))) {

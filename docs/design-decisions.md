@@ -207,10 +207,26 @@ setting is not repeated in the chart or compose.
 needs a migration and conversions everywhere. For one cinema, local times plus the cinema's zone is the standard,
 simpler model. With several cinemas in different zones, the zone moves onto each cinema.
 
+### Scheduling locks the screen
+
+*2026-12-29*
+
+**Question:** "What will change, and why is it suddenly a problem?" It was not new: scheduling checks "is the screen
+free?" and then saves the show, so two requests at the same moment could both pass the check and both be saved. Then
+two shows run on one screen, and each sells seat A1, so two people hold a ticket for the same chair. It needs no two
+admins: a double-click or a retried request is enough, and in prod the requests can land on different copies of the
+app. Locking the screen while scheduling was planned on 2026-12-15 for when admin endpoints came, and was not built;
+the docs review found it. A database constraint cannot express "time ranges must not overlap", so a lock is needed.
+
+**Decision:** scheduling takes an exclusive lock on the screen row before the overlap check (READ COMMITTED, the same
+5-second limit), so schedulings on one screen run one at a time and the second sees the first's show: 409. Other
+screens are not affected, and bookings never lock a screen. A test fires 10 overlapping requests at once: exactly
+one show is saved (without the lock, 8 to 10 were), and a triple submit creates the show once (without the lock,
+three times). Not used: SERIALIZABLE (more deadlocks), a `version` column (optimistic locking, see above), Java
+`synchronized` (does not work across copies of the app).
+
 ### Open points
 
-- **Two admins scheduling overlapping shows on one screen at the same moment** could both pass: the overlap check
-  is "check, then insert". The planned fix is to lock the screen row while scheduling; it is not built yet.
 - **Seat holds while paying** (a HELD status with an expiry) come with payments, on top of the same seat locks.
 
 ---
@@ -622,5 +638,5 @@ Jenkins like the backend. Open: one address through an Ingress (recommended, mat
 with CORS; a `frontend/` folder in this repository or a separate one. Before it: the API documentation, and `PUT` in
 CORS (see "API conventions").
 
-**Also later:** several cinemas, payments and seat holds, the screen lock when scheduling (see "Domain and booking"),
+**Also later:** several cinemas, payments and seat holds,
 Spring's OAuth2 resource server with a central login system.
