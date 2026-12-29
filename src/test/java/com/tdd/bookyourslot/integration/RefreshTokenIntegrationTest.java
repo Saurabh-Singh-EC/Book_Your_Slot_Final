@@ -23,7 +23,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
     @Test
     void refreshTokenGivesAWorkingAccessTokenWithoutAnAccessToken() throws Exception {
         String email = uniqueEmail();
-        register(email).assertStatus(201);
+        registerVerified(email);
         String refreshToken = login(email, PASSWORD).assertStatus(200).json().at("/refresh_token").asString();
 
         ApiResponse refreshed = refresh(refreshToken).assertStatus(200);
@@ -38,7 +38,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
     @Test
     void newAccessTokenCarriesTheUsersCurrentRole() throws Exception {
         String email = uniqueEmail();
-        register(email).assertStatus(201);
+        registerVerified(email);
         String refreshToken = login(email, PASSWORD).assertStatus(200).json().at("/refresh_token").asString();
         makeAdmin(email);
 
@@ -50,7 +50,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
     @Test
     void accessTokenCannotBeExchangedAndRefreshTokenCannotBeUsedAsAnAccessToken() throws Exception {
         String email = uniqueEmail();
-        register(email).assertStatus(201);
+        registerVerified(email);
         ApiResponse login = login(email, PASSWORD).assertStatus(200);
         String accessToken = login.json().at("/access_token").asString();
         String refreshToken = login.json().at("/refresh_token").asString();
@@ -62,7 +62,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
     @Test
     void refreshTokenStopsWorkingAfterAPasswordChange() throws Exception {
         String email = uniqueEmail();
-        register(email).assertStatus(201);
+        registerVerified(email);
         ApiResponse login = login(email, PASSWORD).assertStatus(200);
         String refreshToken = login.json().at("/refresh_token").asString();
 

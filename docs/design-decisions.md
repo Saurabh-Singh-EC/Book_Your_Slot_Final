@@ -525,13 +525,24 @@ undoes a change or reset. An invalid value stops the app at startup. (Pattern: K
 
 **Questions:** "What needs to be done for email verification?" and "So this happens only during registration?" Once
 per address: the link is emailed right after registration; the user can ask for a new one (lost, in spam, expired);
-an admin can verify by hand; and the planned email change verifies the new address. Never again at login, and it
+and the planned email change verifies the new address. Never again at login, and it
 does not expire.
 
 **Decisions:**
 - **No login at all until the email is verified** ("I don't want to let the user login at all until the email is
   verified"), instead of the recommended "log in and browse, no booking". Login with the right password but an
-  unverified email answers 403 with a hint; only someone who knows the password learns that.
+  unverified email answers 403 with a hint; only someone who knows the password learns that. A wrong password
+  answers 400 "Incorrect email or password." as for any account. Built the standard Spring way: the account is
+  "disabled" (`UserDetails.isEnabled()`) until verified.
+- Asked: "Why did you change the security configuration?" Spring's login checker (which Spring used to build
+  unseen from the `UserDetailsService` and `PasswordEncoder`) loads the account, checks its status, and only then
+  the password. With only `isEnabled()` changed, any wrong password for an unverified email would answer 403
+  instead of 400, telling a stranger the email has an account. So `SecurityConfiguration` now defines that checker
+  itself, identical except that the status check runs after the password (`setPreAuthenticationChecks` empty,
+  `setPostAuthenticationChecks(new AccountStatusUserDetailsChecker())`, Spring's own setters for this).
+  Alternative considered: leave both alone and check `isEmailVerified()` in `AuthController.login` after a
+  successful login, with the same behaviour and one file fewer. Not chosen: "disabled until verified" is what
+  `isEnabled()` is for, and it covers every Spring Security login path, not one endpoint. "Commit it as it is."
 - The link is valid 24 hours and works once; a new one replaces the old; only a hash of its key is stored.
   `resend` answers 202 for any email and sends at most one email every 2 minutes per account.
 - The link points to the front end's page (`VERIFICATION_LINK_URL`), which sends the key to
@@ -540,15 +551,18 @@ does not expire.
 - Accounts that existed before count as verified (the migration sets them); the admin the app creates from
   `ADMIN_EMAIL` is verified without an email (the operator chose the address); a completed password reset also
   verifies, as the reset link proved the inbox.
-- An admin endpoint "verify this user" for support; deleting accounts never verified (e.g. after 30 days, nDSG) comes
-  later with "delete my account".
+- An admin endpoint "verify this user" (for someone whose email never arrives) was recommended and is **postponed**:
+  "I don't need the admin endpoint for now". Until then such a user asks for a new link, or an operator marks the
+  email verified in the database. Deleting accounts never verified (e.g. after 30 days, nDSG) comes later with
+  "delete my account".
 - e2e: the tests read the link from the throwaway cluster's Mailpit, so the real flow is tested on every run and
   nothing goes to Mailjet. (Asked earlier: "if we do this, the e2e tests fail; what is the standard way?" Accounts
   verified through a real admin feature, one or two tests that read a test mail server, never a test-only endpoint
   that hands out keys, an anti-pattern.)
 
-**Status:** step 1 (2026-12-29) sends and confirms the links; login is not blocked yet. Step 2 blocks login for
-unverified accounts, adds the admin endpoint and verifies the e2e users through Mailpit.
+**Status:** step 1 (2026-12-29, `974aa13`) sends and confirms the links. Step 2 (2026-12-29) blocks login for
+unverified accounts; the integration tests mark their users verified in the database, the e2e users confirm through
+the throwaway cluster's Mailpit (port 30825 on the kind network).
 
 ### Edit profile now; email change later
 
@@ -651,6 +665,10 @@ change ends all sessions. Asked: "So will we not have JWT then?" We keep JWTs fo
 identity, standard header); only the refresh token stops being one, since the server looks it up anyway. Recommended
 choices: fixed 5-day session, 30-minute access token, no device list yet. In two steps (sessions and logout, then
 rotation). "I don't want to do this change now. I want to understand it first."
+
+**Admin endpoint "verify this user's email"**, *2026-12-29.* Recommended for users whose verification email never
+arrives; "I don't need the admin endpoint for now". See
+[Email verification](#email-verification-no-login-until-the-email-is-confirmed).
 
 **Rate limiting**, *found 2026-12-29.* Nothing limits how often a request can be repeated: reset emails can be
 requested again and again for someone else's address (flooding their inbox and using up the Mailjet quota), and

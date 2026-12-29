@@ -11,18 +11,26 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Registering sends a link that proves the email address belongs to the person who registered. */
+/**
+ * Registering sends a link that proves the email address belongs to the person who registered; until it is followed,
+ * the account cannot log in.
+ */
 class EmailVerificationIntegrationTest extends AbstractIntegrationTest {
 
     private static final String SUBJECT = "Confirm your email address for BookYourSlot";
     private static final String INVALID = "This verification link is invalid or has expired. Please request a new one.";
+    private static final String NOT_VERIFIED =
+            "Please confirm your email address first, using the link we sent you. You can ask for a new link.";
     private static final Pattern KEY = Pattern.compile("verify-email\\?key=([A-Za-z0-9_-]+)");
 
     @Test
-    void registeringEmailsALinkThatVerifiesTheAccountOnce() throws Exception {
+    void registeringEmailsALinkThatVerifiesTheAccountOnceAndOnlyThenItCanLogIn() throws Exception {
         String email = uniqueEmail();
         register(email).assertStatus(201);
         assertThat(isVerified(email)).isFalse();
+        ApiResponse refused = login(email, PASSWORD).assertStatus(403);
+        assertThat(refused.text()).isEqualTo(NOT_VERIFIED);
+        assertThat(refused.json().at("/access_token").isMissingNode()).isTrue();
 
         Mailbox.Email received = mailbox().latestTo(email, SUBJECT);
         assertThat(received.from()).isEqualTo("BookYourSlot Tests <no-reply@bookyourslot.test>");
@@ -32,8 +40,20 @@ class EmailVerificationIntegrationTest extends AbstractIntegrationTest {
         confirm(key).assertStatus(204);
         assertThat(isVerified(email)).isTrue();
         assertThat(links(email)).isZero();
+        login(email, PASSWORD).assertStatus(200);
 
         assertThat(confirm(key).assertStatus(400).json().at("/detail").asString()).isEqualTo(INVALID);
+    }
+
+    @Test
+    void aWrongPasswordDoesNotRevealThatTheAccountIsUnverified() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+
+        ApiResponse wrongPassword = login(email, "WrongPassw0rd!").assertStatus(400);
+        ApiResponse unknownEmail = login(uniqueEmail(), PASSWORD).assertStatus(400);
+
+        assertThat(wrongPassword.json()).isEqualTo(unknownEmail.json());
     }
 
     @Test
@@ -107,6 +127,7 @@ class EmailVerificationIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(isVerified(email)).isTrue();
         assertThat(links(email)).isZero();
+        login(email, "N3w!password-2030").assertStatus(200);
     }
 
     @Test

@@ -142,7 +142,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
     @Test
     void expiredResetLinkCannotBeVerifiedOrUsed() throws Exception {
         String email = uniqueEmail();
-        register(email).assertStatus(201);
+        registerVerified(email);
         String key = requestResetKey(email);
         // Uses the application's clock, not the database's, so the test works whatever the time zones are.
         jdbcTemplate.update("update reset_password set expires_at = ? where email = ?", LocalDateTime.now(clock).minusMinutes(1), email);
@@ -243,7 +243,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
     void aPasswordFromBeforeTheRuleStillLogsInAndCanBeChanged() throws Exception {
         String email = uniqueEmail();
         String oldPassword = "old pässword with spaces";
-        register(email).assertStatus(201);
+        registerVerified(email);
         jdbcTemplate.update("update user_info set password = ? where email = ?", passwordEncoder.encode(oldPassword), email);
 
         String token = login(email, oldPassword).assertStatus(200).json().at("/access_token").asString();

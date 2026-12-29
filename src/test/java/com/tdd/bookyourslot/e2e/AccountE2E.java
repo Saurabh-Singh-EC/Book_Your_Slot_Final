@@ -53,9 +53,12 @@ class AccountE2E extends E2ESupport {
     }
 
     @Test
-    void logsInWithAccessAndRefreshTokens() {
+    void logsInWithAccessAndRefreshTokensOnlyOnceTheEmailIsConfirmed() {
         String email = newEmail();
         register(email, PASSWORD).then().statusCode(201);
+        loginResponse(email, PASSWORD).then().statusCode(403).body("access_token", nullValue());
+
+        confirmEmail(email);
 
         loginResponse(email, PASSWORD).then().statusCode(200)
                 .body("user.email", equalTo(email))

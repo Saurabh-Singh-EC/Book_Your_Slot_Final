@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -65,6 +66,7 @@ class DatabaseUnavailableIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     private String token;
 
@@ -73,6 +75,7 @@ class DatabaseUnavailableIntegrationTest {
         Map<String, String> registration = Map.of(
                 "firstName", "Out", "lastName", "Age", "email", EMAIL, "password", PASSWORD, "address", "1 Test Street");
         assertThat(call(json(post(BASE + "/auth/register"), registration)).status()).isEqualTo(201);
+        jdbcTemplate.update("update user_info set email_verified_at = now(6) where email = ?", EMAIL);
         token = call(json(post(BASE + "/auth/login"), Map.of("email", EMAIL, "password", PASSWORD)))
                 .json().at("/access_token").asString();
     }

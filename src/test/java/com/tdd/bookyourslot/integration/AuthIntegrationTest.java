@@ -40,7 +40,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     @Test
     void theUserInResponsesHasItsRoleButNotTheInternalPermissions() throws Exception {
         String email = uniqueEmail();
-        ApiResponse registered = register(email).assertStatus(201);
+        ApiResponse registered = registerVerified(email);
         ApiResponse login = login(email, PASSWORD).assertStatus(200);
         ApiResponse profile = getAs(login.json().at("/access_token").asString(), "/users/me").assertStatus(200);
 
@@ -54,7 +54,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     @Test
     void loginReturnsAccessAndRefreshTokens() throws Exception {
         String email = uniqueEmail();
-        register(email).assertStatus(201);
+        registerVerified(email);
 
         ApiResponse login = login(email, PASSWORD).assertStatus(200);
 

@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,7 +32,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Settings (system properties, e.g. {@code -De2e.baseUrl=https://dev.example.com}):
  * <ul>
  *     <li>{@code e2e.baseUrl}: the deployment to test (default http://localhost:9080, the docker compose app);</li>
- *     <li>{@code e2e.adminEmail}, {@code e2e.adminPassword}: an existing admin account of that deployment.</li>
+ *     <li>{@code e2e.adminEmail}, {@code e2e.adminPassword}: an existing admin account of that deployment;</li>
+ *     <li>{@code e2e.mailpitUrl}: the Mailpit that catches that deployment's emails. Tests that create users need
+ *     it: a new user confirms their email address with the link from the verification email before logging in.</li>
  * </ul>
  * Every run creates its own users, movies and screens with unique names, so the suite can run repeatedly against
  * an environment that already has data. Each test class schedules shows on its own screen, so they never overlap,
@@ -45,6 +49,9 @@ abstract class E2ESupport {
     static final String ADMIN_EMAIL = System.getProperty("e2e.adminEmail", "e2e-admin@bookyourslot.local");
     static final String ADMIN_PASSWORD = System.getProperty("e2e.adminPassword", "E2e-admin-password1");
     static final String PASSWORD = "E2e-user-password1";
+    static final String MAILPIT_URL = System.getProperty("e2e.mailpitUrl");
+    private static final String VERIFICATION_SUBJECT = "Confirm your email address for BookYourSlot";
+    private static final Pattern VERIFICATION_KEY = Pattern.compile("[?&]key=([A-Za-z0-9_-]+)");
 
     private static final String RUN_ID = UUID.randomUUID().toString().substring(0, 8);
     private static final AtomicInteger COUNTER = new AtomicInteger();
@@ -121,7 +128,46 @@ abstract class E2ESupport {
     static Account newUser() {
         String email = newEmail();
         register(email, PASSWORD).then().statusCode(201);
+        confirmEmail(email);
         return login(email, PASSWORD);
+    }
+
+    /** Follows the link in the verification email the deployment sent, as the new user would. */
+    static void confirmEmail(String email) {
+        anonymous().body(Map.of("key", verificationKey(email))).post("/api/v1/auth/email-verification/confirm")
+                .then().statusCode(204);
+    }
+
+    /** The key in the newest verification email to this address; waits for it, as emails are sent in the background. */
+    private static String verificationKey(String email) {
+        if (MAILPIT_URL == null) {
+            throw new IllegalStateException("Creating a user needs the deployment's Mailpit, to confirm the email "
+                    + "address: set -De2e.mailpitUrl (the throwaway e2e cluster has one, see deploy/scripts/e2e-env.sh).");
+        }
+        long deadline = System.currentTimeMillis() + 15_000;
+        do {
+            List<String> ids = given().baseUri(MAILPIT_URL)
+                    .queryParam("query", "to:\"" + email + "\" subject:\"" + VERIFICATION_SUBJECT + "\"")
+                    .get("/api/v1/search").then().statusCode(200).extract().jsonPath().getList("messages.ID");
+            if (!ids.isEmpty()) {
+                String text = given().baseUri(MAILPIT_URL).get("/api/v1/message/{id}", ids.getFirst())
+                        .then().statusCode(200).extract().path("Text");
+                Matcher key = VERIFICATION_KEY.matcher(text);
+                assertThat(key.find()).as("verification link in: %s", text).isTrue();
+                return key.group(1);
+            }
+            sleep(200);
+        } while (System.currentTimeMillis() < deadline);
+        throw new AssertionError("No verification email to " + email + " within 15 seconds");
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     /**

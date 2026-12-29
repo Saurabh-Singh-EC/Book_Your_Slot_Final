@@ -275,10 +275,14 @@ exactly like a client. It checks what the tests above cannot: the real jar and D
 environment variables, startup with Flyway, and the network. It is not part of `./mvnw test`.
 
 ```bash
-./mvnw verify -Pe2e                                      # against docker compose (http://localhost:9080)
-./mvnw verify -Pe2e -De2e.baseUrl=https://dev.example.com \
-                    -De2e.adminEmail=… -De2e.adminPassword=…   # against another environment
+./mvnw verify -Pe2e -De2e.baseUrl=https://dev.example.com -De2e.mailpitUrl=http://… \
+                    -De2e.adminEmail=… -De2e.adminPassword=…   # default base URL: docker compose (http://localhost:9080)
 ```
+
+A new user cannot log in before confirming their email address, so the tests that create users read the
+verification email from the **Mailpit** that catches that deployment's emails (`e2e.mailpitUrl`) and follow its link.
+Only the throwaway cluster below has one: docker compose and the local cluster send real emails through Mailjet, so
+run only the smoke tests against them.
 
 It needs an admin account on that deployment (default `e2e-admin@bookyourslot.local` /
 `E2e-admin-password1`). The app creates it at startup when `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set to those
@@ -302,12 +306,13 @@ by hand, with an image built on this machine (Docker needs about 6 GB of memory 
 ./mvnw package -DskipTests && docker build -t localhost:5001/bookyourslot:test .
 ./deploy/scripts/e2e-env.sh up bys-e2e-mine localhost:5001/bookyourslot:test   # ~2 minutes
 MAVEN_NETWORK=kind MAVEN_MEMORY=1g ./deploy/jenkins/maven-in-container.sh verify -Pe2e \
-  -De2e.baseUrl=http://bys-e2e-mine-control-plane:30081
+  -De2e.baseUrl=http://bys-e2e-mine-control-plane:30081 -De2e.mailpitUrl=http://bys-e2e-mine-control-plane:30825
 ./deploy/scripts/e2e-env.sh logs bys-e2e-mine   # pods and logs, when something failed
 ./deploy/scripts/e2e-env.sh down bys-e2e-mine
 ```
 
-The cluster has no port on this machine: the tests reach it from a container on the `kind` Docker network. Names
+The cluster has no port on this machine: the tests reach the app (port 30081) and Mailpit's API (port 30825) from a
+container on the `kind` Docker network. Names
 must start with `bys-e2e-`, so the script cannot touch the local cluster.
 
 ## Code style
@@ -511,8 +516,7 @@ Mailpit, scripts, the environment pipeline); the app pipeline is the `Jenkinsfil
 - One cinema only.
 - Logout happens only in the client: the server keeps accepting a token until it expires (a server-side logout is
   planned).
-- An account whose email is not verified can still log in (blocking that comes next), and an account cannot be
-  deleted or change its email yet.
+- An account cannot be deleted or change its email yet, and no admin can verify an email by hand.
 - No API documentation (OpenAPI/Swagger) yet.
 
 Why these are postponed, and what is planned: [docs/design-decisions.md](docs/design-decisions.md#deferred-decisions).

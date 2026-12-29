@@ -90,7 +90,8 @@ pipeline {
                 sh '''
                     ./deploy/scripts/e2e-env.sh up "$E2E_CLUSTER" "$IMAGE"
                     MAVEN_NETWORK=kind MAVEN_MEMORY=1g ./deploy/jenkins/maven-in-container.sh verify -Pe2e \
-                      -De2e.baseUrl="http://$E2E_CLUSTER-control-plane:30081"
+                      -De2e.baseUrl="http://$E2E_CLUSTER-control-plane:30081" \
+                      -De2e.mailpitUrl="http://$E2E_CLUSTER-control-plane:30825"
                 '''
             }
             post {

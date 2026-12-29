@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -43,6 +44,8 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler {
     static final String CONCURRENT_CHANGE_MESSAGE = "The booking is being processed by another user. Please try again.";
     static final String DATA_CONFLICT_MESSAGE = "This conflicts with existing data. Please check your input and try again.";
     static final String ACCESS_DENIED_MESSAGE = "You don't have enough permission.";
+    static final String EMAIL_NOT_VERIFIED_MESSAGE =
+            "Please confirm your email address first, using the link we sent you. You can ask for a new link.";
 
     /** A validation error for one request field, listed in the problem's {@code errors} so a form can show it. */
     public record FieldMessage(String field, String message) {
@@ -87,6 +90,13 @@ public class CentralExceptionHandler extends ResponseEntityExceptionHandler {
         // Same answer for an unknown email and a wrong password, so accounts cannot be discovered.
         log.warn("Login failed: {}", exception.getMessage());
         return ProblemDetail.forStatusAndDetail(BAD_REQUEST, BAD_CREDENTIALS_MESSAGE);
+    }
+
+    /** The password was right, but the account may not log in yet: its email address is not verified. */
+    @ExceptionHandler(DisabledException.class)
+    public ProblemDetail disabledException(DisabledException exception) {
+        log.warn("Login refused: {}", exception.getMessage());
+        return ProblemDetail.forStatusAndDetail(FORBIDDEN, EMAIL_NOT_VERIFIED_MESSAGE);
     }
 
     @ExceptionHandler(AccessDeniedException.class)

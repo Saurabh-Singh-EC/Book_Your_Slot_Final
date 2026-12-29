@@ -29,11 +29,14 @@ spec:
             requests: { cpu: 20m, memory: 32Mi }
             limits: { memory: 64Mi }
 ---
+# A NodePort, so the e2e tests can read the emails (e.g. a verification link) through Mailpit's API at
+# http://<node>:30825 on the "kind" Docker network.
 apiVersion: v1
 kind: Service
 metadata:
   name: mailpit
 spec:
+  type: NodePort
   selector:
     app: mailpit
   ports:
@@ -41,3 +44,4 @@ spec:
       port: 1025
     - name: http
       port: 8025
+      nodePort: 30825

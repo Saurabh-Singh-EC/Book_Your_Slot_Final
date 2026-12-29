@@ -5,9 +5,10 @@
 #   e2e-env.sh logs <name>         prints the pods and the logs of the app, MySQL and Mailpit (for a failed run)
 #   e2e-env.sh down <name>         deletes the cluster and everything in it
 # <name> must start with bys-e2e-, so this script can never touch the local cluster. The app is reached at
-# http://<name>-control-plane:30081 from containers on the "kind" Docker network (maven-in-container.sh with
-# MAVEN_NETWORK=kind). Secrets are random and live only in the cluster; kubectl and helm use a kubeconfig of their
-# own, so the user's kubeconfig and current context are never changed.
+# http://<name>-control-plane:30081 and Mailpit's API at http://<name>-control-plane:30825 from containers on the
+# "kind" Docker network (maven-in-container.sh with MAVEN_NETWORK=kind). Secrets are random and live only in the
+# cluster; kubectl and helm use a kubeconfig of their own, so the user's kubeconfig and current context are never
+# changed.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -73,7 +74,7 @@ up() {
     -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" | grep -q '"roleName":"ADMIN"' ||
     fail "The tests' admin $ADMIN_EMAIL cannot log in as admin."
 
-  echo "E2E environment $NAME ready: http://$NODE:30081 (on the kind Docker network)."
+  echo "E2E environment $NAME ready: app http://$NODE:30081, Mailpit http://$NODE:30825 (on the kind Docker network)."
 }
 
 logs() {

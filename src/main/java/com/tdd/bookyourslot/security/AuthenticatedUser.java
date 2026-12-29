@@ -55,8 +55,9 @@ public class AuthenticatedUser implements UserDetails {
         return true;
     }
 
+    /** Not before the email is verified: login is refused (see SecurityConfiguration#authenticationProvider). */
     @Override
     public boolean isEnabled() {
-        return true;
+        return user.isEmailVerified();
     }
 }

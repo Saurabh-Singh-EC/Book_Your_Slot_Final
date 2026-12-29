@@ -132,17 +132,29 @@ public abstract class AbstractIntegrationTest {
         return postPublic("/auth/login", Map.of("email", email, "password", password));
     }
 
+    /** Registers a user whose email address is already verified, so they can log in. */
+    protected ApiResponse registerVerified(String email) throws Exception {
+        ApiResponse response = register(email).assertStatus(201);
+        verifyEmail(email);
+        return response;
+    }
+
     protected String registerAndLogin(String email) throws Exception {
-        register(email).assertStatus(201);
+        registerVerified(email);
         return login(email, PASSWORD).assertStatus(200).json().at("/access_token").asString();
     }
 
     /** Registers a new user, makes them admin and returns an access token that carries the admin permissions. */
     protected String registerAdminAndLogin() throws Exception {
         String email = uniqueEmail();
-        register(email).assertStatus(201);
+        registerVerified(email);
         makeAdmin(email);
         return login(email, PASSWORD).assertStatus(200).json().at("/access_token").asString();
+    }
+
+    /** Marks the email address verified directly in the database, as following the emailed link would. */
+    protected void verifyEmail(String email) {
+        jdbcTemplate.update("update user_info set email_verified_at = now(6) where email = ?", email);
     }
 
     /** Gives the user the ADMIN role directly in the database (an existing token keeps its old permissions). */
