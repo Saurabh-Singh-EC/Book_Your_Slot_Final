@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Emails about an account: the password reset link and the email verification link. Sent after the link is
- * committed and in the background, so a request answers just as fast whether or not the email has an account (no
+ * Emails about an account: the password reset link, the email verification link, and the notice that the account was
+ * deleted. Sent after the change is committed and in the background, so a request answers just as fast whether or not the email has an account (no
  * way to discover accounts by timing), and a mail outage does not fail the request. Neither the link nor the address
  * is logged.
  */
@@ -25,6 +25,7 @@ public class AccountMailer {
 
     static final String RESET_SUBJECT = "Reset your BookYourSlot password";
     static final String VERIFICATION_SUBJECT = "Confirm your email address for BookYourSlot";
+    static final String DELETED_SUBJECT = "Your BookYourSlot account was deleted";
 
     private final JavaMailSender mailSender;
     private final String from;
@@ -75,6 +76,20 @@ public class AccountMailer {
 
                 If you did not create an account, ignore this email.
                 """.formatted(EmailVerificationService.LINK_VALIDITY.toHours(), request.link()));
+    }
+
+    /** Also warns the real owner if someone else deleted the account with their password. */
+    @Async
+    @TransactionalEventListener
+    public void send(AccountDeleted deleted) {
+        send(deleted.userId(), deleted.email(), "Account deleted", DELETED_SUBJECT, """
+                Your BookYourSlot account and the personal data in it were deleted, as requested.
+                Bookings that could still be cancelled were cancelled.
+
+                If you did not delete it yourself, someone knew your password.
+                The account cannot be restored, but you can register again with this address.
+                Change this password wherever else you use it.
+                """);
     }
 
     private void send(Long userId, String to, String kind, String subject, String text) {

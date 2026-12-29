@@ -224,7 +224,7 @@ with 401.
 | GET | *(base path)* | The current user |
 | PUT | *(base path)* | Change my name and address: `firstName`, `lastName`, `address` (all required). The email cannot be changed yet |
 | POST | `/password` | Change password: `oldPassword`, `newPassword`, `confirmNewPassword` |
-| DELETE | *(base path)* | Delete my account: `password`. Erases name, email and address at once and signs out everywhere; future bookings are cancelled, except within 12 hours of the show; past bookings stay, anonymous. Admins cannot delete their account (409) |
+| DELETE | *(base path)* | Delete my account: `password`. Erases name, email and address at once, signs out everywhere and emails the old address "Your BookYourSlot account was deleted"; future bookings are cancelled, except within 12 hours of the show; past bookings stay, anonymous. Admins cannot delete their account (409) |
 
 **Paged lists:** `?page=0&size=20` (page numbers start at 0; size 20 by default, at most 100). Each list has a fixed
 order; there is no `sort` parameter. The answer carries the items in `content` and the totals in `page`.
@@ -519,7 +519,7 @@ src/main/java/com/tdd/bookyourslot
 ├── controller/    REST endpoints
 ├── dto/           request and response records by area (user/, catalog/, booking/, notification/)
 ├── exception/     error types and the central error handler
-├── mail/          emails about an account (the password reset and email verification links)
+├── mail/          emails about an account (the reset and verification links, the deletion notice)
 ├── model/         JPA entities and their enums (statuses, roles)
 ├── repository/    Spring Data repositories
 ├── security/      security rules, JWT filter and tokens, login, password encoder
@@ -536,8 +536,8 @@ Mailpit, scripts, the environment pipeline); the app pipeline is the `Jenkinsfil
 - One cinema only.
 - Logout happens only in the client: the server keeps accepting a token until it expires (a server-side logout is
   planned).
-- An account cannot change its email yet, and no admin can verify an email by hand. Deleting an account sends no
-  confirmation email yet, and accounts that never verified their email are not removed yet.
+- An account cannot change its email yet, and no admin can verify an email by hand. Accounts that never verified
+  their email are not removed yet.
 - No API documentation (OpenAPI/Swagger) yet.
 
 Why these are postponed, and what is planned: [docs/design-decisions.md](docs/design-decisions.md#deferred-decisions).

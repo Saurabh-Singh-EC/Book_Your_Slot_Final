@@ -1,6 +1,7 @@
 package com.tdd.bookyourslot.service;
 
 import com.tdd.bookyourslot.exception.ApiException;
+import com.tdd.bookyourslot.mail.AccountDeleted;
 import com.tdd.bookyourslot.model.Role;
 import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.BookingRepository;
@@ -8,6 +9,7 @@ import com.tdd.bookyourslot.repository.EmailVerificationRepository;
 import com.tdd.bookyourslot.repository.NotificationRepository;
 import com.tdd.bookyourslot.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,12 +37,14 @@ public class AccountDeletionService {
     private final EmailVerificationRepository emailVerificationRepository;
     private final ResetPasswordService resetPasswordService;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public AccountDeletionService(UserRepository userRepository, BookingRepository bookingRepository,
                                   BookingService bookingService, NotificationRepository notificationRepository,
                                   EmailVerificationRepository emailVerificationRepository,
-                                  ResetPasswordService resetPasswordService, PasswordEncoder passwordEncoder, Clock clock) {
+                                  ResetPasswordService resetPasswordService, PasswordEncoder passwordEncoder,
+                                  ApplicationEventPublisher events, Clock clock) {
         this.userRepository = userRepository;
         this.bookingRepository = bookingRepository;
         this.bookingService = bookingService;
@@ -48,6 +52,7 @@ public class AccountDeletionService {
         this.emailVerificationRepository = emailVerificationRepository;
         this.resetPasswordService = resetPasswordService;
         this.passwordEncoder = passwordEncoder;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -75,6 +80,8 @@ public class AccountDeletionService {
         notificationRepository.deleteByUserId(userId);
         emailVerificationRepository.deleteByUserId(userId);
         resetPasswordService.deleteLinksOf(user.getEmail());
+        // The address from before it is overwritten; AccountMailer emails it once the deletion commits.
+        events.publishEvent(new AccountDeleted(userId, user.getEmail()));
         // Nobody knows the random key this hash is made of, so no password can ever match it.
         user.anonymize(passwordEncoder.encode(LinkKeys.newKey()), now);
         userRepository.save(user);

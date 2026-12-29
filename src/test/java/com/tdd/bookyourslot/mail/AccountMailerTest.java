@@ -8,6 +8,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
@@ -20,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 class AccountMailerTest {
 
@@ -71,6 +73,18 @@ class AccountMailerTest {
         assertThatThrownBy(() -> new AccountMailer(mailSender, from))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageStartingWith("MAIL_FROM is not a valid email address");
+    }
+
+    @Test
+    void theDeletedAccountsOldAddressIsTold() {
+        mailer.send(new AccountDeleted(42L, EMAIL));
+
+        ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(sent.capture());
+        assertThat(sent.getValue().getTo()).containsExactly(EMAIL);
+        assertThat(sent.getValue().getSubject()).isEqualTo("Your BookYourSlot account was deleted");
+        assertThat(sent.getValue().getText()).contains("were deleted", "If you did not delete it yourself");
+        assertThat(new AccountDeleted(42L, EMAIL).toString()).isEqualTo("AccountDeleted[userId=42]").doesNotContain(EMAIL);
     }
 
     @Test

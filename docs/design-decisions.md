@@ -680,8 +680,9 @@ alternative keeps all rules in services, also common). "Yes keep it."
 - Immediately, no grace period ("immediately: it's simpler"): nothing to undo, no scheduled job.
 - Endpoint: `DELETE` on the user's own resource, so CORS now allows DELETE.
 
-**Steps:** 1. the deletion itself (this); 2. a confirmation email to the old address ("Your account was deleted",
-which also warns the real owner if someone else did it); 3. a daily job that really deletes accounts never verified
+**Steps:** 1. the deletion itself (`918f494`); 2. a confirmation email to the old address ("Your account was deleted",
+which also warns the real owner if someone else did it; sent after the deletion commits, so a failed one sends
+nothing); 3. a daily job that really deletes accounts never verified
 7 days after registering (they cannot log in, so they have no bookings or notifications); 4. docs.
 
 ### Edit profile now; email change later

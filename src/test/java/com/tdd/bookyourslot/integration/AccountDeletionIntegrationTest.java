@@ -33,6 +33,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  */
 class AccountDeletionIntegrationTest extends AbstractIntegrationTest {
 
+    private static final String DELETED_SUBJECT = "Your BookYourSlot account was deleted";
+
     @Autowired private MovieService movieService;
     @Autowired private ScreenService screenService;
     @Autowired private ShowtimeService showtimeService;
@@ -67,6 +69,7 @@ class AccountDeletionIntegrationTest extends AbstractIntegrationTest {
         assertThat(row.get("deleted_at")).isNotNull();
         getAs(token, "/users/me").assertStatus(401);
         login(email, PASSWORD).assertStatus(400);
+        assertThat(mailbox().latestTo(email, DELETED_SUBJECT).text()).contains("were deleted");
         // The address is free again.
         register(email).assertStatus(201);
     }
@@ -118,6 +121,8 @@ class AccountDeletionIntegrationTest extends AbstractIntegrationTest {
 
         getAs(token, "/users/me").assertStatus(200);
         login(email, PASSWORD).assertStatus(200);
+        Thread.sleep(1000); // a notice would be sent right after the commit
+        assertThat(mailbox().find(email, DELETED_SUBJECT)).isEmpty();
     }
 
     @Test
