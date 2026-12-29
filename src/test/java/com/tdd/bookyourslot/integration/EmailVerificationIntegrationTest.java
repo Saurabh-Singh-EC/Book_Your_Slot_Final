@@ -3,8 +3,11 @@ package com.tdd.bookyourslot.integration;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import com.tdd.bookyourslot.integration.support.Mailbox;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +28,8 @@ class EmailVerificationIntegrationTest extends AbstractIntegrationTest {
     private static final String NOT_VERIFIED =
             "Please confirm your email address first, using the link we sent you. You can ask for a new link.";
     private static final Pattern KEY = Pattern.compile("verify-email\\?key=([A-Za-z0-9_-]+)");
+
+    @Autowired private Clock clock;
 
     @Test
     void registeringEmailsALinkThatVerifiesTheAccountOnceAndOnlyThenItCanLogIn() throws Exception {
@@ -64,8 +69,9 @@ class EmailVerificationIntegrationTest extends AbstractIntegrationTest {
         String email = uniqueEmail();
         register(email).assertStatus(201);
         String key = keyIn(mailbox().latestTo(email, SUBJECT));
-        jdbcTemplate.update("update email_verification set expires_at = now() - interval 1 minute "
-                + "where fk_user_id = (select id from user_info where email = ?)", email);
+        // Uses the application's clock, not the database's, so the test works whatever the time zones are.
+        jdbcTemplate.update("update email_verification set expires_at = ? "
+                + "where fk_user_id = (select id from user_info where email = ?)", LocalDateTime.now(clock).minusMinutes(1), email);
 
         assertThat(confirm(key).assertStatus(400).json().at("/detail").asString()).isEqualTo(INVALID);
         assertThat(confirm("no-such-key").assertStatus(400).json().at("/detail").asString()).isEqualTo(INVALID);

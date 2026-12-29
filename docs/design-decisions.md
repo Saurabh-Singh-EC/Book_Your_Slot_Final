@@ -621,7 +621,12 @@ throwaway cluster's Mailpit, see the [CI/CD FAQ](cicd-faq.md#how-do-the-end-to-e
 then the docs (README "First steps", FAQ). Jenkins build #7 green (323 tests, e2e 60 with 1 skipped, smoke 5 with 1
 skipped) and deployed to the local cluster, where V6 marked both existing accounts verified. (Build #6 failed in the
 e2e stage: the app container restarted during the tests for a reason the logs did not record, so `e2e-env.sh logs`
-now also saves why a container restarted and its log before the restart.) Still open: the admin endpoint (postponed), deleting never-verified
+now also saves why a container restarted and its log before the restart.) The review afterwards ("make sure the
+email verification change is all correct and maintainable") found and fixed: simultaneous registrations deadlocking
+([READ COMMITTED](#read-committed-for-the-whole-app), `cd5d951`), simultaneous resends sending one email each (the
+conditional update above, `64d9050`), and a missing unit test for the time rules (`EmailVerificationServiceTest`, a
+fixed clock far from UTC; the expired-link integration test now uses the app's clock, it passed before only because
+the database's clock was an hour behind). Still open: the admin endpoint (postponed), deleting never-verified
 accounts, and the front end's `/verify-email` page.
 
 ### Edit profile now; email change later
