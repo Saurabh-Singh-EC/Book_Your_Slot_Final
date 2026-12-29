@@ -8,13 +8,17 @@ import com.tdd.bookyourslot.dto.catalog.ScreenResponseDTO;
 import com.tdd.bookyourslot.dto.catalog.ShowtimeResponseDTO;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import com.tdd.bookyourslot.model.Seat;
+import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.SeatRepository;
+import com.tdd.bookyourslot.repository.UserRepository;
 import com.tdd.bookyourslot.service.MovieService;
 import com.tdd.bookyourslot.service.ScreenService;
 import com.tdd.bookyourslot.service.ShowtimeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -23,8 +27,11 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 
 /**
@@ -40,6 +47,8 @@ class AccountDeletionIntegrationTest extends AbstractIntegrationTest {
     @Autowired private ShowtimeService showtimeService;
     @Autowired private SeatRepository seatRepository;
     @Autowired private Clock clock;
+    @Autowired private UserRepository userRepository;
+    @Autowired private TransactionTemplate transactions;
 
     private MovieResponseDTO movie;
     private ScreenResponseDTO screen;
@@ -112,6 +121,49 @@ class AccountDeletionIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbcTemplate.queryForObject("select count(*) from reset_password where email = ?", Long.class, email)).isZero();
     }
 
+    /**
+     * A profile edit that read the account before the deletion committed must not write the old row back over it
+     * (User's version check): the edit fails, the account stays deleted.
+     */
+    @Test
+    void anEditInProgressCannotBringADeletedAccountBack() throws Exception {
+        String email = uniqueEmail();
+        String token = registerAndLogin(email);
+        long id = userId(email);
+
+        assertThatThrownBy(() -> transactions.executeWithoutResult(status -> {
+            User editing = userRepository.findById(id).orElseThrow(); // the edit has read the account
+            deleteMeanwhile(token);                                    // the deletion commits
+            editing.setFirstName("Edited");                             // the edit saves afterwards
+        })).isInstanceOf(ObjectOptimisticLockingFailureException.class);
+
+        Map<String, Object> row = jdbcTemplate.queryForMap("select email, first_name, deleted_at from user_info where id = ?", id);
+        assertThat(row.get("email")).isEqualTo("deleted-" + id + "@invalid");
+        assertThat(row.get("first_name")).isEqualTo("Deleted");
+        assertThat(row.get("deleted_at")).isNotNull();
+        getAs(token, "/users/me").assertStatus(401);
+    }
+
+    @Test
+    void twoDeletionsAtTheSameMomentDeleteOnceAndSendOneEmail() throws Exception {
+        String email = uniqueEmail();
+        String token = registerAndLogin(email);
+        long id = userId(email);
+
+        List<Integer> statuses = runAtTheSameTime(List.of(
+                () -> deleteAccount(token, PASSWORD), () -> deleteAccount(token, PASSWORD)))
+                .stream().map(ApiResponse::status).sorted().toList();
+
+        // The second either lost the race at saving (409) or came after the first committed (401: signed out).
+        assertThat(statuses.get(0)).isEqualTo(204);
+        assertThat(statuses.get(1)).isIn(401, 409);
+        assertThat(jdbcTemplate.queryForObject("select email from user_info where id = ?", String.class, id))
+                .isEqualTo("deleted-" + id + "@invalid");
+        mailbox().latestTo(email, DELETED_SUBJECT);
+        Thread.sleep(1000); // a second notice would be sent right after its commit
+        assertThat(mailbox().count(email, DELETED_SUBJECT)).isEqualTo(1);
+    }
+
     @Test
     void aWrongPasswordChangesNothing() throws Exception {
         String email = uniqueEmail();
@@ -144,6 +196,19 @@ class AccountDeletionIntegrationTest extends AbstractIntegrationTest {
 
     private ApiResponse deleteAccount(String token, String password) throws Exception {
         return send(delete(BASE + "/users/me"), token, Map.of("password", password));
+    }
+
+    /** Deletes the account from another thread, so in its own transaction, and waits until it has committed. */
+    private void deleteMeanwhile(String token) {
+        try (var other = Executors.newSingleThreadExecutor()) {
+            CompletableFuture.supplyAsync(() -> {
+                try {
+                    return deleteAccount(token, PASSWORD);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }, other).join().assertStatus(204);
+        }
     }
 
     private ShowtimeResponseDTO schedule(LocalDateTime start) {

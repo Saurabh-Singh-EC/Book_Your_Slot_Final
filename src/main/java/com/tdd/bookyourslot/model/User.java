@@ -1,6 +1,7 @@
 package com.tdd.bookyourslot.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -48,6 +49,14 @@ public class User {
     /** When the email address was confirmed (EmailVerificationService); null until then. */
     @Column(name = "email_verified_at")
     private LocalDateTime emailVerifiedAt;
+
+    /**
+     * Optimistic locking: each save checks that the row still has the version it was read with and raises it, so a
+     * save from an outdated copy fails (409) instead of writing old values back, such as over a deletion.
+     */
+    @Version
+    @Setter(AccessLevel.NONE)
+    private Long version;
 
     /** When the account was deleted at the user's request (AccountDeletionService); null while it exists. */
     @Column(name = "deleted_at")

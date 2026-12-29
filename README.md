@@ -411,6 +411,7 @@ The schema is owned by [Flyway](https://documentation.red-gate.com/flyway). Ever
 | `V7__one_email_verification_link_per_user.sql` | at most one verification link per user (a unique key; older duplicates removed) |
 | `V8__index_reset_password_email.sql` | an index on the reset links' email, so replacing or deleting one email's links does not read the whole table |
 | `V9__account_deletion.sql` | when an account was deleted (its personal data is overwritten then) |
+| `V10__user_version.sql` | a version number on each user, so a save from an outdated copy fails (409) instead of overwriting newer changes, such as a deletion |
 
 At startup Flyway applies, in order, the files the database has not had yet, and records them in the
 `flyway_schema_history` table. Hibernate then only checks that the entities match the tables

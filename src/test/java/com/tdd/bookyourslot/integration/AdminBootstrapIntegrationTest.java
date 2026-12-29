@@ -9,6 +9,13 @@ import com.tdd.bookyourslot.service.UserService;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -22,6 +29,7 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private EmailVerificationService emailVerificationService;
     @Autowired private Validator validator;
+    @Autowired private TransactionTemplate transactions;
 
     @Test
     void registeredAccountBecomesAdminAndKeepsItOnTheNextStartup() throws Exception {
@@ -39,6 +47,40 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
 
         assertThatCode(() -> bootstrap(email, "").run(null)).doesNotThrowAnyException();
         assertThat(role(email)).isEqualTo("ADMIN");
+    }
+
+    @Test
+    void registeredButUnverifiedAccountIsVerifiedAndMadeAdmin() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+
+        bootstrap(email, "").run(null);
+
+        assertThat(role(email)).isEqualTo("ADMIN");
+        assertThat(verified(email)).isTrue();
+        login(email, PASSWORD).assertStatus(200);
+    }
+
+    @Test
+    void twoInstancesStartingTogetherBothStartAndTheAccountIsAdmin() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+        Callable<Void> start = () -> {
+            bootstrap(email, "").run(null);
+            return null;
+        };
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (Future<Void> instance : pool.invokeAll(List.of(start, start))) {
+                instance.get(); // throws if that instance failed to start
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(role(email)).isEqualTo("ADMIN");
+        assertThat(verified(email)).isTrue();
     }
 
     @Test
@@ -98,7 +140,7 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
     }
 
     private AdminBootstrap bootstrap(String email, String password) {
-        return new AdminBootstrap(email, password, userService, userRepository, emailVerificationService, validator);
+        return new AdminBootstrap(email, password, userService, userRepository, emailVerificationService, validator, transactions);
     }
 
     private boolean verified(String email) {

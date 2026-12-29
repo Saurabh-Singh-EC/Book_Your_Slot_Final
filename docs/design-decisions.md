@@ -136,6 +136,10 @@ on every write to `show_seat` going through the locked reads; the concurrency te
 the lock on purpose: the tests then caught real double sales (several winners for one seat, 9 winners instead of 2
 across two shows).
 
+*2026-12-29:* the user row (`user_info`) now has a version column, and still only that mechanism: no table uses both.
+Seats, shows and screens keep their locks only, as decided here. Why the user row is different:
+[Optimistic locking for the user row](#optimistic-locking-for-the-user-row).
+
 ### Shows are never edited: they run or the cinema cancels them
 
 *2026-12-16, `efaa719`*
@@ -702,6 +706,89 @@ unverified accounts could log in for a short time before login was refused for t
 each account is still unverified and has no newer link, so one that verifies or asks for a new link at that moment
 stays. No email to them: the address was never confirmed and may be a stranger's. Every copy of the app runs the job;
 deleting what another copy already deleted changes nothing, so no extra locking (ShedLock) is needed.
+
+**Review afterwards** ("make sure the changes for the delete account are correct and dev ready and perfect"): found
+that a profile edit, password change or reset in progress could write the old row back over a deletion, undoing it
+(proven with a test before fixing); fixed with a version on the user row:
+[Optimistic locking for the user row](#optimistic-locking-for-the-user-row). Accepted and left as they are:
+- A booking made at the same moment as the deletion stays as an anonymous future booking, its seat sold, like one
+  within the 12-hour cutoff; no personal data remains. Preventing it would lock the user on every booking.
+- A resend arriving at the very second the 3:00 job removes that account answers 409; the account had been untouched
+  for 7 days.
+- The job removes all qualifying accounts in one go; to split into batches only if very many (bots) ever pile up.
+
+Still to do: a password reset request for a deleted account's `deleted-<id>@invalid` address creates a link and tries
+to email it (Mailjet refuses `.invalid`); it should answer like for an unknown address.
+
+### Optimistic locking for the user row
+
+*2026-12-29*
+
+**The bug:** Hibernate saves the whole row it read. A profile edit that read the account just before a deletion
+committed saved afterwards and wrote the old email, names, address, password and token version back, and cleared
+`deleted_at`: the deletion was undone, old tokens worked again, yet the "account deleted" email had gone out. Two
+deletions at once both succeeded and sent two emails. A test reproduced it (the row came back with the original
+email). Rare (two requests of the same person within a fraction of a second, e.g. two tabs), but erasure must stick.
+
+**Fix:** `@Version` on `User` (V10 adds `version BIGINT NOT NULL DEFAULT 0`; only adds a column, an older app version
+ignores it): every save checks that the row still has the version it read and raises it, so a save from an outdated
+copy changes nothing and fails with 409 "Someone else is changing the same data right now. Please try again." (the
+existing handler for concurrency failures). Trying again then gets 401 "Please log in again", as the deletion signed
+everyone out. Either order ends deleted: if the edit commits first, the deletion gets 409 and succeeds when tried again.
+
+**Asked:** "I did not understand the bug, why do we suddenly need a version?" The weakness was old (a password change
+and a profile edit at the same moment could already overwrite each other, losing a name change); deletion is the
+first change that must never be undone. Not enough: saving only the changed columns (`@DynamicUpdate`) still writes
+the edited names over "Deleted user"; checking "is it deleted?" before saving has the same race.
+
+**Asked:** "We use pessimistic locking everywhere, why optimistic now?" Chosen per table by how often writes collide.
+Seats, shows and screens: many people at once, so they wait for a lock and get a clear answer, and scheduling guards
+rows that do not exist yet, which only a lock can. The user row: only its owner writes it, a collision is nearly
+never; a lock there would mean every writer (profile, password, reset, verification, deletion, later email change)
+loading it with a locked read and checking "deleted?" afterwards, and one forgotten writer brings the bug back. The
+version check covers every save, future ones too, with no code in the services. The same compare-and-set idea as the
+resend limit's conditional update ("is it correct to lock the row? I don't think so").
+
+**Asked:** "How do other apps handle a delete in one tab and an edit in another? Should the delete succeed and the
+update fail with try again or log in again?" Yes: the deletion ends every session, the other tab's next request gets
+"log in again". A request already past the login check is caught by a version check on save. A 409 "try again" rather
+than "log in again" for that rare case: trying again leads to the 401 anyway, and telling the two causes apart would
+need code in every writer.
+
+**Asked:** "Is it the correct approach, will it not break other places, is it standard?" Standard: in JPA since 1.0
+(2006), documented by Hibernate as the way to do optimistic locking. Every writer of `user_info` checked: registration,
+profile, password change and reset, verification and deletion work unchanged; the 3:00 job's bulk delete skips the
+check but re-checks its own conditions; reads, bookings and notifications pointing to the user do not save it; tests
+that change the row with SQL do not touch the column. One place broke and was fixed: AdminBootstrap verified and
+promoted with two saves of the same object outside a transaction, so the second save had an outdated version and the
+app would not start (shown by a test). It now does both in one transaction, and if the account changed in between,
+such as another copy of the app starting at the same moment and promoting it (UAT 2, prod 3 replicas), it reads it
+again and tries once more.
+
+**Asked:** "Research which websites use this approach." Companies do not publish their user tables, but they document
+the same mechanism for the same problem (two writers, one record):
+- GitLab: a Rails `lock_version` column on issues and merge requests, added, reverted (migration over an hour), added
+  again with default 0 ([MR 5146](https://gitlab.com/gitlab-org/gitlab-foss/-/merge_requests/5146),
+  [issue 16621](https://gitlab.com/gitlab-org/gitlab/-/issues/16621)). MySQL 8 adds this column instantly.
+- Kubernetes: every object's `resourceVersion`, a stale update gets 409 and clients re-read and retry
+  ([Gardener docs](https://github.com/gardener/gardener/blob/v1.48.0/docs/development/kubernetes-clients.md)).
+- Google: `etag` on resources, a stale update or delete gets ABORTED (409) ([AIP-154](https://google.aip.dev/154)).
+- AWS DynamoDB: a version attribute, recommended as a best practice
+  ([AWS docs](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/BestPractices_OptimisticLocking.html)).
+- Microsoft (Dataverse, Cosmos DB, Azure Search): `ETag` with `If-Match`, 412 on a stale update, named "lost update"
+  ([Dataverse](https://learn.microsoft.com/en-us/dynamics365/developer/webapi/perform-conditional-operations-using-web-api),
+  [Cosmos DB](https://learn.microsoft.com/en-us/training/modules/perform-cross-document-transactional-operations-azure-cosmos-db-sql-api/5-implement-optimistic-concurrency-control)).
+- Atlassian Confluence: a page update must send the version it read plus one, else 409
+  ([community](https://community.atlassian.com/t5/Confluence-questions/HTTP-error-409-with-REST-API/qaq-p/797717)).
+- Wikipedia (MediaWiki): the "edit conflict", an edit names the revision it started from.
+- Hibernate: [Locking](https://docs.hibernate.org/orm/5.2/userguide/html_single/chapters/locking/Locking.html).
+
+The same sources draw the line used here: optimistic where collisions are rare, locks where they are common (a common
+rule of thumb, not a vendor figure: above roughly 10 to 15% collisions, locks do better).
+
+**Tests:** the edit-during-deletion timeline (the edit fails, the account stays deleted); two deletions at once (one
+204, the other 409 or 401, one email); AdminBootstrap promoting a registered unverified account, and two instances
+starting together. Each was checked to fail without its fix.
 
 ### Edit profile now; email change later
 

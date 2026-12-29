@@ -12,7 +12,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Optional;
 import java.util.Set;
@@ -37,19 +39,22 @@ public class AdminBootstrap implements ApplicationRunner {
     private final UserRepository userRepository;
     private final EmailVerificationService emailVerificationService;
     private final Validator validator;
+    private final TransactionTemplate transactions;
 
     public AdminBootstrap(@Value("${app.admin-email:}") String adminEmail,
                           @Value("${app.admin-password:}") String adminPassword,
                           UserService userService,
                           UserRepository userRepository,
                           EmailVerificationService emailVerificationService,
-                          Validator validator) {
+                          Validator validator,
+                          TransactionTemplate transactions) {
         this.adminEmail = adminEmail == null ? "" : adminEmail.strip();
         this.adminPassword = adminPassword == null ? "" : adminPassword;
         this.userService = userService;
         this.userRepository = userRepository;
         this.emailVerificationService = emailVerificationService;
         this.validator = validator;
+        this.transactions = transactions;
     }
 
     @Override
@@ -57,11 +62,22 @@ public class AdminBootstrap implements ApplicationRunner {
         if (adminEmail.isEmpty()) {
             return;
         }
-        Optional<User> user = userService.findUserByEmail(adminEmail);
-        if (user.isEmpty() && !adminPassword.isEmpty()) {
+        if (userService.findUserByEmail(adminEmail).isEmpty() && !adminPassword.isEmpty()) {
             create();
-            user = userService.findUserByEmail(adminEmail);
         }
+        try {
+            transactions.executeWithoutResult(status -> makeAdmin());
+        } catch (OptimisticLockingFailureException e) {
+            // The account changed between our read and our save, e.g. another copy of the app starting at the same
+            // moment made it an admin: read it again and try once more.
+            log.info("The admin account {} changed meanwhile; trying again.", adminEmail);
+            transactions.executeWithoutResult(status -> makeAdmin());
+        }
+    }
+
+    /** One transaction, so verifying and promoting change one copy of the account and are saved together. */
+    private void makeAdmin() {
+        Optional<User> user = userService.findUserByEmail(adminEmail);
         if (user.isEmpty()) {
             log.warn("ADMIN_EMAIL {} has not registered yet. Set ADMIN_PASSWORD, or register that account, then restart.", adminEmail);
             return;
