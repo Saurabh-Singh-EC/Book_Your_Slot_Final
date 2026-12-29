@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
 
 /**
  * Proves that an account's email address belongs to the person who registered it: a link valid for
- * {@link #LINK_VALIDITY}, usable once, emailed after registration; a new link replaces the old one. Only a hash of the
+ * {@link #LINK_VALIDITY}, usable once, emailed after registration; a new link replaces the old one (one per user). Only a hash of the
  * key is stored ({@link LinkKeys}).
  */
 @Service
@@ -46,29 +46,33 @@ public class EmailVerificationService {
         this.linkTemplate = linkTemplate;
     }
 
-    /** Replaces any earlier link of the user; the email is sent by AccountMailer once this transaction commits. */
+    /** The first link of a new account; the email is sent by AccountMailer once this transaction commits. */
     @Transactional
-    public void sendLink(User user) {
-        repository.deleteByUserId(user.getId());
+    public void sendFirstLink(User user) {
         String key = LinkKeys.newKey();
         LocalDateTime now = LocalDateTime.now(clock);
         repository.save(new EmailVerification(user, LinkKeys.hash(key), now, now.plus(LINK_VALIDITY)));
-        events.publishEvent(new EmailVerificationRequested(user.getId(), user.getEmail(), linkTemplate.replace("{key}", key)));
-        log.info("Email verification link created for user {}", user.getId());
+        publish(user, key);
     }
 
-    /** A new link for an unverified account, unless one was sent less than {@link #RESEND_INTERVAL} ago. */
+    /**
+     * A new link for an unverified account, unless one was sent less than {@link #RESEND_INTERVAL} ago. The check and
+     * the replacement are one conditional update, so requests arriving together send one email, not one each.
+     */
     @Transactional
     public void resendLink(User user) {
         if (user.isEmailVerified()) {
             return;
         }
+        String key = LinkKeys.newKey();
         LocalDateTime now = LocalDateTime.now(clock);
-        boolean sentRecently = repository.findFirstByUserIdOrderByCreatedAtDesc(user.getId())
-                .map(link -> link.getCreatedAt().plus(RESEND_INTERVAL).isAfter(now))
-                .orElse(false);
-        if (!sentRecently) {
-            sendLink(user);
+        int replaced = repository.replaceIfCreatedUntil(user.getId(), LinkKeys.hash(key), now, now.plus(LINK_VALIDITY),
+                now.minus(RESEND_INTERVAL));
+        if (replaced == 1) {
+            publish(user, key);
+        } else if (!repository.existsByUserId(user.getId())) {
+            // Registered on the version before email verification, during an update: there is no link to replace.
+            sendFirstLink(user);
         }
     }
 
@@ -90,5 +94,10 @@ public class EmailVerificationService {
             userRepository.save(user);
         }
         repository.deleteByUserId(user.getId());
+    }
+
+    private void publish(User user, String key) {
+        events.publishEvent(new EmailVerificationRequested(user.getId(), user.getEmail(), linkTemplate.replace("{key}", key)));
+        log.info("Email verification link created for user {}", user.getId());
     }
 }

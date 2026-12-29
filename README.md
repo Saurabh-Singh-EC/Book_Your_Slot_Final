@@ -406,6 +406,7 @@ The schema is owned by [Flyway](https://documentation.red-gate.com/flyway). Ever
 | `V4__role_column_on_user.sql` | each user's role becomes a column of the user; the permissions of each role are defined in code (`Role`) |
 | `V5__long_user_ids_and_required_user_fields.sql` | user ids become BIGINT like every other id; a user's names, email, password and address are required |
 | `V6__email_verification.sql` | when each account's email was verified (accounts that existed before count as verified), and the verification links (only a hash of their key) |
+| `V7__one_email_verification_link_per_user.sql` | at most one verification link per user (a unique key; older duplicates removed) |
 
 At startup Flyway applies, in order, the files the database has not had yet, and records them in the
 `flyway_schema_history` table. Hibernate then only checks that the entities match the tables

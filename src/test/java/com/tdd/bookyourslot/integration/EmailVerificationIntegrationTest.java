@@ -5,7 +5,10 @@ import com.tdd.bookyourslot.integration.support.Mailbox;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -96,6 +99,40 @@ class EmailVerificationIntegrationTest extends AbstractIntegrationTest {
         assertThat(storedHash(email)).isEqualTo(stored);
         assertThat(mailbox().count(email, SUBJECT)).isEqualTo(1);
         confirm(key).assertStatus(204);
+    }
+
+    /** The resend limit holds also for requests arriving at the same moment (a script, a double-click). */
+    @Test
+    void resendsArrivingTogetherSendOneEmail() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+        String first = keyIn(mailbox().latestTo(email, SUBJECT));
+        allowResend(email);
+        List<Callable<ApiResponse>> requests = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            requests.add(() -> resend(email));
+        }
+
+        assertThat(runAtTheSameTime(requests)).extracting(ApiResponse::status).containsOnly(202);
+
+        newKeyAfter(email, first);
+        Thread.sleep(1000); // any further email would be sent by now: they go out right after each commit
+        assertThat(mailbox().count(email, SUBJECT)).isEqualTo(2);
+        assertThat(links(email)).isOne();
+    }
+
+    @Test
+    void anUnverifiedAccountWithoutALinkGetsOneOnResend() throws Exception {
+        String email = uniqueEmail();
+        register(email).assertStatus(201);
+        String first = keyIn(mailbox().latestTo(email, SUBJECT));
+        // As for an account registered on the version before email verification, during an update.
+        jdbcTemplate.update("delete from email_verification where fk_user_id = (select id from user_info where email = ?)", email);
+
+        resend(email).assertStatus(202);
+
+        confirm(newKeyAfter(email, first)).assertStatus(204);
+        assertThat(isVerified(email)).isTrue();
     }
 
     @Test

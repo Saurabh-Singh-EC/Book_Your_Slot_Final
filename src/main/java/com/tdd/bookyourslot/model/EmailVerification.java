@@ -6,7 +6,10 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-/** An email verification link waiting to be used. Only a hash of its key is stored, so the table gives no working links. */
+/**
+ * An email verification link waiting to be used, at most one per user. Only a hash of its key is stored, so the table
+ * gives no working links.
+ */
 @Getter
 @NoArgsConstructor
 @Entity
@@ -17,8 +20,8 @@ public class EmailVerification {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "fk_user_id", nullable = false)
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "fk_user_id", nullable = false, unique = true)
     private User user;
 
     /** SHA-256 of the key in the link, in hex. */

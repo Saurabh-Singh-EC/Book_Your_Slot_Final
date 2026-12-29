@@ -55,7 +55,7 @@ public class UserService {
     @Transactional
     public UserResponseDTO registerNewUser(RegisterRequestDTO request) {
         User user = save(request);
-        emailVerificationService.sendLink(user);
+        emailVerificationService.sendFirstLink(user);
         return UserResponseDTO.from(user);
     }
 

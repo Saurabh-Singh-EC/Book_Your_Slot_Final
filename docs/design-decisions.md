@@ -581,6 +581,25 @@ does not expire.
   (`new ProviderManager(provider)`), the pattern Spring Security documents for this (found after build #7).
 - The link is valid 24 hours and works once; a new one replaces the old; only a hash of its key is stored.
   `resend` answers 202 for any email and sends at most one email every 2 minutes per account.
+- Asked: "Why do we need to implement the resend logic on the server side? Should it not be on the front end?"
+  Both, with different jobs. The API is public: a script calls `resend` without ever opening the front end, so a limit
+  only there is a disabled button an attacker never sees. The server's limit protects someone else's inbox (anyone
+  can type your address) and the Mailjet account (quota, and a sender marked as spam gets blocked, then reset emails
+  stop too), for every client. The front end disables the button for 2 minutes with a countdown, so a normal user
+  never meets the limit. Front-end checks are for convenience, server checks for protection. Per-IP limits at the
+  edge (deferred rate limiting) cannot replace it: an attacker changes IPs and still targets one address.
+- The limit must also hold for requests arriving together: the first version checked "last link older than 2
+  minutes?" and then wrote, so 5 simultaneous resends sent 5 emails (found in the review). Asked: "Is it correct to
+  lock the row? I don't think so, is there any other way?" Options: lock the user's row (works, but locks the whole
+  account for a rule about the link); optimistic locking (a new `version` column and exception handling);
+  an external rate limiter such as Redis (one more system for one rule); accepting the race (100 requests would send
+  100 emails). **Chosen: an atomic conditional update**, one statement "replace this user's link only if it was
+  created 2 minutes ago or earlier", and the number of changed rows says whether to send. Simultaneous requests wait
+  only for that row, and MySQL checks the condition again on what the first one wrote, so exactly one email goes out.
+  V7 adds a unique key per user, so the database enforces one link per user, and registration only inserts. An
+  unverified account with no link (registered on the old version during an update) gets one inserted; if two such
+  requests arrive at the same moment, the unique key lets one in and the other answers 409 (no second email).
+  Test: 5 simultaneous resends, 5 × 202, one email (5 before).
 - The link points to the front end's page (`VERIFICATION_LINK_URL`), which sends the key to
   `POST /auth/email-verification/confirm`. Not a GET that verifies: email scanners and link previews open links by
   themselves, and a GET must not change data.
