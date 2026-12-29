@@ -610,8 +610,9 @@ does not expire.
   verifies, as the reset link proved the inbox.
 - An admin endpoint "verify this user" (for someone whose email never arrives) was recommended and is **postponed**:
   "I don't need the admin endpoint for now". Until then such a user asks for a new link, or an operator marks the
-  email verified in the database. Deleting accounts never verified comes with
-  [Delete my account](#delete-my-account-erase-the-person-keep-the-anonymous-history) (step 3).
+  email verified in the database. Accounts never verified are removed 7 days after
+  their last verification email ([Delete my account](#delete-my-account-erase-the-person-keep-the-anonymous-history),
+  step 3).
 - e2e: the tests read the link from the throwaway cluster's Mailpit, so the real flow is tested on every run and
   nothing goes to Mailjet. (Asked earlier: "if we do this, the e2e tests fail; what is the standard way?" Accounts
   verified through a real admin feature, one or two tests that read a test mail server, never a test-only endpoint
@@ -682,8 +683,19 @@ alternative keeps all rules in services, also common). "Yes keep it."
 
 **Steps:** 1. the deletion itself (`918f494`); 2. a confirmation email to the old address ("Your account was deleted",
 which also warns the real owner if someone else did it; sent after the deletion commits, so a failed one sends
-nothing); 3. a daily job that really deletes accounts never verified
-7 days after registering (they cannot log in, so they have no bookings or notifications); 4. docs.
+nothing; `63941d1`); 3. a daily job that removes accounts never verified (below); 4. docs.
+
+**Accounts never verified** (step 3, "yes start step 3 with 7 days"): they cannot log in, but hold personal data for
+no purpose (nDSG), keep the address taken (a mistyped or someone else's address answers 409 to its real owner), and
+pile up (bots, abandoned sign-ups). A daily job (`@Scheduled`, 3:00 cinema time) removes those still unverified
+**7 days after their last verification email** (not 30: a mistyped address would stay blocked for a month). Counted
+from the last email, since the app has no registration date and a "send again" fairly gives 7 more days; an account
+with no link at all (registered on the version before verification) goes too. Deleted, not anonymized: they never
+logged in, so nothing must be kept. Never an admin or an account with bookings or notifications (possible in theory:
+unverified accounts could log in for a short time before login was refused for them). The delete checks again that
+each account is still unverified and has no newer link, so one that verifies or asks for a new link at that moment
+stays. No email to them: the address was never confirmed and may be a stranger's. Every copy of the app runs the job;
+deleting what another copy already deleted changes nothing, so no extra locking (ShedLock) is needed.
 
 ### Edit profile now; email change later
 

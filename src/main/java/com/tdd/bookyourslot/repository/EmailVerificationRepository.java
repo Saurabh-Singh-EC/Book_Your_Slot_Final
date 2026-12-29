@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Optional;
 
 public interface EmailVerificationRepository extends JpaRepository<EmailVerification, Long> {
@@ -32,4 +33,9 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
                               @Param("createdUntil") LocalDateTime createdUntil);
 
     boolean existsByUserId(Long userId);
+
+    /** The links of these users sent at or before {@code sentUntil}; a newer one stays. */
+    @Modifying
+    @Query("delete from EmailVerification ev where ev.user.id in :userIds and ev.createdAt <= :sentUntil")
+    void deleteOfUsersSentUntil(@Param("userIds") Collection<Long> userIds, @Param("sentUntil") LocalDateTime sentUntil);
 }

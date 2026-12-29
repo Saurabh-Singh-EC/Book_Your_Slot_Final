@@ -162,8 +162,9 @@ curl -X POST http://localhost:9080/api/v1/auth/email-verification/confirm -H 'Co
 ```
 
 Logging in before that answers 403. A lost or expired link: `POST /api/v1/auth/email-verification/resend` with
-`{"email":"ada@example.com"}` sends a new one (at most every 2 minutes). The admin from `ADMIN_EMAIL` and accounts
-from before email verification are already verified.
+`{"email":"ada@example.com"}` sends a new one (at most every 2 minutes). An account still not verified 7 days after
+its last verification email is removed (daily at 3:00), and the address can register again. The admin from
+`ADMIN_EMAIL` and accounts from before email verification are already verified.
 
 ## API
 
@@ -208,7 +209,7 @@ with 401.
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/register` | Create an account (201). Passwords: 12 to 72 characters, English letters, digits and special characters only (no spaces or accented letters), no other rules; the other fields at most 255. The account gets an email with a verification link (sent in the background) |
+| POST | `/register` | Create an account (201). Passwords: 12 to 72 characters, English letters, digits and special characters only (no spaces or accented letters), no other rules; the other fields at most 255. The account gets an email with a verification link (sent in the background); not verified within 7 days of the last one, it is removed |
 | POST | `/email-verification/confirm` | Verify the email address: body `{"key": "..."}` from the link (valid 24 hours, single use), 204. Only a hash of the key is stored |
 | POST | `/email-verification/resend` | A new verification link: body `{"email": "..."}`. 202 whether or not the email exists or is verified; at most one email every 2 minutes, and a new link replaces the old one |
 | POST | `/login` | Returns `access_token`, `refresh_token` and the user |
@@ -536,8 +537,7 @@ Mailpit, scripts, the environment pipeline); the app pipeline is the `Jenkinsfil
 - One cinema only.
 - Logout happens only in the client: the server keeps accepting a token until it expires (a server-side logout is
   planned).
-- An account cannot change its email yet, and no admin can verify an email by hand. Accounts that never verified
-  their email are not removed yet.
+- An account cannot change its email yet, and no admin can verify an email by hand.
 - No API documentation (OpenAPI/Swagger) yet.
 
 Why these are postponed, and what is planned: [docs/design-decisions.md](docs/design-decisions.md#deferred-decisions).
