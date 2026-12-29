@@ -560,9 +560,11 @@ does not expire.
   verified through a real admin feature, one or two tests that read a test mail server, never a test-only endpoint
   that hands out keys, an anti-pattern.)
 
-**Status:** step 1 (2026-12-29, `974aa13`) sends and confirms the links. Step 2 (2026-12-29) blocks login for
-unverified accounts; the integration tests mark their users verified in the database, the e2e users confirm through
-the throwaway cluster's Mailpit (port 30825 on the kind network).
+**Status:** done 2026-12-29, in three steps: `974aa13` sends and confirms the links; `04a14f5` refuses login until
+verified (the integration tests mark their users verified in the database, the e2e users confirm through the
+throwaway cluster's Mailpit, see the [CI/CD FAQ](cicd-faq.md#how-do-the-end-to-end-tests-log-in-when-a-new-user-must-confirm-their-email-first));
+then the docs (README "First steps", FAQ). Still open: the admin endpoint (postponed), deleting never-verified
+accounts, and the front end's `/verify-email` page.
 
 ### Edit profile now; email change later
 

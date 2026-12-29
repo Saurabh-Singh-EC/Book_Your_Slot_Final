@@ -149,6 +149,22 @@ curl -X POST http://localhost:9080/api/v1/admin/showtimes -H "Authorization: Bea
 The show is bookable straight away: `GET /api/v1/movies` lists the movie, and `GET /api/v1/showtimes/{id}/seats`
 shows its seat map with the seat ids a customer books with.
 
+**4. A customer account** can log in only after confirming its email address. Register, then open the email
+"Confirm your email address for BookYourSlot" (sent through Mailjet, valid 24 hours) and send the key from its link
+(`…/verify-email?key=<key>`). The link points to the front end's page, which does this; until it exists, send it by
+hand:
+
+```bash
+curl -X POST http://localhost:9080/api/v1/auth/register -H 'Content-Type: application/json' \
+  -d '{"firstName":"Ada","lastName":"Lovelace","email":"ada@example.com","password":"Choose-a-password1","address":"1 Main Street"}'
+curl -X POST http://localhost:9080/api/v1/auth/email-verification/confirm -H 'Content-Type: application/json' \
+  -d '{"key":"<key>"}'
+```
+
+Logging in before that answers 403. A lost or expired link: `POST /api/v1/auth/email-verification/resend` with
+`{"email":"ada@example.com"}` sends a new one (at most every 2 minutes). The admin from `ADMIN_EMAIL` and accounts
+from before email verification are already verified.
+
 ## API
 
 A success returns the data itself, and the HTTP status says what happened: `200` (here it is), `201` (created; the

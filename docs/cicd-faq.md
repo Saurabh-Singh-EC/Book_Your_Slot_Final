@@ -348,7 +348,8 @@ by the build, end-to-end and smoke-test stages, so those settings exist once. Fo
 smoke-test stage.)
 
 **Question:** "Why does it need the `kind` network?" The throwaway cluster publishes no port on the Mac, so a
-container on the same Docker network reaches it directly at `http://bys-e2e-<build>-control-plane:30081`.
+container on the same Docker network reaches it directly at `http://bys-e2e-<build>-control-plane:30081` (the app)
+and `:30825` (Mailpit's API, for the verification emails).
 Alternatives not taken: a second fixed port would mean recreating the local cluster and allow one run at a time;
 `kubectl port-forward` is meant for debugging and can drop during a long run; running the tests as a pod in the
 cluster needs a test image or Job to maintain. In the cloud this goes away: the CI runner reaches the cluster over
@@ -558,6 +559,17 @@ login and no encryption, so `values-e2e.yaml` sets `MAIL_SMTP_AUTH` and `MAIL_SM
 else they stay `true`. (That is what "make the mail security configurable" meant: before, login and encryption were
 always on in `application.yml`; now they are settings that default to on, and only the throwaway cluster turns them
 off.)
+
+### How do the end-to-end tests log in, when a new user must confirm their email first?
+
+Like a real user: each test user registers, the tests read the verification email from the throwaway cluster's
+Mailpit through its API (`-De2e.mailpitUrl`), send the key from its link to `POST /auth/email-verification/confirm`,
+and then log in. So every run tests the real flow, including that the email is sent. For that, Mailpit's Service in
+`deploy/e2e/mailpit.yaml` is a NodePort (30825), reachable like the app only from containers on the `kind` network,
+and the Jenkinsfile passes its address. The smoke tests need none of this: they only log in as the admin, who is
+verified at startup. The standard ways considered (2026-12-29): read a test mail server (chosen), or verify through
+a real admin feature; never a test-only endpoint that hands out keys. The integration tests, which run inside the
+build, mark their users verified in the database instead, and test the email flow in their own class.
 
 ### How much memory does it need?
 
