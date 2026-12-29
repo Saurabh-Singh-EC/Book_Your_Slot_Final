@@ -255,8 +255,8 @@ method, fewer files changed but every new method would have to remember it. Test
 once all get 201, 10 reset requests at once all get 202 and an email (both failed before). "Yes start the read
 committed fix."
 
-Found with it: `reset_password.email` has no index, so each reset request's delete reads the whole table, which only
-grows (planned separately).
+Found with it: `reset_password.email` had no index, so each reset request's delete read the whole table, which only
+grows. V8 adds it (a test checks that MySQL's plan for that delete uses the index; without it, none).
 
 ### Open points
 
