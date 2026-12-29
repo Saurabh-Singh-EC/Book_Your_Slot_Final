@@ -629,8 +629,9 @@ email verification change is all correct and maintainable") found and fixed: sim
 ([READ COMMITTED](#read-committed-for-the-whole-app), `cd5d951`), simultaneous resends sending one email each (the
 conditional update above, `64d9050`), and a missing unit test for the time rules (`EmailVerificationServiceTest`, a
 fixed clock far from UTC; the expired-link integration test now uses the app's clock, it passed before only because
-the database's clock was an hour behind). Still open: the admin endpoint (postponed), deleting never-verified
-accounts, and the front end's `/verify-email` page.
+the database's clock was an hour behind). Still open: the admin endpoint (postponed) and the front end's
+`/verify-email` page. (Deleting never-verified accounts, also open then, was built as step 3 of
+[Delete my account](#delete-my-account-erase-the-person-keep-the-anonymous-history), `4dee62f`.)
 
 ### Delete my account: erase the person, keep the anonymous history
 
@@ -678,12 +679,17 @@ alternative keeps all rules in services, also common). "Yes keep it."
   longer be cancelled. Not chosen: cancel them anyway, or refuse the deletion until the show is over.
 - Admin accounts: refused, 409 ("I'd refuse self-deletion"), so the cinema cannot lose its admins; the ADMIN_EMAIL
   account would be created again at the next restart anyway.
-- Immediately, no grace period ("immediately: it's simpler"): nothing to undo, no scheduled job.
+- Immediately, no grace period ("immediately: it's simpler"): nothing to undo, no job that finishes deletions
+  later. (The one scheduled job, for accounts never verified, is a separate thing: below.)
 - Endpoint: `DELETE` on the user's own resource, so CORS now allows DELETE.
 
 **Steps:** 1. the deletion itself (`918f494`); 2. a confirmation email to the old address ("Your account was deleted",
 which also warns the real owner if someone else did it; sent after the deletion commits, so a failed one sends
-nothing; `63941d1`); 3. a daily job that removes accounts never verified (below); 4. docs.
+nothing; `63941d1`); 3. a daily job that removes accounts never verified (below, `4dee62f`); 4. a read-through of
+the docs so they all agree.
+
+**Status:** done 2026-12-29. Jenkins build #9 green (348 tests, e2e 61 with 1 skipped, smoke 5 with 1 skipped) and
+deployed to the local cluster, where V8 and V9 were applied.
 
 **Accounts never verified** (step 3, "yes start step 3 with 7 days"): they cannot log in, but hold personal data for
 no purpose (nDSG), keep the address taken (a mistyped or someone else's address answers 409 to its real owner), and
@@ -822,8 +828,8 @@ its own 2-minute limit.
 **Search and filter for films** (by date, language, genre), for the front end's browsing page. Left out of the first
 version on purpose; no endpoint yet.
 
-**Email change**, with verification of the new address. (Delete my account, also on this list before, is being
-built: [Delete my account](#delete-my-account-erase-the-person-keep-the-anonymous-history).)
+**Email change**, with verification of the new address. (Delete my account, also on this list before, was built
+on 2026-12-29: [Delete my account](#delete-my-account-erase-the-person-keep-the-anonymous-history).)
 
 **Front end: Angular** (leaning), *2026-12-26/27.* Compared with React: Angular is a complete framework with one
 standard way, dependency injection and services, familiar coming from Spring; React has the biggest community and
