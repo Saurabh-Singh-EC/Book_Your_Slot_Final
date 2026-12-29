@@ -2,12 +2,21 @@ package com.tdd.bookyourslot.integration;
 
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * What a browser does when a page from another address calls the API (the test profile allows
@@ -17,6 +26,10 @@ class CorsIntegrationTest extends AbstractIntegrationTest {
 
     private static final String ALLOWED = "http://frontend.example";
     private static final String UNKNOWN = "https://evil.example";
+
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping handlerMapping;
 
     @Test
     void aPreflightFromTheFrontEndIsAllowedWithoutAToken() throws Exception {
@@ -53,6 +66,35 @@ class CorsIntegrationTest extends AbstractIntegrationTest {
     @Test
     void onlyTheMethodsTheApiUsesAreAllowed() throws Exception {
         assertThat(perform(preflight(ALLOWED, "/api/v1/bookings", "DELETE")).getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void everyMethodAnEndpointUsesIsAllowed() throws Exception {
+        // A new endpoint with a method CORS does not allow would work in Postman but fail in the browser.
+        Set<String> used = new TreeSet<>();
+        handlerMapping.getHandlerMethods().keySet().stream()
+                .filter(mapping -> mapping.getPatternValues().stream().anyMatch(path -> path.startsWith("/api/")))
+                .forEach(mapping -> mapping.getMethodsCondition().getMethods().stream().map(RequestMethod::name).forEach(used::add));
+
+        assertThat(used).contains("GET", "POST", "PUT");
+        for (String method : used) {
+            assertThat(perform(preflight(ALLOWED, "/api/v1/movies", method)).getStatus()).as(method).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void theFrontEndCanEditTheProfile() throws Exception {
+        String token = registerAndLogin(uniqueEmail());
+
+        MockHttpServletResponse preflight = perform(preflight(ALLOWED, "/api/v1/users/me", "PUT"));
+        MockHttpServletResponse call = perform(put("/api/v1/users/me").header("Origin", ALLOWED)
+                .header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(objectMapper.writeValueAsString(Map.of("firstName", "Ada", "lastName", "Admin", "address", "1 Main Street"))));
+
+        assertThat(preflight.getStatus()).isEqualTo(200);
+        assertThat(preflight.getHeader("Access-Control-Allow-Methods")).contains("PUT");
+        assertThat(call.getStatus()).isEqualTo(200);
+        assertThat(call.getHeader("Access-Control-Allow-Origin")).isEqualTo(ALLOWED);
     }
 
     @Test

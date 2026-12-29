@@ -335,7 +335,11 @@ gets the answer.)
 **Decision:** first the plan was to serve website and API from one address and skip CORS; then CORS was switched on
 for the front end's development servers: `CORS_ALLOWED_ORIGINS`, locally Angular's `localhost:4200` and Vite's
 `localhost:5173` (keep the one in use), empty by default and in UAT and prod until the front end's address exists.
-Only `GET` and `POST`, `Authorization` and `Content-Type`, no cookies.
+Only the methods the API uses (`GET`, `POST`, `PUT`), `Authorization` and `Content-Type`, no cookies.
+
+*2026-12-29:* `PUT` was missing. Editing the profile (`PUT /api/v1/users/me`) was added a day after CORS, so a
+browser front end would have been refused there, while Postman and the tests worked. `PUT` was added, and a test
+now checks that every method an endpoint uses is allowed, so a new endpoint cannot be forgotten again.
 
 **Question:** "Why is the CORS customizer `withDefaults()`, and why does `application-test.yml` define a URL?"
 `withDefaults()` means "use our `CorsConfigurationSource` bean"; without that bean nothing is allowed, Spring does not
@@ -375,9 +379,6 @@ skip the count for a huge "load more" list.
 
 - **API documentation (OpenAPI with Swagger UI)** was planned before the front end: generated from the controllers,
   on locally and in UAT, off in prod, so a front end can generate a typed client. It is not built yet.
-- **CORS allows only `GET` and `POST`**, but editing the profile (`PUT /api/v1/users/me`, added on 2026-12-27) uses
-  `PUT`, so a browser front end on another address would be refused there. `PUT` needs to be added to the allowed
-  methods.
 - Possible later, when a front end needs them: a `Location` header on 201 responses, `expires_in` in the login
   response.
 
@@ -603,9 +604,16 @@ or two tests read the email from a test mail server; never a test-only endpoint 
 and a workaround). The throwaway e2e cluster's Mailpit now makes reading the email possible without touching
 Mailjet.
 
+**Rate limiting**, *found 2026-12-29.* Nothing limits how often a request can be repeated: reset emails can be
+requested again and again for someone else's address (flooding their inbox and using up the Mailjet quota), and
+passwords can be guessed at the login without limit. For reset emails: at most one per account every few minutes
+(e.g. 2), still answering 202. Planned before the app faces the internet.
+
+**Search and filter for films** (by date, language, genre), for the front end's browsing page. Left out of the first
+version on purpose; no endpoint yet.
+
 **Email change**, with verification of the new address. **Delete my account**, required by the Swiss data protection
-law (nDSG) before real users. **Limit reset emails per account** (e.g. one every 2 minutes) and **check `MAIL_FROM` at
-startup.**
+law (nDSG) before real users. **Check `MAIL_FROM` at startup.**
 
 **Front end: Angular** (leaning), *2026-12-26/27.* Compared with React: Angular is a complete framework with one
 standard way, dependency injection and services, familiar coming from Spring; React has the biggest community and

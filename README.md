@@ -509,6 +509,5 @@ Mailpit, scripts, the environment pipeline); the app pipeline is the `Jenkinsfil
   planned).
 - Email addresses are not verified, and an account cannot be deleted or change its email yet.
 - No API documentation (OpenAPI/Swagger) yet.
-- CORS allows only `GET` and `POST`, so a browser front end on another address cannot edit the profile (`PUT`) yet.
 
 Why these are postponed, and what is planned: [docs/design-decisions.md](docs/design-decisions.md#deferred-decisions).
