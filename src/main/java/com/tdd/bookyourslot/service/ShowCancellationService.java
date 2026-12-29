@@ -9,7 +9,6 @@ import com.tdd.bookyourslot.repository.ShowSeatRepository;
 import com.tdd.bookyourslot.repository.ShowtimeRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -50,7 +49,7 @@ public class ShowCancellationService {
         this.clock = clock;
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional
     public ShowCancellationResponseDTO cancelShowtime(Long showtimeId, String reason) {
         Showtime showtime = showtimeRepository.findByIdForUpdate(showtimeId)
                 .orElseThrow(() -> ApiException.notFound(SHOWTIME_NOT_FOUND));

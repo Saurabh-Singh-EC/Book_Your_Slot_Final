@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.*;
+import java.util.concurrent.Callable;
 
 import static com.tdd.bookyourslot.security.TokenProvider.AUDIENCE;
 import static com.tdd.bookyourslot.security.TokenProvider.ISSUER;
@@ -117,29 +117,32 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     void sameEmailRegisteredAtTheSameMomentHasOneWinnerAndNoServerError() throws Exception {
         String email = uniqueEmail();
         int attempts = 10;
-        ExecutorService pool = Executors.newFixedThreadPool(attempts);
-        try {
-            CountDownLatch go = new CountDownLatch(1);
-            List<Future<ApiResponse>> futures = new ArrayList<>();
-            for (int i = 0; i < attempts; i++) {
-                futures.add(pool.submit(() -> { go.await(); return register(email); }));
-            }
-            go.countDown();
-            List<ApiResponse> responses = new ArrayList<>();
-            for (Future<ApiResponse> future : futures) {
-                responses.add(future.get(60, TimeUnit.SECONDS));
-            }
-
-            assertThat(responses).filteredOn(r -> r.status() == 201).hasSize(1);
-            assertThat(responses).filteredOn(r -> r.status() != 201).hasSize(attempts - 1)
-                    .allSatisfy(r -> {
-                        assertThat(r.status()).isEqualTo(409);
-                        assertThat(r.text()).contains("Email already used");
-                    });
-            assertThat(jdbcTemplate.queryForObject("select count(*) from user_info where email = ?", Long.class, email)).isEqualTo(1);
-        } finally {
-            pool.shutdownNow();
+        List<Callable<ApiResponse>> requests = new ArrayList<>();
+        for (int i = 0; i < attempts; i++) {
+            requests.add(() -> register(email));
         }
+
+        List<ApiResponse> responses = runAtTheSameTime(requests);
+
+        assertThat(responses).filteredOn(r -> r.status() == 201).hasSize(1);
+        assertThat(responses).filteredOn(r -> r.status() != 201).hasSize(attempts - 1)
+                .allSatisfy(r -> {
+                    assertThat(r.status()).isEqualTo(409);
+                    assertThat(r.text()).contains("Email already used");
+                });
+        assertThat(jdbcTemplate.queryForObject("select count(*) from user_info where email = ?", Long.class, email)).isEqualTo(1);
+    }
+
+    /** Each registration also replaces the user's verification link: that must not lock other users out. */
+    @Test
+    void differentPeopleRegisteringAtTheSameMomentAllGetTheirAccount() throws Exception {
+        List<Callable<ApiResponse>> requests = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            String email = uniqueEmail();
+            requests.add(() -> register(email));
+        }
+
+        assertThat(runAtTheSameTime(requests)).extracting(ApiResponse::status).containsOnly(201);
     }
 
     @Test

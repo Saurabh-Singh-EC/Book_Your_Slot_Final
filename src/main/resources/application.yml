@@ -20,6 +20,10 @@ spring:
       idle-timeout: 30000
       # Row-lock wait limit (MySQL's default is 50s); a timeout becomes 409. MySQL has no per-query lock timeout.
       connection-init-sql: SET SESSION innodb_lock_wait_timeout = 5
+      # Every transaction, not MySQL's REPEATABLE READ: no gap locks (with them, "delete the old link, insert the new
+      # one" deadlocked when several people registered at once), and a check after a lock wait sees what committed
+      # meanwhile. Needs MySQL's binlog_format ROW, its default. See docs/design-decisions.md.
+      transaction-isolation: TRANSACTION_READ_COMMITTED
       # MySQL driver limits; by default it waits forever, so a frozen database (no answer, no refusal) hangs requests.
       data-source-properties:
         connectTimeout: ${DB_CONNECTION_TIMEOUT:5000}

@@ -18,10 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -115,31 +111,5 @@ class SchedulingConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
     private static long statuses(List<ApiResponse> responses, int status) {
         return responses.stream().filter(response -> response.status() == status).count();
-    }
-
-    /** Releases all requests at once from a start gate, so their transactions really overlap. */
-    private static List<ApiResponse> runAtTheSameTime(List<Callable<ApiResponse>> requests) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(requests.size());
-        try {
-            CountDownLatch ready = new CountDownLatch(requests.size());
-            CountDownLatch go = new CountDownLatch(1);
-            List<Future<ApiResponse>> futures = new ArrayList<>();
-            for (Callable<ApiResponse> request : requests) {
-                futures.add(pool.submit(() -> {
-                    ready.countDown();
-                    go.await();
-                    return request.call();
-                }));
-            }
-            ready.await();
-            go.countDown();
-            List<ApiResponse> responses = new ArrayList<>();
-            for (Future<ApiResponse> future : futures) {
-                responses.add(future.get());
-            }
-            return responses;
-        } finally {
-            pool.shutdownNow();
-        }
     }
 }

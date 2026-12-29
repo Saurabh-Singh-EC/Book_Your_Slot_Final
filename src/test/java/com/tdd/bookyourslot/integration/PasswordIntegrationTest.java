@@ -12,9 +12,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -153,6 +155,24 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
 
         // The password was not changed.
         login(email, PASSWORD).assertStatus(200);
+    }
+
+    /** Each request replaces that email's link: that must not lock other users' requests out. */
+    @Test
+    void differentPeopleAskingForAResetAtTheSameMomentAllGetALink() throws Exception {
+        List<String> emails = new ArrayList<>();
+        List<Callable<ApiResponse>> requests = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            String email = uniqueEmail();
+            registerVerified(email);
+            emails.add(email);
+            requests.add(() -> postPublic("/auth/password-reset", Map.of("email", email)));
+        }
+
+        assertThat(runAtTheSameTime(requests)).extracting(ApiResponse::status).containsOnly(202);
+        for (String email : emails) {
+            mailbox().latestTo(email, RESET_SUBJECT);
+        }
     }
 
     @Test

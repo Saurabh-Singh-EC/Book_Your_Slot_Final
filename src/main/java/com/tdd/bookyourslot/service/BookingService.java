@@ -13,7 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -68,7 +67,7 @@ public class BookingService {
         this.clock = clock;
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional
     public BookingResponseDTO bookSeats(BookSeatsRequestDTO request, User user) {
         Set<Long> seatIds = new TreeSet<>(request.seatIds());
         if (seatIds.size() != request.seatIds().size()) {
@@ -118,7 +117,7 @@ public class BookingService {
         return bookingRepository.findAllByUserIdNewestFirst(user.getId(), withoutSort(pageable)).map(BookingResponseDTO::from);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional
     public BookingResponseDTO cancelBooking(Long bookingId, User requester) {
         // Same lock order as booking: the show (shared), then the booking, then its seats.
         // The booking is loaded only by the locked read, so it reflects any cancel that committed while we waited.

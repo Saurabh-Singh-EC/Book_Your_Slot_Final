@@ -362,6 +362,9 @@ Who does what in the pipeline (Jenkins, the build container, Trivy, the registry
 | Kubernetes | kind, Docker Desktop Kubernetes, k3d, minikube | EKS, GKE, AKS, DigitalOcean (paid) |
 | MySQL | outside the cluster: the docker compose MySQL | managed DB per environment: RDS, Cloud SQL, Azure (backups, failover) |
 
+- The managed MySQL must keep **`binlog_format=ROW`** (MySQL's default since 8.0, also on RDS, Cloud SQL and Azure):
+  the app runs every transaction at READ COMMITTED, and with statement-based logging MySQL refuses writes at that
+  level ([why READ COMMITTED](design-decisions.md#read-committed-for-the-whole-app)).
 - Environments do not need separate clusters: one cluster with three **namespaces** is enough to start.
   Companies usually give prod its own cluster.
 - **GitHub cannot reach a laptop cluster**, so locally CI/CD runs on **Jenkins on the same machine** (two

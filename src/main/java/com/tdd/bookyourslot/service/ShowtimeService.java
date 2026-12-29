@@ -13,7 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -50,7 +49,7 @@ public class ShowtimeService {
      * Concurrent schedulings on one screen wait for each other on the screen's lock; READ COMMITTED lets the
      * overlap check see a show that was saved while waiting.
      */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional
     public ScheduledShowtimeResponseDTO scheduleShowtime(CreateShowtimeRequestDTO request) {
         Movie movie = movieService.getMovie(request.movieId());
         if (!movie.isActive()) {

@@ -587,32 +587,6 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
     // ==== helpers ===================================================================================
 
-    /** Starts every request at once (as close as threads allow) and returns the responses in task order. */
-    private static List<ApiResponse> runAtTheSameTime(List<Callable<ApiResponse>> requests) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(requests.size());
-        try {
-            CountDownLatch ready = new CountDownLatch(requests.size());
-            CountDownLatch go = new CountDownLatch(1);
-            List<Future<ApiResponse>> futures = new ArrayList<>();
-            for (Callable<ApiResponse> request : requests) {
-                futures.add(pool.submit(() -> {
-                    ready.countDown();
-                    go.await();
-                    return request.call();
-                }));
-            }
-            ready.await();
-            go.countDown();
-            List<ApiResponse> responses = new ArrayList<>();
-            for (Future<ApiResponse> future : futures) {
-                responses.add(future.get(60, TimeUnit.SECONDS));
-            }
-            return responses;
-        } finally {
-            pool.shutdownNow();
-        }
-    }
-
     private record Timed(ApiResponse response, Duration took) {}
 
     private static Timed timed(Callable<ApiResponse> request) throws Exception {

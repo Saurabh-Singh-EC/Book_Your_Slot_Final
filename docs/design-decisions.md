@@ -99,8 +99,8 @@ taken and gets 409.
    overlapping seats queue instead of deadlocking.
 3. Check they are AVAILABLE, write the booking, mark them BOOKED, commit.
 
-Bookings and cancellations use READ COMMITTED, so the checks see what committed while they waited, and wait at most
-5 seconds for a lock (`innodb_lock_wait_timeout`); a timeout or deadlock becomes 409 "try again".
+Every transaction uses READ COMMITTED ([since 2026-12-29 for the whole app](#read-committed-for-the-whole-app)), so the
+checks see what committed while they waited, and wait at most 5 seconds for a lock (`innodb_lock_wait_timeout`); a timeout or deadlock becomes 409 "try again".
 
 | Situation | What happens |
 |---|---|
@@ -224,6 +224,39 @@ screens are not affected, and bookings never lock a screen. A test fires 10 over
 one show is saved (without the lock, 8 to 10 were), and a triple submit creates the show once (without the lock,
 three times). Not used: SERIALIZABLE (more deadlocks), a `version` column (optimistic locking, see above), Java
 `synchronized` (does not work across copies of the app).
+
+### READ COMMITTED for the whole app
+
+*2026-12-29, found in the review of email verification*
+
+**What was wrong:** only bookings, cancellations and scheduling ran at READ COMMITTED; everything else used MySQL's
+default, REPEATABLE READ. There, a delete that finds nothing still locks the gap in the index where the row would
+be. Registering (since email verification) and asking for a password reset both "delete the old link, insert the
+new one", so people doing it at the same moment locked each other's inserts out: a deadlock. Of 10 people
+registering at once, only 1 to 4 got their account, the others 409 "The booking is being processed by another user."
+Of 10 reset requests at once, up to 8 got 409 and no email. (Found by a test sending them at the same moment; under
+READ COMMITTED, 50 of 50 registrations worked.)
+
+**Question:** "Will READ COMMITTED not impact anything else?" What changes, checked against every transaction:
+- Locks: only the rows read or changed are locked, no gaps. Nothing relied on gap locks: every lock already ran at
+  READ COMMITTED, and duplicates (e.g. an email) are stopped by unique keys, which work the same.
+- Reads: each query sees the latest committed data instead of one snapshot for the whole transaction. Only read-only
+  requests with two queries notice it (a page and its total, notifications and the unread count): if someone commits
+  between them, one answer can be off by one. Nothing is written based on them, and the next request is right.
+- Overwriting each other's changes (two profile edits at once): the same at both levels in MySQL, the last one wins.
+- MySQL must keep `binlog_format=ROW` (its default since 8.0, and on managed databases): with statement-based
+  logging it refuses writes at READ COMMITTED ([deployment notes](deployment-notes.md#7-local-vs-cloud)).
+
+It is also the default of PostgreSQL, Oracle and SQL Server; MySQL is the exception.
+
+**Decision:** one setting for every transaction (`spring.datasource.hikari.transaction-isolation` in
+`application.yml`); the four methods that set it themselves no longer do. Not chosen: setting it on each affected
+method, fewer files changed but every new method would have to remember it. Tests: 10 different people registering at
+once all get 201, 10 reset requests at once all get 202 and an email (both failed before). "Yes start the read
+committed fix."
+
+Found with it: `reset_password.email` has no index, so each reset request's delete reads the whole table, which only
+grows (planned separately).
 
 ### Open points
 

@@ -17,8 +17,16 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mysql.MySQLContainer;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -80,6 +88,35 @@ public abstract class AbstractIntegrationTest {
     /** The emails the app sent during the tests. */
     protected Mailbox mailbox() {
         return new Mailbox(MAILPIT, objectMapper);
+    }
+
+    /**
+     * Starts every request at once from a start gate (as close as threads allow), so their transactions really
+     * overlap, and returns the responses in task order.
+     */
+    protected static List<ApiResponse> runAtTheSameTime(List<Callable<ApiResponse>> requests) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(requests.size());
+        try {
+            CountDownLatch ready = new CountDownLatch(requests.size());
+            CountDownLatch go = new CountDownLatch(1);
+            List<Future<ApiResponse>> futures = new ArrayList<>();
+            for (Callable<ApiResponse> request : requests) {
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    go.await();
+                    return request.call();
+                }));
+            }
+            ready.await();
+            go.countDown();
+            List<ApiResponse> responses = new ArrayList<>();
+            for (Future<ApiResponse> future : futures) {
+                responses.add(future.get(60, TimeUnit.SECONDS));
+            }
+            return responses;
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     /** Sends the request and returns status + parsed JSON body. Never throws on 4xx/5xx. */
