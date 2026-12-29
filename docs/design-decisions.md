@@ -717,8 +717,12 @@ that a profile edit, password change or reset in progress could write the old ro
   for 7 days.
 - The job removes all qualifying accounts in one go; to split into batches only if very many (bots) ever pile up.
 
-Still to do: a password reset request for a deleted account's `deleted-<id>@invalid` address creates a link and tries
-to email it (Mailjet refuses `.invalid`); it should answer like for an unknown address.
+Also found: a password reset request for a deleted account's `deleted-<id>@invalid` address created a link and tried
+to email it (Mailjet refuses `.invalid`, using quota and logging an error). Fixed ("yes start the password reset fix
+for deleted accounts"): looking an account up by email skips deleted ones, so the request answers 202 like for an
+unknown address, with no link and no email. Done in the lookup, not only in the reset endpoint, so every flow that
+starts from an email (reset, resend, login, a later email change) treats a deleted account as absent. Registering
+the placeholder address still answers 409, from the unique key on email.
 
 ### Optimistic locking for the user row
 

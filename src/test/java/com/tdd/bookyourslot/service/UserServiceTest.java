@@ -62,6 +62,14 @@ class UserServiceTest {
     }
 
     @Test
+    void aDeletedAccountIsNotFoundByItsAddress() {
+        user.anonymize("unusable-hash", LocalDateTime.now());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+
+        assertThat(service.findUserByEmail(user.getEmail())).isEmpty();
+    }
+
+    @Test
     void updateProfileChangesNameAndAddressOnTheStoredUserOnly() {
         user.setTokenVersion(3);
         String passwordHash = user.getPassword();

@@ -89,8 +89,12 @@ public class UserService {
                 && violation.getConstraintName().endsWith(EMAIL_UNIQUE_KEY);
     }
 
+    /**
+     * A deleted account is not found: its row keeps only a placeholder address ({@code deleted-<id>@invalid}), and
+     * nothing may be sent to it or done with it (a reset request then answers like for an unknown address).
+     */
     public Optional<User> findUserByEmail(String email) {
-        return userRepository.findByEmail(email);
+        return userRepository.findByEmail(email).filter(user -> !user.isDeleted());
     }
 
     /** Only says whether the link can still be used: whoever holds a link learns nothing about the account. */

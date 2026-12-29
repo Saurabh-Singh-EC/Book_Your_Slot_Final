@@ -76,6 +76,10 @@ public class User {
         return emailVerifiedAt != null;
     }
 
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
     /**
      * Erases the person: the row stays only so their past bookings keep an owner. Existing tokens stop working, and
      * the email address is free to register again ({@code .invalid} is reserved, so no real address looks like it).

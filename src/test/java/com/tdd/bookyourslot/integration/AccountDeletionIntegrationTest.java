@@ -165,6 +165,22 @@ class AccountDeletionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aDeletedAccountsPlaceholderAddressGetsNoResetLink() throws Exception {
+        String email = uniqueEmail();
+        String token = registerAndLogin(email);
+        long id = userId(email);
+        deleteAccount(token, PASSWORD).assertStatus(204);
+        String placeholder = "deleted-" + id + "@invalid";
+
+        // Same answer as for an unknown address, so nothing is revealed; but no link and no email.
+        postPublic("/auth/password-reset", Map.of("email", placeholder)).assertStatus(202);
+
+        assertThat(jdbcTemplate.queryForObject("select count(*) from reset_password where email = ?", Long.class, placeholder)).isZero();
+        Thread.sleep(1000); // an email would be sent right after the commit
+        assertThat(mailbox().find(placeholder)).isEmpty();
+    }
+
+    @Test
     void aWrongPasswordChangesNothing() throws Exception {
         String email = uniqueEmail();
         String token = registerAndLogin(email);
