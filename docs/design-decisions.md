@@ -543,6 +543,9 @@ does not expire.
   Alternative considered: leave both alone and check `isEmailVerified()` in `AuthController.login` after a
   successful login, with the same behaviour and one file fewer. Not chosen: "disabled until verified" is what
   `isEnabled()` is for, and it covers every Spring Security login path, not one endpoint. "Commit it as it is."
+  First the checker was its own bean, which made Spring warn at every startup ("Global AuthenticationManager
+  configured with an AuthenticationProvider bean…"); it is now created inside the `authenticationManager` bean
+  (`new ProviderManager(provider)`), the pattern Spring Security documents for this (found after build #7).
 - The link is valid 24 hours and works once; a new one replaces the old; only a hash of its key is stored.
   `resend` answers 202 for any email and sends at most one email every 2 minutes per account.
 - The link points to the front end's page (`VERIFICATION_LINK_URL`), which sends the key to
