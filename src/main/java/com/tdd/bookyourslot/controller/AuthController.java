@@ -1,6 +1,8 @@
 package com.tdd.bookyourslot.controller;
 
 import com.tdd.bookyourslot.dto.user.AccessTokenResponseDTO;
+import com.tdd.bookyourslot.dto.user.EmailVerificationConfirmRequestDTO;
+import com.tdd.bookyourslot.dto.user.EmailVerificationResendRequestDTO;
 import com.tdd.bookyourslot.dto.user.LoginRequestDTO;
 import com.tdd.bookyourslot.dto.user.LoginResponseDTO;
 import com.tdd.bookyourslot.dto.user.RefreshTokenRequestDTO;
@@ -10,6 +12,7 @@ import com.tdd.bookyourslot.dto.user.UserResponseDTO;
 import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
 import com.tdd.bookyourslot.security.TokenProvider;
 import com.tdd.bookyourslot.security.AuthenticatedUser;
+import com.tdd.bookyourslot.service.EmailVerificationService;
 import com.tdd.bookyourslot.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -18,18 +21,24 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-/** Getting into an account: register, log in, refresh the access token, reset a forgotten password. All public. */
+/**
+ * Getting into an account: register, verify the email address, log in, refresh the access token, reset a forgotten
+ * password. All public.
+ */
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
     private final TokenProvider tokenProvider;
     private final UserService userService;
+    private final EmailVerificationService emailVerificationService;
     private final AuthenticationManager authenticationManager;
 
-    public AuthController(TokenProvider tokenProvider, UserService userService, AuthenticationManager authenticationManager) {
+    public AuthController(TokenProvider tokenProvider, UserService userService,
+                          EmailVerificationService emailVerificationService, AuthenticationManager authenticationManager) {
         this.tokenProvider = tokenProvider;
         this.userService = userService;
+        this.emailVerificationService = emailVerificationService;
         this.authenticationManager = authenticationManager;
     }
 
@@ -37,6 +46,19 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponseDTO registerNewUser(@RequestBody @Valid RegisterRequestDTO request) {
         return userService.registerNewUser(request);
+    }
+
+    @PostMapping("/email-verification/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmEmailVerification(@RequestBody @Valid EmailVerificationConfirmRequestDTO request) {
+        emailVerificationService.confirm(request.key());
+    }
+
+    /** Same answer whether or not the email exists or is already verified, so accounts cannot be discovered. */
+    @PostMapping("/email-verification/resend")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void resendEmailVerification(@RequestBody @Valid EmailVerificationResendRequestDTO request) {
+        userService.findUserByEmail(request.email()).ifPresent(emailVerificationService::resendLink);
     }
 
     @PostMapping("/login")

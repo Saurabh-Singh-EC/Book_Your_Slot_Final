@@ -4,7 +4,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableAsync;
 
-/** @EnableAsync: emails are sent in the background (see PasswordResetMailer). */
+/** @EnableAsync: emails are sent in the background (see AccountMailer). */
 @SpringBootApplication
 @EnableAsync
 public class BookYourSlotApplication {

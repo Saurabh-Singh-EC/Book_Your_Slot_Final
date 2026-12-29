@@ -519,6 +519,37 @@ first became admin. **Since 2026-12-28 the app creates the account itself** from
 `ADMIN_PASSWORD` is only the first password: it is used only when the account does not exist, so a restart never
 undoes a change or reset. An invalid value stops the app at startup. (Pattern: Keycloak, Grafana, Jenkins.)
 
+### Email verification: no login until the email is confirmed
+
+*2026-12-29*
+
+**Questions:** "What needs to be done for email verification?" and "So this happens only during registration?" Once
+per address: the link is emailed right after registration; the user can ask for a new one (lost, in spam, expired);
+an admin can verify by hand; and the planned email change verifies the new address. Never again at login, and it
+does not expire.
+
+**Decisions:**
+- **No login at all until the email is verified** ("I don't want to let the user login at all until the email is
+  verified"), instead of the recommended "log in and browse, no booking". Login with the right password but an
+  unverified email answers 403 with a hint; only someone who knows the password learns that.
+- The link is valid 24 hours and works once; a new one replaces the old; only a hash of its key is stored.
+  `resend` answers 202 for any email and sends at most one email every 2 minutes per account.
+- The link points to the front end's page (`VERIFICATION_LINK_URL`), which sends the key to
+  `POST /auth/email-verification/confirm`. Not a GET that verifies: email scanners and link previews open links by
+  themselves, and a GET must not change data.
+- Accounts that existed before count as verified (the migration sets them); the admin the app creates from
+  `ADMIN_EMAIL` is verified without an email (the operator chose the address); a completed password reset also
+  verifies, as the reset link proved the inbox.
+- An admin endpoint "verify this user" for support; deleting accounts never verified (e.g. after 30 days, nDSG) comes
+  later with "delete my account".
+- e2e: the tests read the link from the throwaway cluster's Mailpit, so the real flow is tested on every run and
+  nothing goes to Mailjet. (Asked earlier: "if we do this, the e2e tests fail; what is the standard way?" Accounts
+  verified through a real admin feature, one or two tests that read a test mail server, never a test-only endpoint
+  that hands out keys, an anti-pattern.)
+
+**Status:** step 1 (2026-12-29) sends and confirms the links; login is not blocked yet. Step 2 blocks login for
+unverified accounts, adds the admin endpoint and verifies the e2e users through Mailpit.
+
 ### Edit profile now; email change later
 
 *2026-12-27, `4d97857`*
@@ -621,18 +652,21 @@ identity, standard header); only the refresh token stops being one, since the se
 choices: fixed 5-day session, 30-minute access token, no device list yet. In two steps (sessions and logout, then
 rotation). "I don't want to do this change now. I want to understand it first."
 
-**Email verification at registration.** The email goes out right after registration, in the background (as the
-reset email does), with a resend button (rate-limited) and a 24-hour single-use link. Leaning: log in and browse yes,
-book no, until verified. Asked: "If we do this, the e2e tests fail; what is the standard way to make them pass?" Most
-tests use accounts verified through a real admin feature ("verify this user", which support staff need anyway); one
-or two tests read the email from a test mail server; never a test-only endpoint that hands out keys (an anti-pattern
-and a workaround). The throwaway e2e cluster's Mailpit now makes reading the email possible without touching
-Mailjet.
-
 **Rate limiting**, *found 2026-12-29.* Nothing limits how often a request can be repeated: reset emails can be
 requested again and again for someone else's address (flooding their inbox and using up the Mailjet quota), and
 passwords can be guessed at the login without limit. For reset emails: at most one per account every few minutes
 (e.g. 2), still answering 202. Planned before the app faces the internet.
+
+The plan (explained 2026-12-29): two layers, as usual. **Per IP address at the edge** (Ingress, API gateway or cloud
+firewall in UAT and prod), not in the app, which only sees the proxy. **Per account in the app**, because only the
+app knows which account a request is about: a 2-minute cool-down for reset emails (the reset table already records
+when the last link was made), and after 5 wrong passwords in a row for one email, 15 minutes of 429 Too Many
+Requests with `Retry-After`. Counted per email also for emails without an account, so "locked" reveals nothing, and
+stored in MySQL (a new table), because counters in memory would count separately in each copy of the app and reset
+on restart. The trade-off: someone can lock a victim's login for 15 minutes on purpose, so the lock is short and the
+reset email still works. Not used: in-memory limiters, Redis (a new server for two rules), per-IP limits in the app,
+permanent lockout. "I don't want to do this at the moment" (2026-12-29); the verification email's resend already has
+its own 2-minute limit.
 
 **Search and filter for films** (by date, language, genre), for the front end's browsing page. Left out of the first
 version on purpose; no endpoint yet.

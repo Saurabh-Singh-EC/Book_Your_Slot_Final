@@ -6,7 +6,7 @@ import com.tdd.bookyourslot.dto.user.UserResponseDTO;
 import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
 import com.tdd.bookyourslot.dto.user.UpdateProfileRequestDTO;
 import com.tdd.bookyourslot.exception.ApiException;
-import com.tdd.bookyourslot.mail.PasswordResetMailer;
+import com.tdd.bookyourslot.mail.AccountMailer;
 import com.tdd.bookyourslot.mail.PasswordResetRequested;
 import com.tdd.bookyourslot.model.ResetPassword;
 import com.tdd.bookyourslot.model.User;
@@ -36,20 +36,38 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final ResetPasswordService resetPasswordService;
+    private final EmailVerificationService emailVerificationService;
     private final ApplicationEventPublisher events;
 
     public UserService(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
                            ResetPasswordService resetPasswordService,
+                           EmailVerificationService emailVerificationService,
                            ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.resetPasswordService = resetPasswordService;
+        this.emailVerificationService = emailVerificationService;
         this.events = events;
     }
 
+    /** The new account gets an email with a verification link. */
     @Transactional
     public UserResponseDTO registerNewUser(RegisterRequestDTO request) {
+        User user = save(request);
+        emailVerificationService.sendLink(user);
+        return UserResponseDTO.from(user);
+    }
+
+    /** For the ADMIN_EMAIL account the app creates itself: the operator chose the address, so it needs no link. */
+    @Transactional
+    public UserResponseDTO registerVerifiedUser(RegisterRequestDTO request) {
+        User user = save(request);
+        emailVerificationService.markVerified(user);
+        return UserResponseDTO.from(user);
+    }
+
+    private User save(RegisterRequestDTO request) {
         if (findUserByEmail(request.email()).isPresent()) {
             throw ApiException.conflict(EMAIL_ALREADY_USED_ERROR_MESSAGE);
         }
@@ -57,7 +75,7 @@ public class UserService {
                 passwordEncoder.encode(request.password()), request.address());
 
         try {
-            return UserResponseDTO.from(userRepository.save(userInfo));
+            return userRepository.save(userInfo);
         } catch (DataIntegrityViolationException e) {
             // Someone registered the same email at the same moment: the unique key on email refused the second one.
             // Any other constraint error is not about the email and goes to CentralExceptionHandler.
@@ -83,7 +101,7 @@ public class UserService {
         return userRepository.findByEmail(email);
     }
 
-    /** The link is emailed by {@link PasswordResetMailer} once this transaction commits; it is never logged. */
+    /** The link is emailed by {@link AccountMailer} once this transaction commits; it is never logged. */
     @Transactional
     public void generateResetPasswordLink(User userInfo) {
         String link = resetPasswordService.createResetLink(userInfo.getEmail());
@@ -114,6 +132,8 @@ public class UserService {
                 .orElseThrow(() -> new IllegalStateException("Reset link " + link.getId() + " belongs to no account."));
         updatePassword(userInfo, request.newPassword());
         resetPasswordService.deleteLinksOf(userInfo.getEmail());
+        // Opening the emailed reset link proves the inbox is theirs, just like a verification link.
+        emailVerificationService.markVerified(userInfo);
     }
 
     /**

@@ -22,6 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class PasswordIntegrationTest extends AbstractIntegrationTest {
 
+    private static final String RESET_SUBJECT = "Reset your BookYourSlot password";
+
     private static final String NEW_PASSWORD = "N3w!password-2030";
     private static final String ALLOWED_CHARACTERS =
             "Password can only contain English letters, digits and special characters, and no spaces.";
@@ -81,10 +83,10 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
 
         String key = requestResetKey(email);
 
-        Mailbox.Email received = mailbox().latestTo(email);
+        Mailbox.Email received = mailbox().latestTo(email, RESET_SUBJECT);
         assertThat(received.to()).isEqualTo(email);
         assertThat(received.from()).isEqualTo("BookYourSlot Tests <no-reply@bookyourslot.test>");
-        assertThat(received.subject()).isEqualTo("Reset your BookYourSlot password");
+        assertThat(received.subject()).isEqualTo(RESET_SUBJECT);
         assertThat(received.text()).contains("http://localhost/api/v1/auth/password-reset/" + key, "within 30 minutes");
     }
 
@@ -97,7 +99,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         postPublic("/auth/password-reset", Map.of("email", unknown)).assertStatus(202);
         postPublic("/auth/password-reset", Map.of("email", known)).assertStatus(202);
 
-        mailbox().latestTo(known);
+        mailbox().latestTo(known, RESET_SUBJECT);
         assertThat(mailbox().find(unknown)).isEmpty();
     }
 
@@ -257,7 +259,7 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
         // Each request replaces the previous link, so wait for the email carrying this one.
         Instant deadline = Instant.now().plusSeconds(10);
         while (true) {
-            String key = keyIn(mailbox().latestTo(email).text());
+            String key = keyIn(mailbox().latestTo(email, RESET_SUBJECT).text());
             if (sha256(key).equals(storedKeyHash(email)) || Instant.now().isAfter(deadline)) {
                 return key;
             }

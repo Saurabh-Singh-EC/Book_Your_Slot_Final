@@ -31,22 +31,40 @@ public final class Mailbox {
         this.objectMapper = objectMapper;
     }
 
-    /** The newest email to this address; waits up to 10 seconds, as emails are sent in the background. */
-    public Email latestTo(String address) throws Exception {
+    /**
+     * The newest email to this address with this subject; waits up to 10 seconds, as emails are sent in the
+     * background. The subject matters: an address can get several kinds of email (verification, reset).
+     */
+    public Email latestTo(String address, String subject) throws Exception {
         Instant deadline = Instant.now().plusSeconds(10);
         while (Instant.now().isBefore(deadline)) {
-            Optional<Email> email = find(address);
+            Optional<Email> email = find(address, subject);
             if (email.isPresent()) {
                 return email.get();
             }
             Thread.sleep(100);
         }
-        throw new AssertionError("No email to " + address + " within 10 seconds");
+        throw new AssertionError("No email '" + subject + "' to " + address + " within 10 seconds");
     }
 
-    /** The newest email to this address, if there is one now. */
+    /** The newest email to this address with this subject, if there is one now. */
+    public Optional<Email> find(String address, String subject) throws Exception {
+        return newest("to:\"" + address + "\" subject:\"" + subject + "\"");
+    }
+
+    /** The newest email to this address of any kind, if there is one now. */
     public Optional<Email> find(String address) throws Exception {
-        JsonNode messages = get("/api/v1/search?query=" + URLEncoder.encode("to:\"" + address + "\"", StandardCharsets.UTF_8))
+        return newest("to:\"" + address + "\"");
+    }
+
+    /** How many emails to this address with this subject arrived so far. */
+    public int count(String address, String subject) throws Exception {
+        return get("/api/v1/search?query=" + URLEncoder.encode("to:\"" + address + "\" subject:\"" + subject + "\"",
+                StandardCharsets.UTF_8)).path("messages").size();
+    }
+
+    private Optional<Email> newest(String query) throws Exception {
+        JsonNode messages = get("/api/v1/search?query=" + URLEncoder.encode(query, StandardCharsets.UTF_8))
                 .path("messages");
         if (messages.isEmpty()) {
             return Optional.empty();

@@ -693,7 +693,10 @@ protects every call. When the front end is served from the same address as the A
 Through Mailjet's SMTP server (`MAIL_HOST`/`MAIL_PORT` in the ConfigMap), logged in with the API key and secret key
 (`MAIL_USERNAME`/`MAIL_PASSWORD`), from the sender verified at Mailjet (`MAIL_FROM`). The three come from Jenkins
 credentials into the `bookyourslot` Secret (`local-env-up.sh`; by hand, from `.env`), so the public repository has no
-login and no personal address. The automated tests never send real emails: they use a throwaway Mailpit container.
+login and no personal address. The app sends two emails: the verification link after registration and the password
+reset link. The automated tests never send real emails: the integration tests use a throwaway Mailpit container, and
+the e2e tests the throwaway cluster's Mailpit. So registering on the local cluster sends a real verification email,
+while a pipeline run sends none.
 
 ### How does a password reset email work?
 

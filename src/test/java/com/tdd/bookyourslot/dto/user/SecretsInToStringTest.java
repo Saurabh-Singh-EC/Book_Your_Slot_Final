@@ -17,5 +17,6 @@ class SecretsInToStringTest {
         assertThat(new ChangePasswordRequestDTO(SECRET, SECRET, SECRET).toString()).doesNotContain(SECRET);
         assertThat(new PasswordResetConfirmRequestDTO(SECRET, SECRET, SECRET).toString()).doesNotContain(SECRET);
         assertThat(new RefreshTokenRequestDTO(SECRET).toString()).doesNotContain(SECRET);
+        assertThat(new EmailVerificationConfirmRequestDTO(SECRET).toString()).doesNotContain(SECRET);
     }
 }

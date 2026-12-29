@@ -42,6 +42,7 @@ class UserServiceTest {
 
     @Mock private UserRepository userRepository;
     @Mock private ResetPasswordService resetPasswordService;
+    @Mock private EmailVerificationService emailVerificationService;
     @Mock private ApplicationEventPublisher events;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4); // low cost keeps tests fast
@@ -50,7 +51,7 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserService(userRepository, passwordEncoder, resetPasswordService, events);
+        service = new UserService(userRepository, passwordEncoder, resetPasswordService, emailVerificationService, events);
         user = new User("Alice", "T", EMAIL, passwordEncoder.encode("OldPass1!"), "address");
     }
 

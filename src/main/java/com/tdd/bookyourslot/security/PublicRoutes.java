@@ -28,6 +28,8 @@ public final class PublicRoutes {
 
     public static final List<Route> ROUTES = List.of(
             new Route(null, "/api/v1/auth/register"),
+            new Route(HttpMethod.POST, "/api/v1/auth/email-verification/confirm"),
+            new Route(HttpMethod.POST, "/api/v1/auth/email-verification/resend"),
             new Route(null, "/api/v1/auth/login"),
             new Route(HttpMethod.POST, "/api/v1/auth/refresh-token"),
             new Route(null, "/api/v1/auth/password-reset"),

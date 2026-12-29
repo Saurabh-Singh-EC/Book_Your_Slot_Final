@@ -1,5 +1,6 @@
 package com.tdd.bookyourslot.mail;
 
+import com.tdd.bookyourslot.service.EmailVerificationService;
 import com.tdd.bookyourslot.service.ResetPasswordService;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
@@ -13,20 +14,22 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Emails the reset link. Sent after the link is committed and in the background, so the request answers just as
- * fast whether or not the email has an account (no way to discover accounts by timing), and a mail outage does
- * not fail the request. Neither the link nor the address is logged.
+ * Emails about an account: the password reset link and the email verification link. Sent after the link is
+ * committed and in the background, so a request answers just as fast whether or not the email has an account (no
+ * way to discover accounts by timing), and a mail outage does not fail the request. Neither the link nor the address
+ * is logged.
  */
 @Component
 @Slf4j
-public class PasswordResetMailer {
+public class AccountMailer {
 
-    static final String SUBJECT = "Reset your BookYourSlot password";
+    static final String RESET_SUBJECT = "Reset your BookYourSlot password";
+    static final String VERIFICATION_SUBJECT = "Confirm your email address for BookYourSlot";
 
     private final JavaMailSender mailSender;
     private final String from;
 
-    public PasswordResetMailer(JavaMailSender mailSender, @Value("${app.mail-from}") String from) {
+    public AccountMailer(JavaMailSender mailSender, @Value("${app.mail-from}") String from) {
         this.mailSender = mailSender;
         this.from = validSender(from);
     }
@@ -51,11 +54,7 @@ public class PasswordResetMailer {
     @Async
     @TransactionalEventListener
     public void send(PasswordResetRequested request) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(from);
-        message.setTo(request.email());
-        message.setSubject(SUBJECT);
-        message.setText("""
+        send(request.userId(), request.email(), "Password reset", RESET_SUBJECT, """
                 Someone asked to reset the password of your BookYourSlot account.
 
                 To choose a new password, open this link within %d minutes:
@@ -63,13 +62,34 @@ public class PasswordResetMailer {
 
                 If you did not ask for this, ignore this email: your password stays the same.
                 """.formatted(ResetPasswordService.LINK_VALIDITY.toMinutes(), request.link()));
+    }
+
+    @Async
+    @TransactionalEventListener
+    public void send(EmailVerificationRequested request) {
+        send(request.userId(), request.email(), "Email verification", VERIFICATION_SUBJECT, """
+                Welcome to BookYourSlot!
+
+                To confirm that this is your email address, open this link within %d hours:
+                %s
+
+                If you did not create an account, ignore this email.
+                """.formatted(EmailVerificationService.LINK_VALIDITY.toHours(), request.link()));
+    }
+
+    private void send(Long userId, String to, String kind, String subject, String text) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(from);
+        message.setTo(to);
+        message.setSubject(subject);
+        message.setText(text);
         try {
             mailSender.send(message);
-            log.info("Password reset email sent for user {}", request.userId());
+            log.info("{} email sent for user {}", kind, userId);
         } catch (MailException e) {
             // The error's text can contain the recipient's address: only its type at ERROR, the details at DEBUG.
-            log.error("Password reset email for user {} could not be sent ({})", request.userId(), e.getClass().getSimpleName());
-            log.debug("Password reset email for user {} failed", request.userId(), e);
+            log.error("{} email for user {} could not be sent ({})", kind, userId, e.getClass().getSimpleName());
+            log.debug("{} email for user {} failed", kind, userId, e);
         }
     }
 }

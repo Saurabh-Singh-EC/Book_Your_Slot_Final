@@ -21,7 +21,7 @@
     "config": {
       "description": "Environment variables for the app. Values must be strings: quote numbers, e.g. \"10\".",
       "type": "object",
-      "required": ["DB_URL", "DB_USERNAME", "MAIL_HOST", "RESET_LINK_URL"],
+      "required": ["DB_URL", "DB_USERNAME", "MAIL_HOST", "RESET_LINK_URL", "VERIFICATION_LINK_URL"],
       "properties": {
         "DB_URL": { "type": "string", "pattern": "^(jdbc:mysql://.+)?$" },
         "DB_USERNAME": { "type": "string" },
@@ -35,6 +35,7 @@
         "MAIL_SMTP_AUTH": { "enum": ["true", "false"] },
         "MAIL_SMTP_STARTTLS": { "enum": ["true", "false"] },
         "RESET_LINK_URL": { "type": "string", "pattern": "^https?://.*\\{key\\}" },
+        "VERIFICATION_LINK_URL": { "type": "string", "pattern": "^https?://.*\\{key\\}" },
         "CORS_ALLOWED_ORIGINS": {
           "description": "Comma-separated origins: scheme, host and optional port, no path.",
           "type": "string", "pattern": "^(https?://[^/,\\s]+(,https?://[^/,\\s]+)*)?$"

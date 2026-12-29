@@ -17,6 +17,7 @@ spring:
 app:
   mail-from: "BookYourSlot Tests <no-reply@bookyourslot.test>"
   password-reset-link: http://localhost/api/v1/auth/password-reset/{key}
+  email-verification-link: http://localhost/verify-email?key={key}
   cors:
     allowed-origins: http://frontend.example
 

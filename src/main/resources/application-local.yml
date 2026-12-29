@@ -9,6 +9,7 @@ spring:
 
 app:
   password-reset-link: ${RESET_LINK_URL:http://localhost:8080/api/v1/auth/password-reset/{key}}
+  email-verification-link: ${VERIFICATION_LINK_URL:http://localhost:4200/verify-email?key={key}}
 
 logging:
   level:

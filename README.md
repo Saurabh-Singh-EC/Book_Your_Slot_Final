@@ -188,16 +188,18 @@ Errors never contain stack traces or database details. When the database cannot 
 one with the refresh token from login (valid 5 days). After a password change, all earlier tokens are refused
 with 401.
 
-### Login and password reset: `/api/v1/auth` (no login)
+### Registration, email verification, login and password reset: `/api/v1/auth` (no login)
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/register` | Create an account (201). Passwords: 12 to 72 characters, English letters, digits and special characters only (no spaces or accented letters), no other rules; the other fields at most 255 |
+| POST | `/register` | Create an account (201). Passwords: 12 to 72 characters, English letters, digits and special characters only (no spaces or accented letters), no other rules; the other fields at most 255. The account gets an email with a verification link (sent in the background) |
+| POST | `/email-verification/confirm` | Verify the email address: body `{"key": "..."}` from the link (valid 24 hours, single use), 204. Only a hash of the key is stored |
+| POST | `/email-verification/resend` | A new verification link: body `{"email": "..."}`. 202 whether or not the email exists or is verified; at most one email every 2 minutes, and a new link replaces the old one |
 | POST | `/login` | Returns `access_token`, `refresh_token` and the user |
 | POST | `/refresh-token` | Body `{"refresh_token": "..."}`; returns a new `access_token` |
 | POST | `/password-reset` | Forgotten password: body `{"email": "..."}`. 202 whether or not the email exists; an account gets an email with the link (sent in the background, never logged) |
 | GET | `/password-reset/{key}` | Check a reset link (valid 30 minutes, single use): 204 if it can be used. Only a hash of the key is stored |
-| POST | `/password-reset/confirm` | Set the new password: `key`, `newPassword`, `confirmNewPassword` |
+| POST | `/password-reset/confirm` | Set the new password: `key`, `newPassword`, `confirmNewPassword`. It also verifies the email address, as the link proved the inbox is the user's |
 
 ### My account: `/api/v1/users/me` (logged in)
 
@@ -335,6 +337,7 @@ environment variables, read by `src/main/resources/application.yml`:
 | `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS` | no | true, true | SMTP login and encryption; only the throwaway e2e environment sets them to `false`, for its Mailpit |
 | `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | yes | (none) | SMTP login (Secret) and the sender address |
 | `RESET_LINK_URL` | yes | (none) | Link in the reset email, with `{key}`: the front end's page, or the API's `/api/v1/auth/password-reset/{key}` until there is one |
+| `VERIFICATION_LINK_URL` | yes | (none) | Link in the verification email, with `{key}`: the front end's page, which sends the key to `/api/v1/auth/email-verification/confirm`. Locally the future Angular page (`http://localhost:4200/verify-email?key={key}`); until it exists, confirm the key with Postman |
 | `CORS_ALLOWED_ORIGINS` | no | (none) | Front-end addresses a browser may call the API from, comma-separated (e.g. `http://localhost:4200`); not needed when the front end is served from the same address |
 | `CINEMA_TIME_ZONE` | no | Europe/Zurich | The cinema's time zone: show times are its local times, and booking and cancellation rules use its clock |
 | `DB_POOL_SIZE` | no | 10 | Maximum database connections |
@@ -381,6 +384,7 @@ The schema is owned by [Flyway](https://documentation.red-gate.com/flyway). Ever
 | `V3__hash_password_reset_keys.sql` | reset links keep only a SHA-256 hash of their key |
 | `V4__role_column_on_user.sql` | each user's role becomes a column of the user; the permissions of each role are defined in code (`Role`) |
 | `V5__long_user_ids_and_required_user_fields.sql` | user ids become BIGINT like every other id; a user's names, email, password and address are required |
+| `V6__email_verification.sql` | when each account's email was verified (accounts that existed before count as verified), and the verification links (only a hash of their key) |
 
 At startup Flyway applies, in order, the files the database has not had yet, and records them in the
 `flyway_schema_history` table. Hibernate then only checks that the entities match the tables
@@ -490,7 +494,7 @@ src/main/java/com/tdd/bookyourslot
 ├── controller/    REST endpoints
 ├── dto/           request and response records by area (user/, catalog/, booking/, notification/)
 ├── exception/     error types and the central error handler
-├── mail/          emails (the password reset link)
+├── mail/          emails about an account (the password reset and email verification links)
 ├── model/         JPA entities and their enums (statuses, roles)
 ├── repository/    Spring Data repositories
 ├── security/      security rules, JWT filter and tokens, login, password encoder
@@ -507,7 +511,8 @@ Mailpit, scripts, the environment pipeline); the app pipeline is the `Jenkinsfil
 - One cinema only.
 - Logout happens only in the client: the server keeps accepting a token until it expires (a server-side logout is
   planned).
-- Email addresses are not verified, and an account cannot be deleted or change its email yet.
+- An account whose email is not verified can still log in (blocking that comes next), and an account cannot be
+  deleted or change its email yet.
 - No API documentation (OpenAPI/Swagger) yet.
 
 Why these are postponed, and what is planned: [docs/design-decisions.md](docs/design-decisions.md#deferred-decisions).

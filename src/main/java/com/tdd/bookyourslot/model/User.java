@@ -5,6 +5,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -43,6 +45,10 @@ public class User {
     @Column(nullable = false, length = 20)
     private Role role;
 
+    /** When the email address was confirmed (EmailVerificationService); null until then. */
+    @Column(name = "email_verified_at")
+    private LocalDateTime emailVerifiedAt;
+
     /** A new account; it is a USER until made an admin (ADMIN_EMAIL, see AdminBootstrap). */
     public User(String firstName, String lastName, String email, String password, String address) {
         this.firstName = firstName;
@@ -51,5 +57,9 @@ public class User {
         this.password = password;
         this.address = address;
         this.role = Role.USER;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
     }
 }

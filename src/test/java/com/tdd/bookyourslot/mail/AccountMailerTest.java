@@ -21,14 +21,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
-class PasswordResetMailerTest {
+class AccountMailerTest {
 
     private static final String EMAIL = "alice@example.com";
     private static final String LINK = "https://app.example/reset?key=secret-key";
 
     private final JavaMailSender mailSender = mock(JavaMailSender.class);
-    private final PasswordResetMailer mailer = new PasswordResetMailer(mailSender, "BookYourSlot <no-reply@example.com>");
-    private final Logger logger = (Logger) LoggerFactory.getLogger(PasswordResetMailer.class);
+    private final AccountMailer mailer = new AccountMailer(mailSender, "BookYourSlot <no-reply@example.com>");
+    private final Logger logger = (Logger) LoggerFactory.getLogger(AccountMailer.class);
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
 
     @BeforeEach
@@ -60,7 +60,7 @@ class PasswordResetMailerTest {
     @ParameterizedTest
     @ValueSource(strings = {"no-reply@example.com", "BookYourSlot <no-reply@example.com>", "\"BookYourSlot E2E\" <no-reply@bookyourslot.test>"})
     void aValidSenderIsAccepted(String from) {
-        assertThat(PasswordResetMailer.validSender(from)).isEqualTo(from);
+        assertThat(AccountMailer.validSender(from)).isEqualTo(from);
     }
 
     @ParameterizedTest
@@ -68,7 +68,7 @@ class PasswordResetMailerTest {
     @ValueSource(strings = {" ", "no-reply", "no-reply@", "BookYourSlot <no-reply@example.com", "BookYourSlot no-reply@example.com",
             "a@b@example.com"})
     void anInvalidSenderStopsTheStartup(String from) {
-        assertThatThrownBy(() -> new PasswordResetMailer(mailSender, from))
+        assertThatThrownBy(() -> new AccountMailer(mailSender, from))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageStartingWith("MAIL_FROM is not a valid email address");
     }

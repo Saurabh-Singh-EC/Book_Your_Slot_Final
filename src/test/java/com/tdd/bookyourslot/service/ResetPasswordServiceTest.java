@@ -52,7 +52,7 @@ class ResetPasswordServiceTest {
         String key = url.substring(url.indexOf('=') + 1);
         // 32 random bytes, URL-safe Base64 without padding; only the hash is stored.
         assertThat(key).hasSize(43).matches("[A-Za-z0-9_-]+");
-        assertThat(saved.getValue().getKeyHash()).isEqualTo(ResetPasswordService.hash(key)).doesNotContain(key);
+        assertThat(saved.getValue().getKeyHash()).isEqualTo(LinkKeys.hash(key)).doesNotContain(key);
         assertThat(saved.getValue().getExpiresAt()).isEqualTo(NOW.plusMinutes(30));
     }
 
@@ -67,10 +67,10 @@ class ResetPasswordServiceTest {
 
         service.findLink(KEY);
 
-        verify(repository).findByKeyHash(ResetPasswordService.hash(KEY));
+        verify(repository).findByKeyHash(LinkKeys.hash(KEY));
         // SHA-256 in hex, and the same key always gives the same hash.
-        assertThat(ResetPasswordService.hash(KEY)).hasSize(64).isEqualTo(ResetPasswordService.hash(KEY))
-                .isNotEqualTo(ResetPasswordService.hash(KEY + "x"));
+        assertThat(LinkKeys.hash(KEY)).hasSize(64).isEqualTo(LinkKeys.hash(KEY))
+                .isNotEqualTo(LinkKeys.hash(KEY + "x"));
     }
 
     @Test
@@ -98,6 +98,6 @@ class ResetPasswordServiceTest {
 
     private void givenLinkExpiringAt(LocalDateTime expiresAt) {
         when(repository.findByKeyHash(anyString()))
-                .thenReturn(Optional.of(new ResetPassword(EMAIL, ResetPasswordService.hash(KEY), expiresAt)));
+                .thenReturn(Optional.of(new ResetPassword(EMAIL, LinkKeys.hash(KEY), expiresAt)));
     }
 }

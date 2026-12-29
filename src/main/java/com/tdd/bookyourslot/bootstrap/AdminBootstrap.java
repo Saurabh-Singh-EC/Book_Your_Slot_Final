@@ -4,6 +4,7 @@ import com.tdd.bookyourslot.dto.user.RegisterRequestDTO;
 import com.tdd.bookyourslot.exception.ApiException;
 import com.tdd.bookyourslot.model.User;
 import com.tdd.bookyourslot.repository.UserRepository;
+import com.tdd.bookyourslot.service.EmailVerificationService;
 import com.tdd.bookyourslot.service.UserService;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -23,7 +24,8 @@ import static com.tdd.bookyourslot.model.Role.ADMIN;
  * Makes sure the account named by ADMIN_EMAIL exists and is an admin, at startup: before the app reports itself
  * ready, so nobody can register that address first. A missing account is created with ADMIN_PASSWORD; an existing
  * one only gets the admin role, and its password is never changed, so a password changed or reset later stays.
- * Without ADMIN_PASSWORD a missing account is not created: register it, then restart.
+ * Without ADMIN_PASSWORD a missing account is not created: register it, then restart. The operator chose the address,
+ * so the account counts as verified and gets no verification email.
  */
 @Component
 @Slf4j
@@ -33,17 +35,20 @@ public class AdminBootstrap implements ApplicationRunner {
     private final String adminPassword;
     private final UserService userService;
     private final UserRepository userRepository;
+    private final EmailVerificationService emailVerificationService;
     private final Validator validator;
 
     public AdminBootstrap(@Value("${app.admin-email:}") String adminEmail,
                           @Value("${app.admin-password:}") String adminPassword,
                           UserService userService,
                           UserRepository userRepository,
+                          EmailVerificationService emailVerificationService,
                           Validator validator) {
         this.adminEmail = adminEmail == null ? "" : adminEmail.strip();
         this.adminPassword = adminPassword == null ? "" : adminPassword;
         this.userService = userService;
         this.userRepository = userRepository;
+        this.emailVerificationService = emailVerificationService;
         this.validator = validator;
     }
 
@@ -62,6 +67,7 @@ public class AdminBootstrap implements ApplicationRunner {
             return;
         }
         User admin = user.get();
+        emailVerificationService.markVerified(admin);
         if (admin.getRole() == ADMIN) {
             return;
         }
@@ -81,7 +87,7 @@ public class AdminBootstrap implements ApplicationRunner {
                     .map(ConstraintViolation::getMessage).sorted().collect(Collectors.joining(" ")));
         }
         try {
-            userService.registerNewUser(request);
+            userService.registerVerifiedUser(request);
             log.info("Created the admin account {} (from ADMIN_EMAIL and ADMIN_PASSWORD).", adminEmail);
         } catch (ApiException e) {
             // Another copy of the app, starting at the same moment, created it first: it only needs the role.

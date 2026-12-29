@@ -4,6 +4,7 @@ import tools.jackson.databind.JsonNode;
 import com.tdd.bookyourslot.bootstrap.AdminBootstrap;
 import com.tdd.bookyourslot.integration.support.AbstractIntegrationTest;
 import com.tdd.bookyourslot.repository.UserRepository;
+import com.tdd.bookyourslot.service.EmailVerificationService;
 import com.tdd.bookyourslot.service.UserService;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private UserService userService;
     @Autowired private UserRepository userRepository;
+    @Autowired private EmailVerificationService emailVerificationService;
     @Autowired private Validator validator;
 
     @Test
@@ -29,6 +31,7 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
         bootstrap("  " + email + " ", "").run(null);
 
         assertThat(role(email)).isEqualTo("ADMIN");
+        assertThat(verified(email)).isTrue();
         // Existing tokens keep the permissions they were issued with: log in again for admin access.
         getUrl(oldToken, "/api/v1/admin/screens").assertStatus(403);
         String newToken = login(email, PASSWORD).assertStatus(200).json().at("/access_token").asString();
@@ -63,6 +66,9 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
         assertThat(me.at("/roleName").asString()).isEqualTo("ADMIN");
         assertThat(me.at("/email").asString()).isEqualTo(email);
         getUrl(token, "/api/v1/admin/screens").assertStatus(200);
+        // The operator chose the address: verified, and no verification email.
+        assertThat(verified(email)).isTrue();
+        assertThat(mailbox().find(email)).isEmpty();
 
         assertThatCode(() -> bootstrap(email, ADMIN_PASSWORD).run(null)).doesNotThrowAnyException();
     }
@@ -92,7 +98,12 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
     }
 
     private AdminBootstrap bootstrap(String email, String password) {
-        return new AdminBootstrap(email, password, userService, userRepository, validator);
+        return new AdminBootstrap(email, password, userService, userRepository, emailVerificationService, validator);
+    }
+
+    private boolean verified(String email) {
+        return jdbcTemplate.queryForObject("select email_verified_at is not null from user_info where email = ?",
+                Boolean.class, email);
     }
 
     private String role(String email) {
