@@ -834,6 +834,13 @@ once more (during a rolling update, a token from an old pod is refused by a new 
 rename the GitHub repository and the local folder (GitHub redirects the old URL; Jenkins jobs then need the new
 repository URL).
 
+**Done afterwards** (2026-12-30): the GitHub repository is now `Saurabh-Singh-EC/kinobula`, and the local remote and
+both Jenkins jobs use the new URL (build #13 green). Before the local folder moves (out of iCloud, to `kinobula`),
+`docker-compose.yaml` got a fixed `name: bookyourslot-jwtauthentication`: without one, Compose names the project, and
+with it the MySQL volume `<project>_mysql_data`, after the folder, so in a folder named `kinobula` it would look for
+`kinobula_mysql_data` and start on an empty database (or clash with the running `mysql_db`). Step 2 renames the project
+together with the database and moves the data.
+
 ### Ownership: all rights reserved
 
 *2026-12-29*

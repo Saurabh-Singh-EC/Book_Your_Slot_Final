@@ -1,3 +1,6 @@
+# Fixed, not taken from the folder name: the MySQL volume is named after it.
+name: bookyourslot-jwtauthentication
+
 services:
   mysql:
     # Same version as the tests. Never "latest": it changes by itself.
