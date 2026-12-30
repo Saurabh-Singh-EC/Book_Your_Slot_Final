@@ -30,6 +30,17 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
             "order by s.startTime, s.screen.name")
     List<Showtime> findUpcomingByMovieId(@Param("movieId") Long movieId, @Param("now") LocalDateTime now);
 
+    /**
+     * Scheduled shows of active movies starting in [dayStart, dayEnd) and after now, grouped by movie in title order,
+     * each movie's earliest first.
+     */
+    @Query("select s from Showtime s join fetch s.movie m join fetch s.screen sc " +
+            "where s.startTime >= :dayStart and s.startTime < :dayEnd and s.startTime > :now " +
+            "and s.status = SCHEDULED and m.active = true " +
+            "order by m.title, m.id, s.startTime, sc.name")
+    List<Showtime> findScheduledOnDay(@Param("dayStart") LocalDateTime dayStart, @Param("dayEnd") LocalDateTime dayEnd,
+                                      @Param("now") LocalDateTime now);
+
     @Query("select s from Showtime s join fetch s.movie join fetch s.screen where s.id = :id")
     Optional<Showtime> findWithMovieAndScreenById(@Param("id") Long id);
 

@@ -7,6 +7,7 @@ import com.srb.kinobula.dto.catalog.SeatMapResponseDTO.SeatStatus;
 import com.srb.kinobula.dto.catalog.SeatMapResponseDTO.SeatView;
 import com.srb.kinobula.dto.catalog.SeatMapResponseDTO;
 import com.srb.kinobula.dto.catalog.ShowtimeResponseDTO;
+import com.srb.kinobula.dto.catalog.UpcomingMovieResponseDTO;
 import com.srb.kinobula.exception.ApiException;
 import com.srb.kinobula.model.Movie;
 import com.srb.kinobula.model.Seat;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +33,7 @@ import static com.srb.kinobula.service.Paging.withoutSort;
 import static com.srb.kinobula.exception.ErrorMessages.SHOWTIME_NOT_FOUND;
 import static com.srb.kinobula.exception.ErrorMessages.MOVIE_NOT_FOUND;
 import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toList;
 
 /** Inactive movies, their showtimes and cancelled showtimes are hidden (not found), as if they did not exist. */
@@ -58,6 +61,25 @@ public class BrowseService {
 
     public Page<MovieResponseDTO> getNowShowing(Pageable pageable) {
         return movieRepository.findShowingAfter(now(), withoutSort(pageable)).map(MovieResponseDTO::from);
+    }
+
+    /** Movies whose first show is on a later day than today (cinema time); a movie shown today is now showing. */
+    public Page<UpcomingMovieResponseDTO> getUpcoming(Pageable pageable) {
+        LocalDateTime startOfTomorrow = LocalDate.now(clock).plusDays(1).atStartOfDay();
+        return movieRepository.findUpcoming(startOfTomorrow, withoutSort(pageable));
+    }
+
+    /** The movies with a show on that day (cinema time), each with that day's shows; shows already started are left out. */
+    public List<MovieDetailsResponseDTO> getProgramme(LocalDate date) {
+        List<Showtime> showtimes = showtimeRepository.findScheduledOnDay(
+                date.atStartOfDay(), date.plusDays(1).atStartOfDay(), now());
+
+        // Shows arrive grouped by movie in title order; LinkedHashMap keeps that order.
+        Map<Movie, List<ShowtimeResponseDTO>> byMovie = showtimes.stream().collect(groupingBy(Showtime::getMovie,
+                LinkedHashMap::new, mapping(ShowtimeResponseDTO::from, toList())));
+        return byMovie.entrySet().stream()
+                .map(entry -> new MovieDetailsResponseDTO(MovieResponseDTO.from(entry.getKey()), entry.getValue()))
+                .toList();
     }
 
     public MovieDetailsResponseDTO getMovieDetails(Long movieId) {

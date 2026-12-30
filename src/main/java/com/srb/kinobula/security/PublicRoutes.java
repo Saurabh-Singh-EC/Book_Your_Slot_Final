@@ -39,6 +39,7 @@ public final class PublicRoutes {
             new Route(HttpMethod.GET, "/actuator/health/*"),
             new Route(HttpMethod.GET, "/api/v1/movies"),
             new Route(HttpMethod.GET, "/api/v1/movies/*"),
+            new Route(HttpMethod.GET, "/api/v1/showtimes"),
             new Route(HttpMethod.GET, "/api/v1/showtimes/*/seats"),
             // The API documentation; where it is turned off (prod), these answer 404.
             new Route(HttpMethod.GET, "/v3/api-docs"),

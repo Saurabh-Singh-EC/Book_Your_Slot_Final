@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
@@ -34,6 +35,26 @@ class BrowseE2E extends E2ESupport {
 
         assertThat(allPages(E2ESupport::anonymous, "/api/v1/movies")).extracting(movie -> ((Number) movie.get("id")).longValue())
                 .doesNotContain(withoutShows);
+    }
+
+    @Test
+    void listsAMovieNotShownYetAsUpcomingWithItsOpeningDay() {
+        long opening = createMovie();
+        schedule(opening, screenId, daysAhead(4, 18), "180.00");
+
+        Map<String, Object> listed = allPages(E2ESupport::anonymous, "/api/v1/movies/upcoming").stream()
+                .filter(upcoming -> ((Number) ((Map<?, ?>) upcoming.get("movie")).get("id")).longValue() == opening)
+                .findFirst().orElseThrow();
+        assertThat(listed.get("opensOn")).isEqualTo(daysAhead(4, 18).toLocalDate().toString());
+    }
+
+    @Test
+    void listsTheProgrammeOfADay() {
+        JsonPath programme = anonymous().queryParam("date", daysAhead(2, 18).toLocalDate().toString())
+                .get("/api/v1/showtimes").then().statusCode(200).extract().jsonPath();
+
+        assertThat(longs(programme.getList("find { it.movie.id == " + movieId + " }.showtimes.id")))
+                .containsExactly(showtimeId);
     }
 
     @Test

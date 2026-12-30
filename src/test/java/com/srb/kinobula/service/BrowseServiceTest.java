@@ -1,9 +1,11 @@
 package com.srb.kinobula.service;
 
 import com.srb.kinobula.dto.catalog.MovieDetailsResponseDTO;
+import com.srb.kinobula.dto.catalog.ShowtimeResponseDTO;
 import com.srb.kinobula.dto.catalog.SeatMapResponseDTO.SeatStatus;
 import com.srb.kinobula.dto.catalog.SeatMapResponseDTO.SeatView;
 import com.srb.kinobula.dto.catalog.SeatMapResponseDTO;
+import com.srb.kinobula.dto.catalog.UpcomingMovieResponseDTO;
 import com.srb.kinobula.exception.ApiException;
 import com.srb.kinobula.model.Movie;
 import com.srb.kinobula.model.Screen;
@@ -25,6 +27,7 @@ import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -75,6 +78,44 @@ class BrowseServiceTest {
                     assertThat(dto.title()).isEqualTo("Kite Season");
                     assertThat(dto.durationMinutes()).isEqualTo(110);
                 });
+    }
+
+    @Test
+    void upcomingAsksForMoviesFirstShownFromTomorrow() {
+        // A movie whose first show is later today is already showing, not upcoming.
+        UpcomingMovieResponseDTO upcoming = new UpcomingMovieResponseDTO(movie, NOW.plusDays(3));
+        when(movieRepository.findUpcoming(LocalDateTime.of(2030, 1, 2, 0, 0), PageRequest.of(0, 5)))
+                .thenReturn(new PageImpl<>(List.of(upcoming)));
+
+        assertThat(service.getUpcoming(PageRequest.of(0, 5, Sort.by("title")))).singleElement().satisfies(dto -> {
+            assertThat(dto.movie().title()).isEqualTo("Kite Season");
+            assertThat(dto.opensOn()).isEqualTo(LocalDate.of(2030, 1, 4));
+        });
+    }
+
+    @Test
+    void programmeAsksForTheWholeDayAndShowsNotStartedYet() {
+        LocalDate tomorrow = LocalDate.of(2030, 1, 2);
+        when(showtimeRepository.findScheduledOnDay(tomorrow.atStartOfDay(), LocalDate.of(2030, 1, 3).atStartOfDay(), NOW))
+                .thenReturn(List.of());
+
+        assertThat(service.getProgramme(tomorrow)).isEmpty();
+    }
+
+    @Test
+    void programmeGroupsTheShowsByMovieInTheOrderTheyCome() {
+        Movie other = new Movie();
+        other.setId(3L);
+        other.setTitle("Lantern Bay");
+        LocalDate today = NOW.toLocalDate();
+        when(showtimeRepository.findScheduledOnDay(any(), any(), any())).thenReturn(List.of(
+                showtime(8L, movie, NOW.plusHours(1)), showtime(9L, movie, NOW.plusHours(5)), showtime(10L, other, NOW.plusHours(2))));
+
+        List<MovieDetailsResponseDTO> programme = service.getProgramme(today);
+
+        assertThat(programme).extracting(day -> day.movie().title()).containsExactly("Kite Season", "Lantern Bay");
+        assertThat(programme.get(0).showtimes()).extracting(ShowtimeResponseDTO::id).containsExactly(8L, 9L);
+        assertThat(programme.get(1).showtimes()).extracting(ShowtimeResponseDTO::id).containsExactly(10L);
     }
 
     @Test
@@ -160,8 +201,12 @@ class BrowseServiceTest {
     }
 
     private Showtime showtime(LocalDateTime start) {
+        return showtime(7L, movie, start);
+    }
+
+    private Showtime showtime(Long id, Movie movie, LocalDateTime start) {
         Showtime showtime = new Showtime(movie, screen, start, start.plusMinutes(110), new BigDecimal("200.00"));
-        showtime.setId(7L);
+        showtime.setId(id);
         return showtime;
     }
 

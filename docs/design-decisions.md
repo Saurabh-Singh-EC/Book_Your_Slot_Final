@@ -211,6 +211,33 @@ setting is not repeated in the chart or compose.
 needs a migration and conversions everywhere. For one cinema, local times plus the cinema's zone is the standard,
 simpler model. With several cinemas in different zones, the zone moves onto each cinema.
 
+### Browsing for the front end: a day's programme and upcoming movies
+
+*2026-12-30*
+
+**Why:** the front end's home page has a slider of upcoming movies and, below it, what is showing today, with
+tomorrow and a page to pick any date. Until now only `GET /movies` (movies with any future show, by title) and
+`GET /movies/{id}` (one movie's shows) existed: showing one day would have taken a request per movie, and "coming
+soon" was not possible at all.
+
+**Decision, a day's programme:** `GET /api/v1/showtimes?date=2026-12-31`, public. It answers that day's movies, each
+with that day's shows (the same shape as `GET /movies/{id}`): movies in title order, shows earliest first. Only active
+movies and scheduled shows that have not started; the day is the cinema's day (its clock, Europe/Zurich). A day
+without shows is an empty list, a past day too; a missing or malformed date is a 400. Not paged: one day's movies are
+few, and the page shows them all.
+
+**Decision, upcoming movies:** `GET /api/v1/movies/upcoming`, public and paged, ordered by the first show. A movie is
+upcoming when its first scheduled show, of all time, is on a later day than today; each comes with that day as
+`opensOn`. Confirmed by the user: a movie that already had a show, or has its first show later today, is showing, not
+upcoming. Cancelled shows do not count, so a movie whose first show was cancelled opens on its next one.
+
+**An index on `showtime(start_time)`** (V11): the programme reads one day by start time, and both existing indexes
+start with the screen or the movie, so without it the query reads every show ever scheduled. The admin's list of
+future shows uses it too.
+
+**Left out for now:** a release date for movies announced before any show is scheduled (only movies with a show are
+public), genres, and a wide picture for the slider (only `posterUrl` exists).
+
 ### Scheduling locks the screen
 
 *2026-12-29*
@@ -425,9 +452,9 @@ admin's show times have an explicit, cheaper count. Rule of thumb: write a `coun
 `join fetch`, `group by` or `select new`.
 
 **Question:** "Is the paging code standard, accurate and extensible?" Yes. Possible later: sorting with an
-allow-list per list, one-based page numbers (one setting), keyset paging for very deep pages, an index on
-`showtime(start_time)` for the admin list once there are many thousands of shows, and `Slice` instead of `Page` to
-skip the count for a huge "load more" list.
+allow-list per list, one-based page numbers (one setting), keyset paging for very deep pages, and `Slice` instead of
+`Page` to skip the count for a huge "load more" list. (The index on `showtime(start_time)` listed here before was
+added on 2026-12-30, for a day's programme.)
 
 ### API documentation: generated, in the backend, off in prod
 
@@ -1020,8 +1047,9 @@ reset email still works. Not used: in-memory limiters, Redis (a new server for t
 permanent lockout. "I don't want to do this at the moment" (2026-12-29); the verification email's resend already has
 its own 2-minute limit.
 
-**Search and filter for films** (by date, language, genre), for the front end's browsing page. Left out of the first
-version on purpose; no endpoint yet.
+**Search and filter for films** (by language, genre, text), for the front end's browsing page. Left out of the first
+version on purpose. By date is done: [a day's programme](#browsing-for-the-front-end-a-days-programme-and-upcoming-movies)
+(2026-12-30).
 
 **Email change**, with verification of the new address. (Delete my account, also on this list before, was built
 on 2026-12-29: [Delete my account](#delete-my-account-erase-the-person-keep-the-anonymous-history).)

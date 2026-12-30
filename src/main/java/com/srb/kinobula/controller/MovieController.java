@@ -2,6 +2,7 @@ package com.srb.kinobula.controller;
 
 import com.srb.kinobula.dto.catalog.MovieDetailsResponseDTO;
 import com.srb.kinobula.dto.catalog.MovieResponseDTO;
+import com.srb.kinobula.dto.catalog.UpcomingMovieResponseDTO;
 import com.srb.kinobula.service.BrowseService;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
@@ -23,6 +24,11 @@ public class MovieController {
     @GetMapping
     public PagedModel<MovieResponseDTO> nowShowing(Pageable pageable) {
         return new PagedModel<>(browseService.getNowShowing(pageable));
+    }
+
+    @GetMapping("/upcoming")
+    public PagedModel<UpcomingMovieResponseDTO> upcoming(Pageable pageable) {
+        return new PagedModel<>(browseService.getUpcoming(pageable));
     }
 
     @GetMapping("/{movieId}")

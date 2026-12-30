@@ -13,6 +13,7 @@ import com.srb.kinobula.repository.MovieRepository;
 import com.srb.kinobula.repository.ScreenRepository;
 import com.srb.kinobula.repository.ShowtimeRepository;
 import com.srb.kinobula.service.MovieService;
+import com.srb.kinobula.service.ShowCancellationService;
 import com.srb.kinobula.service.ScreenService;
 import com.srb.kinobula.service.ShowtimeService;
 import tools.jackson.databind.JsonNode;
@@ -23,6 +24,7 @@ import org.springframework.http.MediaType;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -36,10 +38,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class BrowseIntegrationTest extends AbstractIntegrationTest {
 
     private static final String MOVIES = "/api/v1/movies";
+    private static final String UPCOMING = "/api/v1/movies/upcoming";
+    private static final String PROGRAMME = "/api/v1/showtimes?date=";
 
     @Autowired private MovieService movieService;
     @Autowired private ScreenService screenService;
     @Autowired private ShowtimeService showtimeService;
+    @Autowired private ShowCancellationService showCancellationService;
     @Autowired private MovieRepository movieRepository;
     @Autowired private ScreenRepository screenRepository;
     @Autowired private ShowtimeRepository showtimeRepository;
@@ -102,6 +107,82 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void upcomingListsMoviesNotShownYetByTheirFirstShow() throws Exception {
+        MovieResponseDTO inThreeDays = newMovie();
+        schedule(inThreeDays, daysAheadAt(3, 10));
+        MovieResponseDTO tomorrow = newMovie();
+        schedule(tomorrow, daysAheadAt(5, 10));
+        schedule(tomorrow, tomorrowAt(18));
+        MovieResponseDTO firstShowCancelled = newMovie();
+        cancel(schedule(firstShowCancelled, tomorrowAt(10)));
+        schedule(firstShowCancelled, daysAheadAt(2, 10));
+        MovieResponseDTO alreadyShown = newMovie();
+        pastShowtime(alreadyShown);
+        schedule(alreadyShown, daysAheadAt(2, 14));
+        MovieResponseDTO inactive = newMovie();
+        schedule(inactive, tomorrowAt(14));
+        deactivate(inactive);
+        MovieResponseDTO noShows = newMovie();
+
+        JsonNode movies = allPages(null, UPCOMING);
+
+        List<Long> ids = new ArrayList<>();
+        movies.forEach(node -> ids.add(node.at("/movie/id").asLong()));
+        assertThat(ids).containsSubsequence(tomorrow.id(), firstShowCancelled.id(), inThreeDays.id())
+                .doesNotContain(alreadyShown.id(), inactive.id(), noShows.id());
+        JsonNode listed = movies.get(ids.indexOf(tomorrow.id()));
+        assertThat(listed.at("/movie/title").asString()).isEqualTo(tomorrow.title());
+        assertThat(LocalDate.parse(listed.path("opensOn").asString())).isEqualTo(tomorrowAt(18).toLocalDate());
+    }
+
+    @Test
+    void programmeListsTheDaysMoviesWithThatDaysShows() throws Exception {
+        MovieResponseDTO movie = newMovie();
+        ShowtimeResponseDTO evening = schedule(movie, tomorrowAt(18));
+        ShowtimeResponseDTO morning = schedule(movie, tomorrowAt(10));
+        schedule(movie, daysAheadAt(2, 10));
+        cancel(schedule(movie, tomorrowAt(14)));
+        MovieResponseDTO other = newMovie();
+        ShowtimeResponseDTO otherShow = schedule(other, tomorrowAt(12));
+        MovieResponseDTO inactive = newMovie();
+        schedule(inactive, tomorrowAt(21));
+        deactivate(inactive);
+
+        JsonNode programme = getPublic(PROGRAMME + tomorrowAt(0).toLocalDate()).assertStatus(200).json();
+
+        List<Long> movieIds = new ArrayList<>();
+        programme.forEach(day -> movieIds.add(day.at("/movie/id").asLong()));
+        assertThat(movieIds).contains(movie.id(), other.id()).doesNotContain(inactive.id());
+        JsonNode shows = programme.get(movieIds.indexOf(movie.id())).path("showtimes");
+        assertThat(ids(shows)).containsExactly(morning.id(), evening.id());
+        assertThat(shows.get(0).path("screenName").asString()).isEqualTo(screen.name());
+        assertThat(ids(programme.get(movieIds.indexOf(other.id())).path("showtimes"))).containsExactly(otherShow.id());
+    }
+
+    @Test
+    void programmeOfTodayLeavesOutShowsAlreadyStarted() throws Exception {
+        ShowtimeResponseDTO started = pastShowtime(newMovie());
+
+        JsonNode programme = getPublic(PROGRAMME + started.startTime().toLocalDate()).assertStatus(200).json();
+
+        List<Long> showIds = new ArrayList<>();
+        programme.forEach(day -> showIds.addAll(ids(day.path("showtimes"))));
+        assertThat(showIds).doesNotContain(started.id());
+    }
+
+    @Test
+    void programmeOfADayWithoutShowsIsEmpty() throws Exception {
+        assertThat(getPublic(PROGRAMME + "2999-01-01").assertStatus(200).json()).isEmpty();
+    }
+
+    @Test
+    void programmeNeedsAValidDate() throws Exception {
+        getPublic(PROGRAMME + "2030-13-45").assertStatus(400);
+        getPublic(PROGRAMME + "31.12.2030").assertStatus(400);
+        assertThat(getPublic("/api/v1/showtimes").assertStatus(400).text()).isEqualTo("Missing parameter 'date'.");
+    }
+
+    @Test
     void seatMapShowsEverySeatByRow() throws Exception {
         ShowtimeResponseDTO showtime = schedule(newMovie(), tomorrowAt(10));
 
@@ -147,6 +228,8 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
         String token = registerAndLogin(uniqueEmail());
 
         getUrl(token, MOVIES).assertStatus(200);
+        getUrl(token, UPCOMING).assertStatus(200);
+        getUrl(token, PROGRAMME + "2999-01-01").assertStatus(200);
     }
 
     @Test
@@ -180,6 +263,10 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
         return ShowtimeResponseDTO.from(past);
     }
 
+    private void cancel(ShowtimeResponseDTO showtime) {
+        showCancellationService.cancelShowtime(showtime.id(), "Cancelled by the browse tests.");
+    }
+
     private void deactivate(MovieResponseDTO movie) {
         Movie stored = movieRepository.findById(movie.id()).orElseThrow();
         stored.setActive(false);
@@ -187,7 +274,11 @@ class BrowseIntegrationTest extends AbstractIntegrationTest {
     }
 
     private LocalDateTime tomorrowAt(int hour) {
-        return LocalDateTime.now(clock).plusDays(1).truncatedTo(ChronoUnit.DAYS).withHour(hour);
+        return daysAheadAt(1, hour);
+    }
+
+    private LocalDateTime daysAheadAt(int days, int hour) {
+        return LocalDateTime.now(clock).plusDays(days).truncatedTo(ChronoUnit.DAYS).withHour(hour);
     }
 
     private static List<Long> ids(JsonNode array) {

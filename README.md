@@ -251,7 +251,9 @@ order; there is no `sort` parameter. The answer carries the items in `content` a
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/v1/movies` | Movies with at least one upcoming show, by title (paged) |
+| GET | `/api/v1/movies/upcoming` | Movies not shown yet, with `opensOn`, the day of the first show; soonest first (paged) |
 | GET | `/api/v1/movies/{movieId}` | A movie and its upcoming shows |
+| GET | `/api/v1/showtimes?date=2026-12-31` | A day's programme: that day's movies, each with its shows not started yet |
 | GET | `/api/v1/showtimes/{showtimeId}/seats` | Seat map: every seat, row by row, with `AVAILABLE` or `BOOKED` |
 
 ### Bookings: `/api/v1/bookings` (logged in)
