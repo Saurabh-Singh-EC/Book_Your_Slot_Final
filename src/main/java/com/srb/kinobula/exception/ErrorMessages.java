@@ -1,0 +1,10 @@
+package com.srb.kinobula.exception;
+
+public final class ErrorMessages {
+
+    public static final String MOVIE_NOT_FOUND = "Movie not found.";
+    public static final String SHOWTIME_NOT_FOUND = "Showtime not found.";
+
+    private ErrorMessages() {
+    }
+}

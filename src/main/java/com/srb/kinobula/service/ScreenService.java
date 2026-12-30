@@ -1,0 +1,80 @@
+package com.srb.kinobula.service;
+
+import com.srb.kinobula.dto.catalog.CreateScreenRequestDTO;
+import com.srb.kinobula.dto.catalog.ScreenResponseDTO;
+import com.srb.kinobula.exception.ApiException;
+import com.srb.kinobula.model.Screen;
+import com.srb.kinobula.model.Seat;
+import com.srb.kinobula.repository.ScreenRepository;
+import com.srb.kinobula.repository.SeatRepository;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static com.srb.kinobula.dto.catalog.CreateScreenRequestDTO.MAX_ROWS;
+import static com.srb.kinobula.dto.catalog.CreateScreenRequestDTO.MAX_SEATS_PER_ROW;
+
+@Service
+@Slf4j
+public class ScreenService {
+
+    private static final String SCREEN_NOT_FOUND_MESSAGE = "Screen not found.";
+
+    private final ScreenRepository screenRepository;
+    private final SeatRepository seatRepository;
+
+    public ScreenService(ScreenRepository screenRepository, SeatRepository seatRepository) {
+        this.screenRepository = screenRepository;
+        this.seatRepository = seatRepository;
+    }
+
+    @Transactional
+    public ScreenResponseDTO createScreen(CreateScreenRequestDTO request) {
+        String name = request.name().trim();
+        validateLayout(request.rows(), request.seatsPerRow());
+        if (screenRepository.existsByName(name)) {
+            throw ApiException.conflict("A screen named '" + name + "' already exists.");
+        }
+
+        Screen screen = screenRepository.save(new Screen(name));
+        seatRepository.saveAll(buildSeats(screen, request.rows(), request.seatsPerRow()));
+
+        log.info("Created screen '{}' (id {}) with {} seats", screen.getName(), screen.getId(), request.rows() * request.seatsPerRow());
+        return ScreenResponseDTO.of(screen, request.rows(), request.seatsPerRow());
+    }
+
+    /** The screen, locked until the caller's transaction ends (see {@link ScreenRepository#findByIdForUpdate}). */
+    @Transactional
+    public Screen lockScreen(Long screenId) {
+        return screenRepository.findByIdForUpdate(screenId)
+                .orElseThrow(() -> ApiException.notFound(SCREEN_NOT_FOUND_MESSAGE));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ScreenResponseDTO> listScreens() {
+        return screenRepository.findAllWithLayout();
+    }
+
+    private static void validateLayout(int rows, int seatsPerRow) {
+        if (rows < 1 || rows > MAX_ROWS) {
+            throw ApiException.badRequest("A screen must have between 1 and " + MAX_ROWS + " rows.");
+        }
+        if (seatsPerRow < 1 || seatsPerRow > MAX_SEATS_PER_ROW) {
+            throw ApiException.badRequest("A row must have between 1 and " + MAX_SEATS_PER_ROW + " seats.");
+        }
+    }
+
+    private static List<Seat> buildSeats(Screen screen, int rows, int seatsPerRow) {
+        List<Seat> seats = new ArrayList<>(rows * seatsPerRow);
+        for (int row = 0; row < rows; row++) {
+            String rowLabel = String.valueOf((char) ('A' + row));
+            for (int number = 1; number <= seatsPerRow; number++) {
+                seats.add(new Seat(screen, rowLabel, number));
+            }
+        }
+        return seats;
+    }
+}

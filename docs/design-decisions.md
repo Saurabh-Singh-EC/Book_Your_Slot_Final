@@ -805,6 +805,35 @@ so a new address is confirmed before it is used.
 
 ## Code and process
 
+### The name: Kinobula
+
+*2026-12-29*
+
+**Request:** "I want to change the package name to com.srb.kinobula. I want to keep the website name kinobula.com;
+also change the project name to kinobula." BookYourSlot came from the laundry-slot app this started as; Kinobula
+fits a cinema.
+
+**Decisions** (asked before starting):
+- **Two steps** ("Two steps"). Step 1, done here: what the code and users see. The base package `com.srb.kinobula`,
+  the Maven project `com.srb:kinobula`, the main class `KinobulaApplication`, the app name and log prefix, the email
+  subjects and texts, the startup banner, the JWT issuer and audience (`kinobula`, `kinobula-api`), the test mail
+  domain and the docs. Step 2, separately and later: the infrastructure names (MySQL database `BookYourSlot`, the kind
+  cluster, namespace, Helm chart, image, Secret, Jenkins jobs and credential IDs `bookyourslot`, the e2e admin
+  `e2e-admin@bookyourslot.local`, the `bys-e2e-` prefix), which means recreating the local environment and moving the
+  database's data into a new schema. Not chosen: everything in one change (larger and riskier), or never renaming the
+  infrastructure (users never see it, but two names confuse).
+- **The `concurrency/` package**, the user's own uncommitted work inside the old package: moved along with only its
+  `package` and `import` lines changed ("I move it, 2 lines only"), still uncommitted. Not chosen: leaving it to the
+  user (local builds fail until fixed) or taking it out first.
+- **The domain**: kinobula.com is not registered yet ("Not yet: placeholders"), so UAT and prod keep `example.com`
+  placeholders, to become `kinobula.com` and `uat.kinobula.com` once it is; nothing points to a domain not owned.
+
+**Effects:** the new JWT issuer and audience make tokens issued before the deploy fail the check, so everyone logs in
+once more (during a rolling update, a token from an old pod is refused by a new one). The jar is now
+`kinobula-<version>.jar`; the Dockerfile and Jenkins take `target/*.jar`, so they need no change. To do by the user:
+rename the GitHub repository and the local folder (GitHub redirects the old URL; Jenkins jobs then need the new
+repository URL).
+
 ### Ownership: all rights reserved
 
 *2026-12-29*
@@ -870,14 +899,15 @@ don't want workarounds." The code was audited for other hand-made workarounds, a
 "I don't want a comment for every single line." Comments explain a non-obvious reason or a decision we discussed;
 no comments that repeat the code, and no unnecessary files or code.
 
-### Package by layer, base package `com.tdd.bookyourslot`
+### Package by layer, base package `com.srb.kinobula`
 
 *2026-12-16, `6edaec2`; 2026-12-27*
 
 **Question:** "Does the package structure follow industry standards?" Package-by-feature was offered; **decision:
 keep package-by-layer** (`controller`, `service`, `repository`, `model`, `dto`, `security`, …), fix only misplaced
 classes, and rename the base package to `com.tdd` ("I want to make it com.tdd"). Confirmed again on 2026-12-27: no
-grouping by feature; a round of renames and moves only.
+grouping by feature; a round of renames and moves only. *2026-12-29:* the base package became `com.srb.kinobula` with
+the app's new name: [The name: Kinobula](#the-name-kinobula).
 
 **Question:** "Why are there many DTO packages?" **Option A:** DTOs grouped by business area (`dto/user`,
 `dto/catalog`, `dto/booking`, `dto/notification`), so a request sits next to its response; not one flat package, not

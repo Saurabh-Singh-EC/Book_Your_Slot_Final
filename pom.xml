@@ -8,10 +8,10 @@
 		<version>4.2.1</version>
 		<relativePath/>
 	</parent>
-	<groupId>com.tdd</groupId>
-	<artifactId>BookYourSlot</artifactId>
+	<groupId>com.srb</groupId>
+	<artifactId>kinobula</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>BookYourSlot</name>
+	<name>Kinobula</name>
 	<description>Movie seat-booking API</description>
 	<properties>
 		<java.version>21</java.version>

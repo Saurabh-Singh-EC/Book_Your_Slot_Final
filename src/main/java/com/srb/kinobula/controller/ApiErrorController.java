@@ -1,0 +1,36 @@
+package com.srb.kinobula.controller;
+
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.boot.webmvc.error.ErrorController;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Answers errors that happen outside Spring MVC (the servlet container forwards them to /error) as an RFC 9457
+ * problem like every other error, with the real status code. Replaces Spring Boot's default error page.
+ */
+@RestController
+public class ApiErrorController implements ErrorController {
+
+    static final String NOT_FOUND_MESSAGE = "The requested resource was not found.";
+    static final String GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
+
+    @RequestMapping("/error")
+    public ProblemDetail error(HttpServletRequest request) {
+        HttpStatus status = statusOf(request);
+        String detail = status == HttpStatus.NOT_FOUND ? NOT_FOUND_MESSAGE
+                : status.is5xxServerError() ? GENERIC_ERROR_MESSAGE
+                : status.getReasonPhrase() + ".";
+        return ProblemDetail.forStatusAndDetail(status, detail);
+    }
+
+    /** The status of the forwarded error; 404 when /error is requested directly. */
+    private static HttpStatus statusOf(HttpServletRequest request) {
+        Object code = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
+        HttpStatus status = code instanceof Integer value ? HttpStatus.resolve(value) : null;
+        return status != null ? status : HttpStatus.NOT_FOUND;
+    }
+}

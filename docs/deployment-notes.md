@@ -1,6 +1,6 @@
 # Deployment notes: config per environment, images, Helm and Kubernetes
 
-Notes on how BookYourSlot is configured and deployed to several environments (local, UAT, prod; a cloud dev later):
+Notes on how Kinobula is configured and deployed to several environments (local, UAT, prod; a cloud dev later):
 the concepts, the deployment decisions and the roadmap. The Helm chart, the local kind cluster, the throwaway e2e
 cluster and the two Jenkins pipelines exist (`deploy/`, `Jenkinsfile`); UAT and prod are written but not deployed
 yet.
@@ -226,7 +226,7 @@ ConfigMap            APP_LOG_LEVEL=DEBUG
         │ envFrom (resolved by the kubelet when the container starts)
 Container env var    APP_LOG_LEVEL=DEBUG
         │ Spring
-application.yml      com.tdd.bookyourslot: ${APP_LOG_LEVEL:INFO}  →  DEBUG
+application.yml      com.srb.kinobula: ${APP_LOG_LEVEL:INFO}  →  DEBUG
 ```
 
 ---

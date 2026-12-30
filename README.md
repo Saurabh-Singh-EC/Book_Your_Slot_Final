@@ -1,10 +1,13 @@
-# BookYourSlot
+# Kinobula
 
 A REST API for booking movie tickets at a cinema. Customers browse what's showing, pick their seats and book
 them; admins manage movies, screens and shows, and can cancel a show, which cancels its bookings and notifies
 the customers.
 
 Built with Spring Boot 4.2, Java 21, Spring Security (JWT), JPA/Hibernate and MySQL.
+
+Formerly BookYourSlot. The infrastructure still uses the old name until it is renamed in a later step: the MySQL
+database `BookYourSlot`, and `bookyourslot` for the kind cluster, namespace, Helm chart, image, Secret and Jenkins jobs.
 
 Why it is built the way it is: [docs/design-decisions.md](docs/design-decisions.md) (the app) and
 [docs/cicd-faq.md](docs/cicd-faq.md) and [docs/deployment-notes.md](docs/deployment-notes.md) (deployment and CI/CD).
@@ -66,7 +69,7 @@ cp .env.example .env
 | `ADMIN_EMAIL` | no | The account to make admin at startup (see [First steps](#first-steps-create-an-admin-and-a-show)) |
 | `ADMIN_PASSWORD` | no | With `ADMIN_EMAIL`: creates that account at startup when it does not exist yet (12–72 characters) |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | yes | Mailjet SMTP login: the API key and the secret key from your Mailjet account |
-| `MAIL_FROM` | yes | Sender of the app's emails, verified at Mailjet, in quotes: `"BookYourSlot <you@example.com>"`; an invalid address stops the app at startup |
+| `MAIL_FROM` | yes | Sender of the app's emails, verified at Mailjet, in quotes: `"Kinobula <you@example.com>"`; an invalid address stops the app at startup |
 
 ### 2a. Run everything in Docker
 
@@ -151,7 +154,7 @@ The show is bookable straight away: `GET /api/v1/movies` lists the movie, and `G
 shows its seat map with the seat ids a customer books with.
 
 **4. A customer account** can log in only after confirming its email address. Register, then open the email
-"Confirm your email address for BookYourSlot" (sent through Mailjet, valid 24 hours) and send the key from its link
+"Confirm your email address for Kinobula" (sent through Mailjet, valid 24 hours) and send the key from its link
 (`…/verify-email?key=<key>`). The link points to the front end's page, which does this; until it exists, send it by
 hand:
 
@@ -226,7 +229,7 @@ with 401.
 | GET | *(base path)* | The current user |
 | PUT | *(base path)* | Change my name and address: `firstName`, `lastName`, `address` (all required). The email cannot be changed yet |
 | POST | `/password` | Change password: `oldPassword`, `newPassword`, `confirmNewPassword` |
-| DELETE | *(base path)* | Delete my account: `password`. Erases name, email and address at once, signs out everywhere and emails the old address "Your BookYourSlot account was deleted"; future bookings are cancelled, except within 12 hours of the show; past bookings stay, anonymous. Admins cannot delete their account (409) |
+| DELETE | *(base path)* | Delete my account: `password`. Erases name, email and address at once, signs out everywhere and emails the old address "Your Kinobula account was deleted"; future bookings are cancelled, except within 12 hours of the show; past bookings stay, anonymous. Admins cannot delete their account (409) |
 
 **Paged lists:** `?page=0&size=20` (page numbers start at 0; size 20 by default, at most 100). Each list has a fixed
 order; there is no `sort` parameter. The answer carries the items in `content` and the totals in `page`.
@@ -450,7 +453,7 @@ previous version. The app pipeline needs MySQL running
 2. **Credentials:** Manage Jenkins → Credentials → (global) → Add credentials, kind *Secret text*, six times:
    ID `bookyourslot-db-password` (the value of `MYSQL_PASSWORD` in `.env`), `bookyourslot-jwt-secret` (`JWT_SECRET`),
    `bookyourslot-mail-username` and `bookyourslot-mail-password` (Mailjet's API key and secret key),
-   `bookyourslot-mail-from` (the sender, e.g. `BookYourSlot <you@example.com>`, without quotes) and
+   `bookyourslot-mail-from` (the sender, e.g. `Kinobula <you@example.com>`, without quotes) and
    `bookyourslot-admin-password` (the first password of the admin `e2e-admin@bookyourslot.local`; the smoke tests log
    in with it, so update it if you change that admin's password).
 3. **The two jobs:** New Item → *Pipeline*, then under *Pipeline*: Definition *Pipeline script from SCM*, SCM *Git*,
@@ -516,7 +519,7 @@ end-to-end suite runs in the throwaway cluster, not here: it would leave test us
 ## Project structure
 
 ```
-src/main/java/com/tdd/bookyourslot
+src/main/java/com/srb/kinobula
 ├── bootstrap/     startup tasks (creating the ADMIN_EMAIL admin account)
 ├── config/        general beans (the clock in the cinema's time zone)
 ├── controller/    REST endpoints
