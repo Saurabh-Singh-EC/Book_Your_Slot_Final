@@ -10,6 +10,7 @@ config:
   DB_USERNAME: kinobula
   RESET_LINK_URL: https://uat.kinobula.example.com/reset-password?key={key}
   VERIFICATION_LINK_URL: https://uat.kinobula.example.com/verify-email?key={key}
+  API_DOCS_ENABLED: "true"
 
 podDisruptionBudget:
   enabled: true

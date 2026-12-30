@@ -684,6 +684,14 @@ the Service is a NodePort on 30081 (`values-local.yaml`). Earlier the smoke test
 tunnel, which Jenkins closed at the end of the run, so the app was running but unreachable. UAT and prod keep a
 ClusterIP Service behind their Ingress.
 
+## API documentation
+
+### Where is it, and why not in prod?
+
+Swagger UI at `http://localhost:9081/swagger-ui.html` (the spec at `/v3/api-docs`), on the local cluster, in the e2e
+cluster and in UAT: `API_DOCS_ENABLED: "true"` in their values files. Prod inherits `"false"` from `values.yaml`, so
+the addresses answer 404 there: nobody outside needs it, and an environment that forgets the setting stays closed.
+
 ## CORS (calling the API from a website)
 
 ### What is CORS, and why is it switched on?

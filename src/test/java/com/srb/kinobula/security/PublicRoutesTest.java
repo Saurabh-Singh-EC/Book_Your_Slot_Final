@@ -44,8 +44,25 @@ class PublicRoutesTest {
             "GET,  /actuator,                             false",
             "GET,  /actuator/env,                         false",
             "GET,  /actuator/health/db/details,           false",
+            "GET,  /v3/api-docs,                          true",
+            "GET,  /v3/api-docs/swagger-config,           true",
+            "GET,  /swagger-ui.html,                      true",
+            "GET,  /swagger-ui/index.html,                true",
+            "POST, /v3/api-docs,                          false",
+            "GET,  /v3/api-docs/a/b,                      false",
     })
     void matchesOnlyTheIntendedRoutes(String method, String path, boolean expected) {
         assertThat(PublicRoutes.matches(new MockHttpServletRequest(method, path))).isEqualTo(expected);
+    }
+
+    @ParameterizedTest(name = "{0} {1} -> public: {2}")
+    @CsvSource({
+            "GET,  /api/v1/movies/{movieId},                true",
+            "GET,  /api/v1/showtimes/{showtimeId}/seats,    true",
+            "GET,  /api/v1/auth/password-reset/{key},       true",
+            "POST, /api/v1/bookings/{bookingId}/cancel,     false",
+    })
+    void matchesDocumentedPathsWithPlaceholders(String method, String path, boolean expected) {
+        assertThat(PublicRoutes.matches(method, path)).isEqualTo(expected);
     }
 }

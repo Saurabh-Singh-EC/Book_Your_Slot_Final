@@ -65,6 +65,21 @@ spring:
       # Flyway owns the schema; Hibernate only checks that the entities match it.
       ddl-auto: validate
 
+# The API documentation: the OpenAPI spec at /v3/api-docs (what the front end is built against) and Swagger UI at
+# /swagger-ui.html. Off unless API_DOCS_ENABLED is true, so prod, which never sets it, does not publish it.
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
+  paths-to-match: /api/**
+  # Query parameters grouped in an object (paging) are listed one by one, as clients send them: ?page=0&size=20.
+  default-flat-param-object: true
+  # springdoc's own paging description includes sort, which the app ignores; OpenApiConfiguration describes it instead.
+  model-converters:
+    pageable-converter:
+      enabled: false
+
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful

@@ -20,6 +20,7 @@ config:
   VERIFICATION_LINK_URL: http://localhost:4200/verify-email?key={key}
   # Front-end development servers: Angular (4200) and Vite/React (5173). Keep the one in use.
   CORS_ALLOWED_ORIGINS: http://localhost:4200,http://localhost:5173
+  API_DOCS_ENABLED: "true"
 
 resources:
   requests:

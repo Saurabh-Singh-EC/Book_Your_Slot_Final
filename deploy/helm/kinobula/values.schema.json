@@ -40,6 +40,7 @@
           "description": "Comma-separated origins: scheme, host and optional port, no path.",
           "type": "string", "pattern": "^(https?://[^/,\\s]+(,https?://[^/,\\s]+)*)?$"
         },
+        "API_DOCS_ENABLED": { "enum": ["true", "false"] },
         "DB_PASSWORD": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
         "JWT_SECRET": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },
         "MAIL_USERNAME": { "not": {}, "description": "Secrets never go in the ConfigMap: put them in the Secret." },

@@ -429,10 +429,45 @@ allow-list per list, one-based page numbers (one setting), keyset paging for ver
 `showtime(start_time)` for the admin list once there are many thousands of shows, and `Slice` instead of `Page` to
 skip the count for a huge "load more" list.
 
+### API documentation: generated, in the backend, off in prod
+
+*2026-12-30*
+
+**Question:** "Do we need API documentation here or in the different project which I want to create for front end?
+I don't want front end changes to be done in this backend project. I want to keep them separate and interact." The
+documentation describes the backend's endpoints, so it is generated from the backend's code and served by the backend;
+the front-end project only reads it. The OpenAPI spec (`/v3/api-docs`) is the contract between the two projects: the
+front end can generate its TypeScript types and services from it, so a backend change that breaks the contract fails
+the front end's build instead of a user's click.
+
+**Question:** "So we just need to add the dependency and then we can open the swagger in the browser, right? Also do
+you add the dependency for swagger?" One dependency, `springdoc-openapi-starter-webmvc-ui`, which includes Swagger UI
+(springdoc writes the spec from the code, Swagger UI is the page that shows it). In this app two more things are
+needed: the pages must be in `PublicRoutes`, or they answer 401 like every other address, and the on/off setting.
+
+**Decisions:**
+- **Automatic descriptions only** ("automatic only"): paths, request and response shapes and the validation rules come
+  from the controllers and DTOs; no `@Operation` annotations. A one-line summary is added later only where behaviour
+  is not obvious from the shape (e.g. a reset request always answers 202). Not chosen: a summary on every endpoint
+  now (about 30 annotations, many repeating the method name).
+- **Off in prod** ("off in prod"): `API_DOCS_ENABLED`, default `false`, so an environment that forgets the setting
+  does not publish it; `true` locally (the `local` profile and `values-local.yaml`), in the e2e cluster and in UAT,
+  where the front end is developed and tested. Where it is off, the addresses answer 404.
+- **Which endpoints need a token** comes from `PublicRoutes`, the list the security filter uses, through springdoc's
+  `OpenApiCustomizer`, so the documentation cannot disagree with the real rules and no method needs an annotation. A
+  test calls every documented endpoint without a token and checks that exactly the ones marked with a lock answer 401.
+  The **Authorize** button takes the access token from the login.
+- **Lists show `page` and `size` only**: springdoc's own paging description includes `sort`, which the app ignores
+  (each list has a fixed order), so it is turned off and replaced by a two-field description
+  (`replaceParameterObjectWithClass`), and parameter objects are listed one by one (`default-flat-param-object`).
+- Only `/api/**` is documented: not `/error` or the health endpoints.
+
+Library: springdoc 3.3.1, built against Spring Boot 4.2. Possible later: summaries where needed, the error responses
+(RFC 9457) per endpoint, the spec saved by each Jenkins build so the front end can generate its client without a
+running backend.
+
 ### Open points
 
-- **API documentation (OpenAPI with Swagger UI)** was planned before the front end: generated from the controllers,
-  on locally and in UAT, off in prod, so a front end can generate a typed client. It is not built yet.
 - Possible later, when a front end needs them: a `Location` header on 201 responses, `expires_in` in the login
   response.
 
@@ -995,8 +1030,11 @@ on 2026-12-29: [Delete my account](#delete-my-account-erase-the-person-keep-the-
 standard way, dependency injection and services, familiar coming from Spring; React has the biggest community and
 more freedom. Angular builds into static files served by an nginx container in the same cluster, built and deployed by
 Jenkins like the backend. Open: one address through an Ingress (recommended, matches UAT and prod) or two addresses
-with CORS; a `frontend/` folder in this repository or a separate one. Before it: the API documentation, and `PUT` in
-CORS (see "API conventions").
+with CORS. **A separate project** (2026-12-30): "I don't want front end changes to be done in this backend project. I
+want to keep them separate and interact." The two meet only through the API and its OpenAPI spec (see
+[API documentation](#api-documentation-generated-in-the-backend-off-in-prod)); each has its own build, image and
+Jenkins job. Needed before it, both done: the API documentation (2026-12-30) and `PUT` in CORS (see "API
+conventions").
 
 **Also later:** several cinemas, payments and seat holds,
 Spring's OAuth2 resource server with a central login system.

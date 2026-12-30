@@ -18,9 +18,8 @@ public final class PublicRoutes {
 
     public record Route(HttpMethod method, String pattern) {
 
-        boolean matches(HttpServletRequest request) {
-            return (method == null || method.matches(request.getMethod()))
-                    && PATH_MATCHER.match(pattern, request.getRequestURI());
+        boolean matches(String requestMethod, String path) {
+            return (method == null || method.matches(requestMethod)) && PATH_MATCHER.match(pattern, path);
         }
     }
 
@@ -40,13 +39,23 @@ public final class PublicRoutes {
             new Route(HttpMethod.GET, "/actuator/health/*"),
             new Route(HttpMethod.GET, "/api/v1/movies"),
             new Route(HttpMethod.GET, "/api/v1/movies/*"),
-            new Route(HttpMethod.GET, "/api/v1/showtimes/*/seats")
+            new Route(HttpMethod.GET, "/api/v1/showtimes/*/seats"),
+            // The API documentation; where it is turned off (prod), these answer 404.
+            new Route(HttpMethod.GET, "/v3/api-docs"),
+            new Route(HttpMethod.GET, "/v3/api-docs/*"),
+            new Route(HttpMethod.GET, "/swagger-ui.html"),
+            new Route(HttpMethod.GET, "/swagger-ui/*")
     );
 
     private PublicRoutes() {
     }
 
     public static boolean matches(HttpServletRequest request) {
-        return ROUTES.stream().anyMatch(route -> route.matches(request));
+        return matches(request.getMethod(), request.getRequestURI());
+    }
+
+    /** Also takes a documented path such as {@code /api/v1/movies/{movieId}}: {@code *} matches the placeholder. */
+    public static boolean matches(String method, String path) {
+        return ROUTES.stream().anyMatch(route -> route.matches(method, path));
     }
 }

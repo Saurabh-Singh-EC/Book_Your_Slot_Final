@@ -107,6 +107,21 @@ database tables (see [Database migrations](#database-migrations)).
 
 See [Deployment](#deployment): the same Helm chart as UAT and prod, on a kind cluster on your machine.
 
+## API documentation (Swagger UI)
+
+Every endpoint, with what to send and what comes back, generated from the code, so it is always current:
+
+| Running with | Swagger UI | OpenAPI spec (JSON) |
+|---|---|---|
+| docker compose | http://localhost:9080/swagger-ui.html | http://localhost:9080/v3/api-docs |
+| Maven | http://localhost:8080/swagger-ui.html | http://localhost:8080/v3/api-docs |
+| local cluster | http://localhost:9081/swagger-ui.html | http://localhost:9081/v3/api-docs |
+
+**Try it out** calls the endpoint for real. For an endpoint with a lock, log in first (`POST /api/v1/auth/login`),
+copy `access_token`, click **Authorize** and paste it. The spec is what the front end (a separate project) is built
+against; its client generator can read it from the URL. It is on locally, in the e2e cluster and in UAT, and off in
+prod (`API_DOCS_ENABLED`, see [Configuration](#configuration)), where these addresses answer 404.
+
 ## First steps: create an admin and a show
 
 The app starts with an empty catalogue: movies, screens and shows are created by an admin. The examples use the
@@ -363,6 +378,7 @@ environment variables, read by `src/main/resources/application.yml`:
 | `RESET_LINK_URL` | yes | (none) | Link in the reset email, with `{key}`: the front end's page, or the API's `/api/v1/auth/password-reset/{key}` until there is one |
 | `VERIFICATION_LINK_URL` | yes | (none) | Link in the verification email, with `{key}`: the front end's page, which sends the key to `/api/v1/auth/email-verification/confirm`. Locally the future Angular page (`http://localhost:4200/verify-email?key={key}`); until it exists, confirm the key with Postman |
 | `CORS_ALLOWED_ORIGINS` | no | (none) | Front-end addresses a browser may call the API from, comma-separated (e.g. `http://localhost:4200`); not needed when the front end is served from the same address |
+| `API_DOCS_ENABLED` | no | false (true with the `local` profile) | `true` publishes the API documentation (`/swagger-ui.html`, `/v3/api-docs`): locally, in the e2e cluster and in UAT; never in prod |
 | `CINEMA_TIME_ZONE` | no | Europe/Zurich | The cinema's time zone: show times are its local times, and booking and cancellation rules use its clock |
 | `DB_POOL_SIZE` | no | 10 | Maximum database connections |
 | `DB_CONNECTION_TIMEOUT` | no | 5000 | Milliseconds a request waits for a free database connection before failing |
@@ -540,7 +556,6 @@ Mailpit, scripts, the environment pipeline); the app pipeline is the `Jenkinsfil
 - Logout happens only in the client: the server keeps accepting a token until it expires (a server-side logout is
   planned).
 - An account cannot change its email yet, and no admin can verify an email by hand.
-- No API documentation (OpenAPI/Swagger) yet.
 
 Why these are postponed, and what is planned: [docs/design-decisions.md](docs/design-decisions.md#deferred-decisions).
 

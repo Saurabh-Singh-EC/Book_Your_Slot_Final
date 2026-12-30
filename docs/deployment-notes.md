@@ -778,5 +778,5 @@ replaced by Jenkins.)
 - Remaining audit item: Spring Security's OAuth2 resource-server JWT support, worthwhile with a central login
   system. (503 when the database is unavailable and RFC 9457 error responses: done.)
 - The socket timeout (30 s) was committed with "keep this in mind, we will revisit this".
-- App work that was postponed (real logout, API documentation, the front end; email verification and delete account,
+- App work that was postponed (real logout, the front end; email verification and delete account,
   postponed at first, were done on 2026-12-29): [design-decisions.md](design-decisions.md#deferred-decisions).
