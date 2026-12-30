@@ -1,4 +1,4 @@
-// Jenkins job "bookyourslot-environment": creates (up) or removes (down) the local environment the app pipeline
+// Jenkins job "kinobula-environment": creates (up) or removes (down) the local environment the app pipeline
 // deploys into: kind cluster, local registry, namespace and Secret. Started manually.
 pipeline {
     agent any
@@ -29,12 +29,12 @@ pipeline {
             when { expression { params.ACTION == 'up' } }
             steps {
                 withCredentials([
-                    string(credentialsId: 'bookyourslot-db-password', variable: 'DB_PASSWORD'),
-                    string(credentialsId: 'bookyourslot-jwt-secret', variable: 'JWT_SECRET'),
-                    string(credentialsId: 'bookyourslot-mail-username', variable: 'MAIL_USERNAME'),
-                    string(credentialsId: 'bookyourslot-mail-password', variable: 'MAIL_PASSWORD'),
-                    string(credentialsId: 'bookyourslot-mail-from', variable: 'MAIL_FROM'),
-                    string(credentialsId: 'bookyourslot-admin-password', variable: 'ADMIN_PASSWORD'),
+                    string(credentialsId: 'kinobula-db-password', variable: 'DB_PASSWORD'),
+                    string(credentialsId: 'kinobula-jwt-secret', variable: 'JWT_SECRET'),
+                    string(credentialsId: 'kinobula-mail-username', variable: 'MAIL_USERNAME'),
+                    string(credentialsId: 'kinobula-mail-password', variable: 'MAIL_PASSWORD'),
+                    string(credentialsId: 'kinobula-mail-from', variable: 'MAIL_FROM'),
+                    string(credentialsId: 'kinobula-admin-password', variable: 'ADMIN_PASSWORD'),
                 ]) {
                     sh './deploy/scripts/local-env-up.sh'
                 }

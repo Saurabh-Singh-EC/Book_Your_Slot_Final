@@ -11,9 +11,9 @@ service:
   nodePort: 30081
 
 config:
-  DB_URL: jdbc:mysql://mysql:3306/BookYourSlot
-  DB_USERNAME: bookyourslot
-  ADMIN_EMAIL: e2e-admin@bookyourslot.local
+  DB_URL: jdbc:mysql://mysql:3306/kinobula
+  DB_USERNAME: kinobula
+  ADMIN_EMAIL: e2e-admin@kinobula.local
   MAIL_HOST: mailpit
   MAIL_PORT: "1025"
   # Mailpit has no login and no encryption.

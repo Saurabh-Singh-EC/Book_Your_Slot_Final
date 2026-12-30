@@ -6,9 +6,6 @@ the customers.
 
 Built with Spring Boot 4.2, Java 21, Spring Security (JWT), JPA/Hibernate and MySQL.
 
-Formerly BookYourSlot. The infrastructure still uses the old name until it is renamed in a later step: the MySQL
-database `BookYourSlot`, and `bookyourslot` for the kind cluster, namespace, Helm chart, image, Secret and Jenkins jobs.
-
 Why it is built the way it is: [docs/design-decisions.md](docs/design-decisions.md) (the app) and
 [docs/cicd-faq.md](docs/cicd-faq.md) and [docs/deployment-notes.md](docs/deployment-notes.md) (deployment and CI/CD).
 
@@ -82,7 +79,7 @@ The API is at **http://localhost:9080** and MySQL at `localhost:3306`. Data is k
 across restarts. No container restarts by itself: after a Docker or Mac restart, run the command again. Stop with
 `docker compose down` (add `-v` to also delete the data).
 
-MySQL is pinned to 8.4 and the app's database user is `bookyourslot`. A `mysql_data` volume created by an earlier
+MySQL is pinned to 8.4 and the app's database user is `kinobula`. A `mysql_data` volume created by an earlier
 version of this project does not match (it may come from a newer MySQL, which 8.4 cannot open, and MySQL creates
 its user only when a volume is new); recreate it once with `docker compose down -v`.
 
@@ -94,7 +91,7 @@ the tested jar). It holds only a Java runtime and the app, and runs as a non-roo
 ```bash
 docker compose up -d mysql
 set -a; source .env; set +a
-SPRING_PROFILES_ACTIVE=local DB_USERNAME=bookyourslot DB_PASSWORD=$MYSQL_PASSWORD ./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=local DB_USERNAME=kinobula DB_PASSWORD=$MYSQL_PASSWORD ./mvnw spring-boot:run
 ```
 
 The API is at **http://localhost:8080**. If that port is taken, add `SERVER_PORT=8081` (or any free port) in front
@@ -306,7 +303,7 @@ verification email from the **Mailpit** that catches that deployment's emails (`
 Only the throwaway cluster below has one: docker compose and the local cluster send real emails through Mailjet, so
 run only the smoke tests against them.
 
-It needs an admin account on that deployment (default `e2e-admin@bookyourslot.local` /
+It needs an admin account on that deployment (default `e2e-admin@kinobula.local` /
 `E2e-admin-password1`). The app creates it at startup when `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set to those
 values (for docker compose: in `.env`, then `docker compose up -d`).
 
@@ -325,17 +322,17 @@ the emails, created for the run and deleted afterwards (`deploy/scripts/e2e-env.
 by hand, with an image built on this machine (Docker needs about 6 GB of memory next to the local cluster):
 
 ```bash
-./mvnw package -DskipTests && docker build -t localhost:5001/bookyourslot:test .
-./deploy/scripts/e2e-env.sh up bys-e2e-mine localhost:5001/bookyourslot:test   # ~2 minutes
+./mvnw package -DskipTests && docker build -t localhost:5001/kinobula:test .
+./deploy/scripts/e2e-env.sh up kinobula-e2e-mine localhost:5001/kinobula:test   # ~2 minutes
 MAVEN_NETWORK=kind MAVEN_MEMORY=1g ./deploy/jenkins/maven-in-container.sh verify -Pe2e \
-  -De2e.baseUrl=http://bys-e2e-mine-control-plane:30081 -De2e.mailpitUrl=http://bys-e2e-mine-control-plane:30825
-./deploy/scripts/e2e-env.sh logs bys-e2e-mine   # pods and logs, when something failed
-./deploy/scripts/e2e-env.sh down bys-e2e-mine
+  -De2e.baseUrl=http://kinobula-e2e-mine-control-plane:30081 -De2e.mailpitUrl=http://kinobula-e2e-mine-control-plane:30825
+./deploy/scripts/e2e-env.sh logs kinobula-e2e-mine   # pods and logs, when something failed
+./deploy/scripts/e2e-env.sh down kinobula-e2e-mine
 ```
 
 The cluster has no port on this machine: the tests reach the app (port 30081) and Mailpit's API (port 30825) from a
 container on the `kind` Docker network. Names
-must start with `bys-e2e-`, so the script cannot touch the local cluster.
+must start with `kinobula-e2e-`, so the script cannot touch the local cluster.
 
 ## Code style
 
@@ -437,8 +434,8 @@ Two Jenkins pipelines, both started by hand (no automatic triggers), run everyth
 
 | Jenkins job | Pipeline file | What it does |
 |---|---|---|
-| `bookyourslot-environment` | `deploy/jenkins/environment.Jenkinsfile` | `ACTION=up`: kind cluster, local registry `localhost:5001`, namespace and Secret (`local-env-up.sh`); `ACTION=down`: removes them |
-| `bookyourslot` | `Jenkinsfile` | checks the environment → build and test (`./mvnw clean verify` in a Linux Java 21 container) → Helm chart check (lint, kubeconform) → image (build from the tested jar, Trivy scan, push to the local registry, tagged with the commit) → end-to-end tests in a throwaway kind cluster (`e2e-env.sh`) → `helm upgrade` into kind → smoke tests against the deployed app |
+| `kinobula-environment` | `deploy/jenkins/environment.Jenkinsfile` | `ACTION=up`: kind cluster, local registry `localhost:5001`, namespace and Secret (`local-env-up.sh`); `ACTION=down`: removes them |
+| `kinobula` | `Jenkinsfile` | checks the environment → build and test (`./mvnw clean verify` in a Linux Java 21 container) → Helm chart check (lint, kubeconform) → image (build from the tested jar, Trivy scan, push to the local registry, tagged with the commit) → end-to-end tests in a throwaway kind cluster (`e2e-env.sh`) → `helm upgrade` into kind → smoke tests against the deployed app |
 
 Each run shows its stages, logs, test results and the kept jar. A failing stage stops the rest: failing tests
 publish no image, a failing scan deploys nothing, and failing end-to-end tests leave the local cluster on its
@@ -451,26 +448,26 @@ previous version. The app pipeline needs MySQL running
    `PATH+EXTRA` = `/opt/homebrew/bin:/usr/local/bin` (where Homebrew's kind, helm and kubectl and Docker Desktop's
    docker are).
 2. **Credentials:** Manage Jenkins → Credentials → (global) → Add credentials, kind *Secret text*, six times:
-   ID `bookyourslot-db-password` (the value of `MYSQL_PASSWORD` in `.env`), `bookyourslot-jwt-secret` (`JWT_SECRET`),
-   `bookyourslot-mail-username` and `bookyourslot-mail-password` (Mailjet's API key and secret key),
-   `bookyourslot-mail-from` (the sender, e.g. `Kinobula <you@example.com>`, without quotes) and
-   `bookyourslot-admin-password` (the first password of the admin `e2e-admin@bookyourslot.local`; the smoke tests log
+   ID `kinobula-db-password` (the value of `MYSQL_PASSWORD` in `.env`), `kinobula-jwt-secret` (`JWT_SECRET`),
+   `kinobula-mail-username` and `kinobula-mail-password` (Mailjet's API key and secret key),
+   `kinobula-mail-from` (the sender, e.g. `Kinobula <you@example.com>`, without quotes) and
+   `kinobula-admin-password` (the first password of the admin `e2e-admin@kinobula.local`; the smoke tests log
    in with it, so update it if you change that admin's password).
 3. **The two jobs:** New Item → *Pipeline*, then under *Pipeline*: Definition *Pipeline script from SCM*, SCM *Git*,
-   repository URL of this repository, branch `*/main`, Script Path `Jenkinsfile` (job `bookyourslot`) or
-   `deploy/jenkins/environment.Jenkinsfile` (job `bookyourslot-environment`). Leave all build triggers off.
+   repository URL of this repository, branch `*/main`, Script Path `Jenkinsfile` (job `kinobula`) or
+   `deploy/jenkins/environment.Jenkinsfile` (job `kinobula-environment`). Leave all build triggers off.
 
-Then: run `bookyourslot-environment` with `ACTION=up` once, and `bookyourslot` whenever you want to release.
+Then: run `kinobula-environment` with `ACTION=up` once, and `kinobula` whenever you want to release.
 No container restarts by itself: after a Docker or Mac restart, run `docker compose up -d mysql` and
-`bookyourslot-environment` with `ACTION=up` again (it starts the stopped cluster and registry; nothing is lost).
+`kinobula-environment` with `ACTION=up` again (it starts the stopped cluster and registry; nothing is lost).
 
 Questions and answers about how all of this works: [docs/cicd-faq.md](docs/cicd-faq.md).
 
 ## Deployment
 
-The app is deployed with the Helm chart in `deploy/helm/bookyourslot`: `values.yaml` holds the shared defaults and
+The app is deployed with the Helm chart in `deploy/helm/kinobula`: `values.yaml` holds the shared defaults and
 each `values-<environment>.yaml` only what differs. Settings reach the app through a ConfigMap; `DB_PASSWORD` and
-`JWT_SECRET` come from a Secret named `bookyourslot`, created in the environment's namespace outside the chart.
+`JWT_SECRET` come from a Secret named `kinobula`, created in the environment's namespace outside the chart.
 The database always runs outside Kubernetes. Background and decisions: [docs/deployment-notes.md](docs/deployment-notes.md).
 
 | Environment | Values file | Status |
@@ -495,9 +492,9 @@ Deploying the app (what the CI/CD pipeline does), with the image tagged by commi
 ```bash
 TAG=$(git rev-parse --short HEAD)
 ./mvnw package -DskipTests
-docker build -t localhost:5001/bookyourslot:$TAG . && docker push localhost:5001/bookyourslot:$TAG
-helm upgrade --install bookyourslot deploy/helm/bookyourslot --kube-context kind-bookyourslot \
-  -n bookyourslot-local -f deploy/helm/bookyourslot/values-local.yaml --set image.tag=$TAG --wait
+docker build -t localhost:5001/kinobula:$TAG . && docker push localhost:5001/kinobula:$TAG
+helm upgrade --install kinobula deploy/helm/kinobula --kube-context kind-kinobula \
+  -n kinobula-local -f deploy/helm/kinobula/values-local.yaml --set image.tag=$TAG --wait
 ```
 
 After a deploy the API stays available at **http://localhost:9081** (only from this machine): kind maps that port to
@@ -505,9 +502,9 @@ the Service's fixed NodePort, so no tunnel is needed. The cluster pulls the imag
 cluster the app reaches the compose MySQL at `host.docker.internal:3306`.
 
 ```bash
-kubectl --context kind-bookyourslot -n bookyourslot-local get pods
-kubectl --context kind-bookyourslot -n bookyourslot-local logs deploy/bookyourslot
-kubectl --context kind-bookyourslot -n bookyourslot-local get configmap bookyourslot -o yaml
+kubectl --context kind-kinobula -n kinobula-local get pods
+kubectl --context kind-kinobula -n kinobula-local logs deploy/kinobula
+kubectl --context kind-kinobula -n kinobula-local get configmap kinobula -o yaml
 ./mvnw verify -Pe2e -Dgroups=smoke -De2e.baseUrl=http://localhost:9081   # smoke tests against the cluster
 ./deploy/scripts/local-env-down.sh         # remove the cluster and the registry (MySQL data stays)
 ```

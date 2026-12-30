@@ -21,12 +21,12 @@ spec:
           args: ["--innodb-buffer-pool-size=128M", "--performance-schema=OFF"]
           env:
             - name: MYSQL_DATABASE
-              value: BookYourSlot
+              value: kinobula
             - name: MYSQL_USER
-              value: bookyourslot
+              value: kinobula
             - name: MYSQL_PASSWORD
               valueFrom:
-                secretKeyRef: { name: bookyourslot, key: DB_PASSWORD }
+                secretKeyRef: { name: kinobula, key: DB_PASSWORD }
             - name: MYSQL_ROOT_PASSWORD
               valueFrom:
                 secretKeyRef: { name: mysql, key: MYSQL_ROOT_PASSWORD }

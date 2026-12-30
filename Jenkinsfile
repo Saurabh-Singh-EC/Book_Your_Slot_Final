@@ -1,6 +1,6 @@
-// Jenkins job "bookyourslot": builds, tests and packages the app, runs the end-to-end tests in a throwaway kind
+// Jenkins job "kinobula": builds, tests and packages the app, runs the end-to-end tests in a throwaway kind
 // cluster, and only when they pass deploys to the local kind cluster and smoke-tests it. Started manually. Expects
-// the environment from the "bookyourslot-environment" job.
+// the environment from the "kinobula-environment" job.
 pipeline {
     agent any
 
@@ -12,13 +12,13 @@ pipeline {
     }
 
     environment {
-        CONTEXT = 'kind-bookyourslot'
-        NAMESPACE = 'bookyourslot-local'
-        CHART = 'deploy/helm/bookyourslot'
+        CONTEXT = 'kind-kinobula'
+        NAMESPACE = 'kinobula-local'
+        CHART = 'deploy/helm/kinobula'
         REGISTRY = 'localhost:5001'
         TRIVY_IMAGE = 'aquasec/trivy:0.77.0'
         KUBECONFORM_IMAGE = 'ghcr.io/yannh/kubeconform:v0.8.0'
-        E2E_CLUSTER = "bys-e2e-${env.BUILD_NUMBER}"
+        E2E_CLUSTER = "kinobula-e2e-${env.BUILD_NUMBER}"
     }
 
     stages {
@@ -28,20 +28,20 @@ pipeline {
                     for tool in docker kind helm kubectl openssl; do
                       command -v "$tool" >/dev/null || { echo "Jenkins cannot find $tool: add /opt/homebrew/bin and /usr/local/bin to its PATH."; exit 1; }
                     done
-                    missing="Run the bookyourslot-environment job (ACTION=up) first."
-                    kind get clusters | grep -qx bookyourslot || { echo "No kind cluster. $missing"; exit 1; }
+                    missing="Run the kinobula-environment job (ACTION=up) first."
+                    kind get clusters | grep -qx kinobula || { echo "No kind cluster. $missing"; exit 1; }
                     kubectl --context "$CONTEXT" get --raw /readyz >/dev/null 2>&1 || { echo "The kind cluster is not running. $missing"; exit 1; }
                     curl -sf -o /dev/null "http://$REGISTRY/v2/" || { echo "No registry on $REGISTRY. $missing"; exit 1; }
-                    kubectl --context "$CONTEXT" -n "$NAMESPACE" get secret bookyourslot >/dev/null || { echo "No Secret. $missing"; exit 1; }
+                    kubectl --context "$CONTEXT" -n "$NAMESPACE" get secret kinobula >/dev/null || { echo "No Secret. $missing"; exit 1; }
                     nc -z localhost 3306 || { echo "MySQL is not reachable on localhost:3306: run 'docker compose up -d mysql'."; exit 1; }
                     # Throwaway e2e clusters left behind by a run that was killed before its clean-up.
-                    for cluster in $(kind get clusters | grep '^bys-e2e-' || true); do
+                    for cluster in $(kind get clusters | grep '^kinobula-e2e-' || true); do
                       ./deploy/scripts/e2e-env.sh down "$cluster"
                     done
                 '''
                 script {
                     env.TAG = sh(script: 'git rev-parse --short=7 HEAD', returnStdout: true).trim()
-                    env.IMAGE = "${env.REGISTRY}/bookyourslot:${env.TAG}"
+                    env.IMAGE = "${env.REGISTRY}/kinobula:${env.TAG}"
                     currentBuild.description = env.TAG
                 }
             }
@@ -64,7 +64,7 @@ pipeline {
                     rm -rf rendered && mkdir rendered
                     for env in local e2e uat prod; do
                       helm lint "$CHART" -f "$CHART/values-$env.yaml" --set image.tag="$TAG"
-                      helm template bookyourslot "$CHART" -f "$CHART/values-$env.yaml" --set image.tag="$TAG" > "rendered/$env.yaml"
+                      helm template kinobula "$CHART" -f "$CHART/values-$env.yaml" --set image.tag="$TAG" > "rendered/$env.yaml"
                     done
                     cp deploy/e2e/*.yaml rendered/
                     docker run --rm -v "$WORKSPACE/rendered:/rendered" "$KUBECONFORM_IMAGE" -strict -summary /rendered
@@ -77,7 +77,7 @@ pipeline {
                 // The image packages the jar tested above. The scan stops on a critical vulnerability that has a fix.
                 sh '''
                     docker build -t "$IMAGE" .
-                    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v bookyourslot-trivy-cache:/root/.cache \
+                    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v kinobula-trivy-cache:/root/.cache \
                       "$TRIVY_IMAGE" image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE"
                     docker push "$IMAGE"
                 '''
@@ -109,7 +109,7 @@ pipeline {
         stage('Deploy') {
             steps {
                 sh '''
-                    helm upgrade --install bookyourslot "$CHART" --kube-context "$CONTEXT" -n "$NAMESPACE" \
+                    helm upgrade --install kinobula "$CHART" --kube-context "$CONTEXT" -n "$NAMESPACE" \
                       -f "$CHART/values-local.yaml" --set image.tag="$TAG" --wait --timeout 3m
                 '''
             }
@@ -118,7 +118,7 @@ pipeline {
         stage('Smoke test') {
             steps {
                 // The app stays reachable at http://localhost:9081 (a fixed NodePort mapped by kind), also after the run.
-                withCredentials([string(credentialsId: 'bookyourslot-admin-password', variable: 'ADMIN_PASSWORD')]) {
+                withCredentials([string(credentialsId: 'kinobula-admin-password', variable: 'ADMIN_PASSWORD')]) {
                     sh '''
                         url=http://localhost:9081
                         i=0

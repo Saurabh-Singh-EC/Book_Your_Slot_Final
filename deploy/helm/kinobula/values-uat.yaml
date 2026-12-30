@@ -1,0 +1,24 @@
+# Not deployed yet: replace the example.com placeholders once the registry, database and hostname exist.
+
+replicaCount: 2
+
+image:
+  repository: registry.example.com/kinobula
+
+config:
+  DB_URL: jdbc:mysql://kinobula-uat.mysql.example.com:3306/kinobula?sslMode=REQUIRED
+  DB_USERNAME: kinobula
+  RESET_LINK_URL: https://uat.kinobula.example.com/reset-password?key={key}
+  VERIFICATION_LINK_URL: https://uat.kinobula.example.com/verify-email?key={key}
+
+podDisruptionBudget:
+  enabled: true
+
+ingress:
+  enabled: true
+  # The cluster's ingress class; empty uses its default. Set once the cloud cluster and its controller exist.
+  className: ""
+  host: uat.kinobula.example.com
+  tls:
+    enabled: true
+    secretName: kinobula-uat-tls

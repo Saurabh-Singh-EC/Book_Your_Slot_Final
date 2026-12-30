@@ -1,10 +1,10 @@
 # Shared defaults; each values-<env>.yaml holds only what differs. Deploy with:
-#   helm upgrade --install bookyourslot deploy/helm/bookyourslot -n <namespace> -f <values-env.yaml> --set image.tag=<tag>
+#   helm upgrade --install kinobula deploy/helm/kinobula -n <namespace> -f <values-env.yaml> --set image.tag=<tag>
 
 replicaCount: 1
 
 image:
-  repository: bookyourslot
+  repository: kinobula
   # Required, set at deploy time: the git commit in a pipeline.
   tag: ""
   pullPolicy: IfNotPresent
@@ -36,7 +36,7 @@ config:
 # and optionally ADMIN_PASSWORD, created outside the chart so secrets never reach git or Helm. Each environment has its
 # own, in its own namespace.
 secret:
-  name: bookyourslot
+  name: kinobula
 
 resources:
   requests:

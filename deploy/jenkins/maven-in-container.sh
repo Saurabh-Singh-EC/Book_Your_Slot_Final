@@ -11,7 +11,7 @@ if [ -n "${MAVEN_MEMORY:-}" ]; then extra+=(--memory "$MAVEN_MEMORY"); fi
 
 exec docker run --rm \
   -v "$PWD:/work" -w /work \
-  -v bookyourslot-maven-cache:/root/.m2 \
+  -v kinobula-maven-cache:/root/.m2 \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal \
   ${extra[@]+"${extra[@]}"} \

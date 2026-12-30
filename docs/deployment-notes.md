@@ -68,9 +68,9 @@ src/main/resources/
 └── db/migration/                Flyway SQL migrations (V1__create_schema.sql, V2__seed_roles.sql, ...)
 Dockerfile                       packages the Maven-built jar, non-root user
 docker-compose.yaml + .env       the database for the local cluster, and the app without Kubernetes
-Jenkinsfile                      the app pipeline (job bookyourslot)
+Jenkinsfile                      the app pipeline (job kinobula)
 deploy/
-├── helm/bookyourslot/           the app chart
+├── helm/kinobula/           the app chart
 │   ├── Chart.yaml
 │   ├── values.yaml              shared defaults
 │   ├── values-local.yaml        kind on your machine (a future cloud dev gets values-dev.yaml)
@@ -81,7 +81,7 @@ deploy/
 │   └── templates/               deployment, service, configmap, ingress, poddisruptionbudget, _helpers
 ├── e2e/                         MySQL and Mailpit for the throwaway e2e cluster
 ├── jenkins/
-│   ├── environment.Jenkinsfile  the environment pipeline (job bookyourslot-environment)
+│   ├── environment.Jenkinsfile  the environment pipeline (job kinobula-environment)
 │   └── maven-in-container.sh    runs Maven in a Linux Java 21 container
 ├── kind/
 │   ├── cluster.yaml             the local cluster
@@ -113,7 +113,7 @@ is different about one environment**:
 | Hostname | none (`localhost:9081`, NodePort) | uat.… | … |
 | Database | compose MySQL on the host | managed UAT DB | managed prod DB |
 | App log level | DEBUG | INFO | INFO (root WARN) |
-| Secret `bookyourslot` | from Jenkins credentials (or `.env` by hand) | from a vault | from a vault |
+| Secret `kinobula` | from Jenkins credentials (or `.env` by hand) | from a vault | from a vault |
 
 Benefits:
 
@@ -121,7 +121,7 @@ Benefits:
 2. **Reviewed and versioned in git:** every change has history and can be rolled back.
 3. **Layered:** `values.yaml` holds shared defaults; `values-uat.yaml` holds only the lines that differ.
    Helm merges them and the later file wins:
-   `helm upgrade --install bookyourslot ./chart -f values.yaml -f values-uat.yaml`
+   `helm upgrade --install kinobula ./chart -f values.yaml -f values-uat.yaml`
 4. **One new file per new environment.**
 
 Alternatives are worse: many `--set` flags hide config in CI scripts; if/else per environment inside templates
@@ -133,9 +133,9 @@ A values file is the **input to Helm**. A ConfigMap is one of Helm's **outputs**
 app-settings part of the values. Each environment still gets its **own** ConfigMap, in its own namespace:
 
 ```
-namespace bookyourslot-local   ConfigMap bookyourslot  → DB_URL=…host.docker.internal…, APP_LOG_LEVEL=DEBUG
-namespace bookyourslot-uat     ConfigMap bookyourslot  → DB_URL=…uat database…,         APP_LOG_LEVEL=INFO
-namespace bookyourslot-prod    ConfigMap bookyourslot  → DB_URL=…prod database…,        LOG_LEVEL=WARN
+namespace kinobula-local   ConfigMap kinobula  → DB_URL=…host.docker.internal…, APP_LOG_LEVEL=DEBUG
+namespace kinobula-uat     ConfigMap kinobula  → DB_URL=…uat database…,         APP_LOG_LEVEL=INFO
+namespace kinobula-prod    ConfigMap kinobula  → DB_URL=…prod database…,        LOG_LEVEL=WARN
 ```
 
 **Why generate the ConfigMap from the values file instead of hand-writing one per environment:**
@@ -159,16 +159,16 @@ The pieces, all in the repository:
 
 - `src/main/resources/application.yml`: in the image, the same for every environment. Placeholders such as
   `${DB_URL}` and `${JWT_SECRET}` mark what each environment supplies.
-- `deploy/helm/bookyourslot/values.yaml`: shared defaults (replicas, resources, probes, settings such as
-  `DB_POOL_SIZE: "10"`, `LOG_LEVEL: INFO`, the Secret name `bookyourslot`).
-- `deploy/helm/bookyourslot/values-local.yaml`: only what differs locally:
+- `deploy/helm/kinobula/values.yaml`: shared defaults (replicas, resources, probes, settings such as
+  `DB_POOL_SIZE: "10"`, `LOG_LEVEL: INFO`, the Secret name `kinobula`).
+- `deploy/helm/kinobula/values-local.yaml`: only what differs locally:
 
 ```yaml
 config:
-  DB_URL: jdbc:mysql://host.docker.internal:3306/BookYourSlot
-  DB_USERNAME: bookyourslot
+  DB_URL: jdbc:mysql://host.docker.internal:3306/kinobula
+  DB_USERNAME: kinobula
   APP_LOG_LEVEL: DEBUG
-  ADMIN_EMAIL: e2e-admin@bookyourslot.local
+  ADMIN_EMAIL: e2e-admin@kinobula.local
 resources:
   requests:
     cpu: 100m
@@ -181,15 +181,15 @@ resources:
 
 ```yaml
 kind: ConfigMap
-metadata: { name: bookyourslot }
+metadata: { name: kinobula }
 data:
-  ADMIN_EMAIL: "e2e-admin@bookyourslot.local"
+  ADMIN_EMAIL: "e2e-admin@kinobula.local"
   APP_LOG_LEVEL: "DEBUG"                  # from values-local.yaml
   DB_CONNECTION_TIMEOUT: "5000"           # from values.yaml
   DB_POOL_SIZE: "10"
   DB_SOCKET_TIMEOUT: "15000"
-  DB_URL: "jdbc:mysql://host.docker.internal:3306/BookYourSlot"
-  DB_USERNAME: "bookyourslot"
+  DB_URL: "jdbc:mysql://host.docker.internal:3306/kinobula"
+  DB_USERNAME: "kinobula"
   JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
   LOG_LEVEL: "INFO"
 ---
@@ -199,21 +199,21 @@ spec:
   template:
     spec:
       containers:
-        - image: "bookyourslot:<commit>"
+        - image: "kinobula:<commit>"
           envFrom:
-            - configMapRef: { name: bookyourslot }
-            - secretRef:    { name: bookyourslot }
+            - configMapRef: { name: kinobula }
+            - secretRef:    { name: kinobula }
 ```
 
-The Secret `bookyourslot` (`DB_PASSWORD`, `JWT_SECRET`, the `MAIL_` login and sender, `ADMIN_PASSWORD`) is created in
+The Secret `kinobula` (`DB_PASSWORD`, `JWT_SECRET`, the `MAIL_` login and sender, `ADMIN_PASSWORD`) is created in
 the namespace outside the chart: locally by `local-env-up.sh` (from Jenkins credentials or `.env`), in the cloud from
 a vault. Each environment has its own, in its own namespace, so a UAT token never works in prod.
 
 See the real ones on a running cluster:
 
 ```bash
-kubectl --context kind-bookyourslot -n bookyourslot-local get configmap bookyourslot -o yaml
-helm get manifest bookyourslot --kube-context kind-bookyourslot -n bookyourslot-local
+kubectl --context kind-kinobula -n kinobula-local get configmap kinobula -o yaml
+helm get manifest kinobula --kube-context kind-kinobula -n kinobula-local
 ```
 
 ### How one value travels
@@ -234,12 +234,12 @@ application.yml      com.srb.kinobula: ${APP_LOG_LEVEL:INFO}  →  DEBUG
 ## 5. Environment variables: the chain in one picture
 
 ```
-values-<env>.yaml ──Helm──► ConfigMap "bookyourslot"  (DB_URL=…, LOG_LEVEL=…)
+values-<env>.yaml ──Helm──► ConfigMap "kinobula"  (DB_URL=…, LOG_LEVEL=…)
                   ──Helm──► Deployment:
                               envFrom:
-                                - configMapRef: bookyourslot   ← a reference, not the values
-                                - secretRef:    bookyourslot   ← a reference
-(created separately) ─────► Secret "bookyourslot" (JWT_SECRET, DB_PASSWORD, MAIL_…, ADMIN_PASSWORD)
+                                - configMapRef: kinobula   ← a reference, not the values
+                                - secretRef:    kinobula   ← a reference
+(created separately) ─────► Secret "kinobula" (JWT_SECRET, DB_PASSWORD, MAIL_…, ADMIN_PASSWORD)
 
 Pod starts ──► kubelet reads ConfigMap + Secret ──► real env variables in the container
            ──► Spring reads env ──► fills ${DB_URL}, ${JWT_SECRET} … in application.yml
@@ -285,7 +285,7 @@ ENTRYPOINT ["java","-jar","/app/app.jar"]   # what runs on start
 ```
 
 - **Layers:** Linux → Java → jar. Cached and shared; a code change only rebuilds the small jar layer.
-- **Tag:** `name:tag`, e.g. `bookyourslot:02e3837`. CI tags with the git commit.
+- **Tag:** `name:tag`, e.g. `kinobula:02e3837`. CI tags with the git commit.
 - **Image vs container:** the image is the program file; a container is a running instance. One image can run
   as many containers (replicas).
 - The image contains **no configuration and no secrets**; they arrive at container start.
@@ -295,8 +295,8 @@ ENTRYPOINT ["java","-jar","/app/app.jar"]   # what runs on start
 | Where | How | When |
 |---|---|---|
 | Local Docker image store | `docker build` puts it there; `docker images` lists it | always |
-| Local registry | `docker push localhost:5001/bookyourslot:<commit>` | the local cluster pulls it from there |
-| Registry (ghcr.io) | `docker push ghcr.io/<owner>/bookyourslot:<commit>` | with CI |
+| Local registry | `docker push localhost:5001/kinobula:<commit>` | the local cluster pulls it from there |
+| Registry (ghcr.io) | `docker push ghcr.io/<owner>/kinobula:<commit>` | with CI |
 
 A registry is "GitHub for images": versioned, shared storage that any cluster can pull from.
 
@@ -313,13 +313,13 @@ replicas: {{ .Values.replicaCount }}  +   replicaCount: 1       ──►   repl
 ```
 
 - **Chart:** folder of templates + default values.
-- **Release:** one installation, e.g. `bookyourslot` in namespace `bookyourslot-local`. Helm records every
-  release version; `helm rollback bookyourslot 3` restores a previous state.
+- **Release:** one installation, e.g. `kinobula` in namespace `kinobula-local`. Helm records every
+  release version; `helm rollback kinobula 3` restores a previous state.
 - `helm template …` shows the generated YAML without installing anything.
 
 ### 5. Send it to the cluster
 
-`helm upgrade --install bookyourslot deploy/helm/bookyourslot -n bookyourslot-local -f deploy/helm/bookyourslot/values-local.yaml --set image.tag=<commit>`
+`helm upgrade --install kinobula deploy/helm/kinobula -n kinobula-local -f deploy/helm/kinobula/values-local.yaml --set image.tag=<commit>`
 
 1. Renders templates with the dev values into plain YAML.
 2. Sends it to the cluster's **API server** (address in `~/.kube/config`; kind sets it up).
@@ -344,7 +344,7 @@ Spring Boot starts      →  reads env → connects to MySQL → Flyway migrates
 - **Readiness probe** (`/actuator/health/readiness`): only ready pods receive traffic.
 - **Liveness probe**: a stuck pod is restarted.
 - **Rolling update:** a new pod starts and becomes ready before the old one stops, so there is no downtime.
-- **Service:** a stable name (`bookyourslot`) routing to healthy pods. (In the throwaway e2e cluster, `DB_URL`
+- **Service:** a stable name (`kinobula`) routing to healthy pods. (In the throwaway e2e cluster, `DB_URL`
   points at its `mysql` Service; locally it points at the compose MySQL on the host.)
 - From the Mac: `http://localhost:9081` (kind maps it to the Service's NodePort); in the cloud, an **Ingress** gives a
   real hostname.
@@ -381,9 +381,9 @@ Who does what in the pipeline (Jenkins, the build container, Trivy, the registry
 Mac
 ├── MySQL (docker compose)  ◄────────────────── host.docker.internal:3306
 └── Docker Desktop
-    └── container "bookyourslot-control-plane"   ← the Kubernetes node
+    └── container "kinobula-control-plane"   ← the Kubernetes node
         ├── Kubernetes (API server, scheduler, …)
-        └── namespace bookyourslot-local: the app pod, its Service, ConfigMap and Secret
+        └── namespace kinobula-local: the app pod, its Service, ConfigMap and Secret
 ```
 
 - Real, standard Kubernetes; the same charts work in the cloud.
@@ -404,11 +404,11 @@ The **environment** and the **app** are separate, as in the cloud:
 
 - `./deploy/scripts/local-env-up.sh` (rarely) creates what the app is deployed into: the kind cluster (keeping your
   default kubectl context), a local registry container on `localhost:5001` connected to the cluster (kind's documented
-  setup), the namespace and the Secret `bookyourslot` (`DB_PASSWORD`, `JWT_SECRET`, the `MAIL_` values and
+  setup), the namespace and the Secret `kinobula` (`DB_PASSWORD`, `JWT_SECRET`, the `MAIL_` values and
   `ADMIN_PASSWORD` from the environment, e.g. Jenkins credentials, or else from `.env`). It only creates what is
   missing. `local-env-down.sh` removes the cluster and the registry; the compose MySQL is not touched.
 - Deploying the app (every release, the job of the CI/CD pipeline): build the jar, `docker build` and
-  `docker push localhost:5001/bookyourslot:<commit>`, then
+  `docker push localhost:5001/kinobula:<commit>`, then
   `helm upgrade --install … -f values-local.yaml --set image.tag=<commit> --wait`; the cluster pulls the image from
   the registry. The README lists the commands.
 
@@ -430,7 +430,7 @@ Ports: 8080 is taken by another local service, 9080 is docker compose, 9081 is t
 
 ### With Jenkins (now, locally)
 
-Two pipelines: `bookyourslot-environment` creates the environment once, `bookyourslot` releases (build and test,
+Two pipelines: `kinobula-environment` creates the environment once, `kinobula` releases (build and test,
 chart check, image, e2e in a throwaway cluster, deploy, smoke). Stage by stage:
 [cicd-faq.md](cicd-faq.md#how-does-everything-come-together-when-i-run-the-pipeline).
 
@@ -463,7 +463,7 @@ means **adding a pipeline file and changing configuration**, not rewriting the a
  git push / merge to main
  CI (every change)
    1. Test    mvn verify (unit + Testcontainers integration; runs every Flyway migration)
-   2. Build   docker build -t <artifactory>/bookyourslot:<commit>
+   2. Build   docker build -t <artifactory>/kinobula:<commit>
    3. Scan    image vulnerability scan (Trivy / Xray)
    4. Push    docker push → Artifactory
    5. Lint    helm lint + helm template
@@ -479,12 +479,12 @@ GitLab example (sketch): each step calls Maven, Docker or Helm directly; the cha
 
 ```yaml
 stages: [test, build, deploy-dev, deploy-uat, deploy-prod]
-variables: { IMAGE: $REGISTRY/bookyourslot:$CI_COMMIT_SHORT_SHA, CHART: deploy/helm/bookyourslot }
+variables: { IMAGE: $REGISTRY/kinobula:$CI_COMMIT_SHORT_SHA, CHART: deploy/helm/kinobula }
 test:        { stage: test,  script: ./mvnw verify }
 build:       { stage: build, script: ./mvnw package -DskipTests && docker build -t $IMAGE . && docker push $IMAGE }
-deploy-dev:  { stage: deploy-dev,  environment: dev,  script: helm upgrade --install bookyourslot $CHART -n bookyourslot-dev  -f $CHART/values-dev.yaml  --set image.tag=$CI_COMMIT_SHORT_SHA --wait }
-deploy-uat:  { stage: deploy-uat,  environment: uat,  when: manual, script: helm upgrade --install bookyourslot $CHART -n bookyourslot-uat  -f $CHART/values-uat.yaml  --set image.tag=$CI_COMMIT_SHORT_SHA --wait }
-deploy-prod: { stage: deploy-prod, environment: prod, when: manual, script: helm upgrade --install bookyourslot $CHART -n bookyourslot-prod -f $CHART/values-prod.yaml --set image.tag=$CI_COMMIT_SHORT_SHA --wait }
+deploy-dev:  { stage: deploy-dev,  environment: dev,  script: helm upgrade --install kinobula $CHART -n kinobula-dev  -f $CHART/values-dev.yaml  --set image.tag=$CI_COMMIT_SHORT_SHA --wait }
+deploy-uat:  { stage: deploy-uat,  environment: uat,  when: manual, script: helm upgrade --install kinobula $CHART -n kinobula-uat  -f $CHART/values-uat.yaml  --set image.tag=$CI_COMMIT_SHORT_SHA --wait }
+deploy-prod: { stage: deploy-prod, environment: prod, when: manual, script: helm upgrade --install kinobula $CHART -n kinobula-prod -f $CHART/values-prod.yaml --set image.tag=$CI_COMMIT_SHORT_SHA --wait }
 ```
 
 Two standard ways to deploy, both reusing the same chart and values:
@@ -497,7 +497,7 @@ Two standard ways to deploy, both reusing the same chart and values:
 | | Local | Cloud |
 |---|---|---|
 | Where | MySQL container | managed server (Azure Database for MySQL, AWS RDS) |
-| `DB_URL` | `jdbc:mysql://mysql:3306/…` | `jdbc:mysql://bys-uat.mysql.database.azure.com:3306/…?sslMode=REQUIRED` |
+| `DB_URL` | `jdbc:mysql://mysql:3306/…` | `jdbc:mysql://kinobula-uat.mysql.database.azure.com:3306/…?sslMode=REQUIRED` |
 | Password | Secret from Jenkins credentials | Key Vault → Kubernetes Secret |
 | Schema | Flyway on startup | Flyway on startup (same migrations) |
 | Backups, failover, patching | none | handled by the provider |

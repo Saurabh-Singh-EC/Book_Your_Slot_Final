@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Creates the local environment the app pipeline deploys into: a kind cluster, a local image registry
-# (localhost:5001) the cluster can pull from, the namespace and the bookyourslot Secret.
+# (localhost:5001) the cluster can pull from, the namespace and the kinobula Secret.
 # It does not build or deploy the app. Safe to run again: it only creates or starts what is missing or stopped.
 # Nothing restarts by itself: after a Docker or Mac restart, run this again.
 #
@@ -10,9 +10,9 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-CLUSTER=bookyourslot
+CLUSTER=kinobula
 CONTEXT=kind-$CLUSTER
-NAMESPACE=bookyourslot-local
+NAMESPACE=kinobula-local
 REGISTRY=kind-registry
 REGISTRY_PORT=5001
 REGISTRY_IMAGE=registry:3.1.4
@@ -87,7 +87,7 @@ EOF
 # 4. The namespace and the Secret the chart expects.
 kubectl --context "$CONTEXT" create namespace "$NAMESPACE" --dry-run=client -o yaml |
   kubectl --context "$CONTEXT" apply -f - >/dev/null
-kubectl --context "$CONTEXT" -n "$NAMESPACE" create secret generic bookyourslot \
+kubectl --context "$CONTEXT" -n "$NAMESPACE" create secret generic kinobula \
   --from-literal=DB_PASSWORD="$DB_PASSWORD" --from-literal=JWT_SECRET="$JWT_SECRET" \
   --from-literal=MAIL_USERNAME="$MAIL_USERNAME" --from-literal=MAIL_PASSWORD="$MAIL_PASSWORD" \
   --from-literal=MAIL_FROM="$MAIL_FROM" --from-literal=ADMIN_PASSWORD="$ADMIN_PASSWORD" \

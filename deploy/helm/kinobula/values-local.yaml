@@ -2,7 +2,7 @@
 # images come from the local registry (deploy/scripts/local-env-up.sh). A shared cloud dev gets its own values-dev.yaml.
 
 image:
-  repository: localhost:5001/bookyourslot
+  repository: localhost:5001/kinobula
 
 # Always reachable at http://localhost:9081: kind maps that port to this NodePort (deploy/kind/cluster.yaml).
 service:
@@ -10,10 +10,10 @@ service:
   nodePort: 30081
 
 config:
-  DB_URL: jdbc:mysql://host.docker.internal:3306/BookYourSlot
-  DB_USERNAME: bookyourslot
+  DB_URL: jdbc:mysql://host.docker.internal:3306/kinobula
+  DB_USERNAME: kinobula
   APP_LOG_LEVEL: DEBUG
-  ADMIN_EMAIL: e2e-admin@bookyourslot.local
+  ADMIN_EMAIL: e2e-admin@kinobula.local
   # No front end yet: the link points to the API's check.
   RESET_LINK_URL: http://localhost:9081/api/v1/auth/password-reset/{key}
   # The front end's page (Angular's development server); until it exists, confirm the key with Postman.

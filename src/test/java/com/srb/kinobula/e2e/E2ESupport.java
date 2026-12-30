@@ -46,7 +46,7 @@ abstract class E2ESupport {
     static final String BASE_URL = System.getProperty("e2e.baseUrl", "http://localhost:9080");
     // Show times are the cinema's local times (the app's CINEMA_TIME_ZONE).
     static final ZoneId CINEMA_ZONE = ZoneId.of(System.getProperty("e2e.cinemaZone", "Europe/Zurich"));
-    static final String ADMIN_EMAIL = System.getProperty("e2e.adminEmail", "e2e-admin@bookyourslot.local");
+    static final String ADMIN_EMAIL = System.getProperty("e2e.adminEmail", "e2e-admin@kinobula.local");
     static final String ADMIN_PASSWORD = System.getProperty("e2e.adminPassword", "E2e-admin-password1");
     static final String PASSWORD = "E2e-user-password1";
     static final String MAILPIT_URL = System.getProperty("e2e.mailpitUrl");
@@ -105,7 +105,7 @@ abstract class E2ESupport {
     }
 
     static String newEmail() {
-        return "e2e-" + RUN_ID + "-" + COUNTER.incrementAndGet() + "@bookyourslot.local";
+        return "e2e-" + RUN_ID + "-" + COUNTER.incrementAndGet() + "@kinobula.local";
     }
 
     static Response register(String email, String password) {

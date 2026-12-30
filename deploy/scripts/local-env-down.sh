@@ -3,7 +3,7 @@
 # (with the images pushed to it). The docker compose MySQL and its data are not touched.
 set -euo pipefail
 
-CLUSTER=bookyourslot
+CLUSTER=kinobula
 REGISTRY=kind-registry
 
 if kind get clusters | grep -qx "$CLUSTER"; then

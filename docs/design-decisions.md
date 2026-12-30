@@ -524,7 +524,7 @@ library's own strict parser checks it when the app starts, and a wrong value sto
 invalid time zone. In Kubernetes the new version then never becomes ready, the old one keeps serving and the
 pipeline goes red. Not urgent, but cheap, and the sender is set in several places (Jenkins, `.env`, the e2e script,
 the tests, later UAT and prod), and email verification will depend on it. (`@Email` validation was not used: it
-refuses the `BookYourSlot <no-reply@…>` form.)
+refuses the `Kinobula <no-reply@…>` form.)
 
 ### Real email with Mailjet locally, Mailpit only in tests
 
@@ -810,36 +810,40 @@ so a new address is confirmed before it is used.
 *2026-12-29*
 
 **Request:** "I want to change the package name to com.srb.kinobula. I want to keep the website name kinobula.com;
-also change the project name to kinobula." BookYourSlot came from the laundry-slot app this started as; Kinobula
+also change the project name to kinobula." The old name came from the laundry-slot app this started as; Kinobula
 fits a cinema.
 
 **Decisions** (asked before starting):
-- **Two steps** ("Two steps"). Step 1, done here: what the code and users see. The base package `com.srb.kinobula`,
-  the Maven project `com.srb:kinobula`, the main class `KinobulaApplication`, the app name and log prefix, the email
-  subjects and texts, the startup banner, the JWT issuer and audience (`kinobula`, `kinobula-api`), the test mail
-  domain and the docs. Step 2, separately and later: the infrastructure names (MySQL database `BookYourSlot`, the kind
-  cluster, namespace, Helm chart, image, Secret, Jenkins jobs and credential IDs `bookyourslot`, the e2e admin
-  `e2e-admin@bookyourslot.local`, the `bys-e2e-` prefix), which means recreating the local environment and moving the
-  database's data into a new schema. Not chosen: everything in one change (larger and riskier), or never renaming the
-  infrastructure (users never see it, but two names confuse).
+- **Two steps** ("Two steps"). Step 1: what the code and users see. The base package `com.srb.kinobula`, the Maven
+  project `com.srb:kinobula`, the main class `KinobulaApplication`, the app name and log prefix, the email subjects
+  and texts, the startup banner, the JWT issuer and audience (`kinobula`, `kinobula-api`), the test mail domain and
+  the docs. Step 2, separately: the infrastructure names. Not chosen: everything in one change (larger and riskier),
+  or never renaming the infrastructure (users never see it, but two names confuse).
 - **The `concurrency/` package**, the user's own uncommitted work inside the old package: moved along with only its
   `package` and `import` lines changed ("I move it, 2 lines only"), still uncommitted. Not chosen: leaving it to the
   user (local builds fail until fixed) or taking it out first.
 - **The domain**: kinobula.com is not registered yet ("Not yet: placeholders"), so UAT and prod keep `example.com`
-  placeholders, to become `kinobula.com` and `uat.kinobula.com` once it is; nothing points to a domain not owned.
+  placeholders (`kinobula.example.com`, `uat.kinobula.example.com`), to become `kinobula.com` and `uat.kinobula.com`
+  once it is; nothing points to a domain not owned.
 
-**Effects:** the new JWT issuer and audience make tokens issued before the deploy fail the check, so everyone logs in
-once more (during a rolling update, a token from an old pod is refused by a new one). The jar is now
-`kinobula-<version>.jar`; the Dockerfile and Jenkins take `target/*.jar`, so they need no change. To do by the user:
-rename the GitHub repository and the local folder (GitHub redirects the old URL; Jenkins jobs then need the new
-repository URL).
+**Effects of step 1:** the new JWT issuer and audience make tokens issued before the deploy fail the check, so
+everyone logs in once more (during a rolling update, a token from an old pod is refused by a new one). The jar is now
+`kinobula-<version>.jar`; the Dockerfile and Jenkins take `target/*.jar`, so they need no change. Done by the user
+afterwards (2026-12-30): the GitHub repository is now `Saurabh-Singh-EC/kinobula` (the local remote and both Jenkins
+jobs use the new URL), and the local folder moved out of iCloud to `~/Developer/kinobula`.
 
-**Done afterwards** (2026-12-30): the GitHub repository is now `Saurabh-Singh-EC/kinobula`, and the local remote and
-both Jenkins jobs use the new URL (build #13 green). Before the local folder moves (out of iCloud, to `kinobula`),
-`docker-compose.yaml` got a fixed `name: bookyourslot-jwtauthentication`: without one, Compose names the project, and
-with it the MySQL volume `<project>_mysql_data`, after the folder, so in a folder named `kinobula` it would look for
-`kinobula_mysql_data` and start on an empty database (or clash with the running `mysql_db`). Step 2 renames the project
-together with the database and moves the data.
+**Step 2** (2026-12-30): "go ahead with step 2 of the rename and I don't want any reference to old name, I don't care
+if the data in mysql is lost, it's still not in dev." So no data was moved: the local database starts empty. Every
+infrastructure name is now `kinobula`: the MySQL database and user (lowercase `kinobula`, like UAT and prod, since
+MySQL on Linux treats database names as case-sensitive), the Compose project (and with it the volume
+`kinobula_mysql_data`) and app container `kinobula-app`, the kind cluster and context `kind-kinobula`, the namespaces
+`kinobula-local` and `kinobula-e2e`, the Helm chart `deploy/helm/kinobula` and release, the image, the Secret, the
+Jenkins jobs `kinobula` and `kinobula-environment` and credential IDs `kinobula-*`, the Maven and Trivy cache volumes,
+the e2e admin `e2e-admin@kinobula.local`, and the throwaway e2e clusters, now `kinobula-e2e-<build>` (the script still
+refuses any other name, so it cannot touch the local cluster `kinobula`). The old name is gone from the repository;
+only the git history still has it. `docker-compose.yaml` keeps a fixed `name: kinobula`: it equals the folder name
+today, but without it a renamed folder would silently start on an empty database (the volume is named after the
+project).
 
 ### Ownership: all rights reserved
 

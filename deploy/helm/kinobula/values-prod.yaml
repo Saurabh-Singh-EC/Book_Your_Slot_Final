@@ -3,15 +3,15 @@
 replicaCount: 3
 
 image:
-  repository: registry.example.com/bookyourslot
+  repository: registry.example.com/kinobula
 
 config:
-  DB_URL: jdbc:mysql://bookyourslot-prod.mysql.example.com:3306/bookyourslot?sslMode=REQUIRED
-  DB_USERNAME: bookyourslot
+  DB_URL: jdbc:mysql://kinobula-prod.mysql.example.com:3306/kinobula?sslMode=REQUIRED
+  DB_USERNAME: kinobula
   DB_POOL_SIZE: "20"
   LOG_LEVEL: WARN
-  RESET_LINK_URL: https://bookyourslot.example.com/reset-password?key={key}
-  VERIFICATION_LINK_URL: https://bookyourslot.example.com/verify-email?key={key}
+  RESET_LINK_URL: https://kinobula.example.com/reset-password?key={key}
+  VERIFICATION_LINK_URL: https://kinobula.example.com/verify-email?key={key}
 
 resources:
   requests:
@@ -27,7 +27,7 @@ ingress:
   enabled: true
   # The cluster's ingress class; empty uses its default. Set once the cloud cluster and its controller exist.
   className: ""
-  host: bookyourslot.example.com
+  host: kinobula.example.com
   tls:
     enabled: true
-    secretName: bookyourslot-prod-tls
+    secretName: kinobula-prod-tls

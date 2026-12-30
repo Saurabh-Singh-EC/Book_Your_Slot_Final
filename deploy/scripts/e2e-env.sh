@@ -5,7 +5,7 @@
 #   e2e-env.sh logs <name>         prints the pods, why a container restarted, and the logs of the app, MySQL and
 #                                  Mailpit (for a failed run)
 #   e2e-env.sh down <name>         deletes the cluster and everything in it
-# <name> must start with bys-e2e-, so this script can never touch the local cluster. The app is reached at
+# <name> must start with kinobula-e2e-, so this script can never touch the local cluster. The app is reached at
 # http://<name>-control-plane:30081 and Mailpit's API at http://<name>-control-plane:30825 from containers on the
 # "kind" Docker network (maven-in-container.sh with MAVEN_NETWORK=kind). Secrets are random and live only in the
 # cluster; kubectl and helm use a kubeconfig of their own, so the user's kubeconfig and current context are never
@@ -13,17 +13,17 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-CHART=deploy/helm/bookyourslot
-NAMESPACE=bookyourslot-e2e
-ADMIN_EMAIL=e2e-admin@bookyourslot.local
+CHART=deploy/helm/kinobula
+NAMESPACE=kinobula-e2e
+ADMIN_EMAIL=e2e-admin@kinobula.local
 ADMIN_PASSWORD=E2e-admin-password1
 
 fail() { echo "$1" >&2; exit 1; }
-usage() { fail "Usage: $0 up <name> <image> | logs <name> | down <name>   (<name> starts with bys-e2e-)"; }
+usage() { fail "Usage: $0 up <name> <image> | logs <name> | down <name>   (<name> starts with kinobula-e2e-)"; }
 
 ACTION=${1:-}
 NAME=${2:-}
-[[ "$NAME" =~ ^bys-e2e-[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || usage
+[[ "$NAME" =~ ^kinobula-e2e-[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || usage
 TEMP_DIR=${TMPDIR:-/tmp}
 export KUBECONFIG="${TEMP_DIR%/}/$NAME.kubeconfig"
 NODE=$NAME-control-plane
@@ -55,18 +55,18 @@ up() {
   kubectl config set-context --current --namespace "$NAMESPACE" >/dev/null
   kubectl create secret generic mysql --from-literal=MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
   # The mail login is required by the app but unused: Mailpit accepts mail without one.
-  kubectl create secret generic bookyourslot \
+  kubectl create secret generic kinobula \
     --from-literal=DB_PASSWORD="$(openssl rand -hex 24)" \
     --from-literal=JWT_SECRET="$(openssl rand -base64 96 | tr -d '\n')" \
     --from-literal=MAIL_USERNAME=e2e --from-literal=MAIL_PASSWORD=e2e \
-    --from-literal=MAIL_FROM="BookYourSlot E2E <no-reply@bookyourslot.test>" \
+    --from-literal=MAIL_FROM="Kinobula E2E <no-reply@kinobula.test>" \
     --from-literal=ADMIN_PASSWORD="$ADMIN_PASSWORD"
 
   kubectl apply -f deploy/e2e/
   kubectl rollout status deployment/mysql --timeout=5m
   kubectl rollout status deployment/mailpit --timeout=2m
 
-  helm install bookyourslot "$CHART" -f "$CHART/values-e2e.yaml" \
+  helm install kinobula "$CHART" -f "$CHART/values-e2e.yaml" \
     --set image.repository="${image%:*}" --set image.tag="${image##*:}" --wait --timeout 4m
   wait_ready
 
@@ -84,7 +84,7 @@ logs() {
   # A restarted container's reason (e.g. OOMKilled, a failed liveness probe) is only in its Last State and events.
   echo "===== pod details ====="
   kubectl -n "$NAMESPACE" describe pods || true
-  for deployment in bookyourslot mysql mailpit; do
+  for deployment in kinobula mysql mailpit; do
     echo "===== $deployment ====="
     kubectl -n "$NAMESPACE" logs "deployment/$deployment" --all-containers --tail=-1 || true
     local previous

@@ -2,12 +2,12 @@
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: {{ include "bookyourslot.fullname" . }}
+  name: {{ include "kinobula.fullname" . }}
   labels:
-    {{- include "bookyourslot.labels" . | nindent 4 }}
+    {{- include "kinobula.labels" . | nindent 4 }}
 spec:
   maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
   selector:
     matchLabels:
-      {{- include "bookyourslot.selectorLabels" . | nindent 6 }}
+      {{- include "kinobula.selectorLabels" . | nindent 6 }}
 {{- end }}

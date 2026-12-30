@@ -25,14 +25,14 @@ Deployment concepts and the roadmap: [deployment-notes.md](deployment-notes.md).
 | kubectl | program on your Mac | talks to the cluster: checks, Secret, tunnel, restarts |
 | MySQL | docker compose container, `localhost:3306` | the app's database, outside the cluster |
 
-Pipeline `bookyourslot` (every release): check tools and environment → build and test in a Linux Java 21
+Pipeline `kinobula` (every release): check tools and environment → build and test in a Linux Java 21
 container (unit and integration tests, jar) → check the Helm chart (lint, kubeconform) → build the image from the
 tested jar, scan it with Trivy, push it to the registry tagged with the commit → end-to-end tests in a throwaway kind
 cluster, deleted afterwards → `helm upgrade` (Kubernetes pulls the image, starts the new pod, waits until it is
 ready, removes the old one) → smoke test (the read-only `SmokeE2E` against the running app). A failing stage stops
 everything after it.
 
-Pipeline `bookyourslot-environment` (rarely): `ACTION=up` creates the cluster, registry, namespace and Secret;
+Pipeline `kinobula-environment` (rarely): `ACTION=up` creates the cluster, registry, namespace and Secret;
 `ACTION=down` removes cluster and registry.
 
 ### Which file does what?
@@ -49,7 +49,7 @@ somewhere and hand it those variables.
 | Installing the app | the Helm chart: `templates/` (forms with blanks), `values.yaml` (defaults), `values-<env>.yaml` (what differs), `values.schema.json` (rules) |
 | Only in the e2e cluster | `deploy/e2e/mysql.yaml`, `deploy/e2e/mailpit.yaml` |
 | Scripts | `local-env-up.sh` / `local-env-down.sh` (the local environment), `e2e-env.sh` (throwaway clusters), `maven-in-container.sh` (Maven in Linux Java 21) |
-| Jenkins | `Jenkinsfile` (job `bookyourslot`, every release); `deploy/jenkins/environment.Jenkinsfile` (job `bookyourslot-environment`, rarely) |
+| Jenkins | `Jenkinsfile` (job `kinobula`, every release); `deploy/jenkins/environment.Jenkinsfile` (job `kinobula-environment`, rarely) |
 
 Jenkins does not use `.env` (it has its credentials), the compose `app` service, or `application-test.yml` outside
 the build stage. `values-uat.yaml` and `values-prod.yaml` are only checked until there are cloud environments.
@@ -57,8 +57,8 @@ the build stage. `values-uat.yaml` and `values-prod.yaml` are only checked until
 ### How does a setting reach the app in Kubernetes?
 
 Helm merges `values.yaml` with the environment's values file (`values-local.yaml` or `values-e2e.yaml`; the
-environment file wins) and renders the plain settings into the ConfigMap `bookyourslot`. The passwords are in the
-Secret `bookyourslot`, made by a script, never by Helm. The Deployment loads both as environment variables, and
+environment file wins) and renders the plain settings into the ConfigMap `kinobula`. The passwords are in the
+Secret `kinobula`, made by a script, never by Helm. The Deployment loads both as environment variables, and
 `application.yml` fills its placeholders from them. The full chain, with an example, is in
 [deployment-notes.md](deployment-notes.md#4-example-local).
 
@@ -71,14 +71,14 @@ docker compose.
 
 | | Local (Deploy and Smoke test stages) | Throwaway e2e (End-to-end tests stage) |
 |---|---|---|
-| Cluster | `bookyourslot`, always there | `bys-e2e-<build>`, a few minutes |
+| Cluster | `kinobula`, always there | `kinobula-e2e-<build>`, a few minutes |
 | Created by | `local-env-up.sh` | `e2e-env.sh up` |
 | Image | pulled from the registry `localhost:5001` | `kind load` straight into the node |
 | Values | `values-local.yaml` | `values-e2e.yaml` |
 | Database | `mysql_db` (compose), keeps its data | `deploy/e2e/mysql.yaml`, empty, deleted afterwards |
 | Mail | Mailjet | Mailpit |
 | Secrets | Jenkins credentials | random |
-| Reached at | `localhost:9081` | `bys-e2e-<build>-control-plane:30081`, only on the `kind` network |
+| Reached at | `localhost:9081` | `kinobula-e2e-<build>-control-plane:30081`, only on the `kind` network |
 | Tests | `SmokeE2E` (read-only) | every `*E2E` class |
 
 ### Do all these steps happen inside Jenkins?
@@ -89,15 +89,15 @@ parameters, history, logs, kept files and credentials.
 
 ### What is my routine?
 
-- **Every change:** commit and push → Jenkins **`bookyourslot`** → Build Now → test at `http://localhost:9081`.
-- **After a Mac or Docker restart:** `docker compose up -d mysql` → **`bookyourslot-environment`** (`ACTION=up`).
-  The app comes back by itself with the cluster; run `bookyourslot` only to deploy something new.
+- **Every change:** commit and push → Jenkins **`kinobula`** → Build Now → test at `http://localhost:9081`.
+- **After a Mac or Docker restart:** `docker compose up -d mysql` → **`kinobula-environment`** (`ACTION=up`).
+  The app comes back by itself with the cluster; run `kinobula` only to deploy something new.
 
 ### Do I need to run both pipelines every time?
 
-No. The environment stays up between releases, so every release needs only **`bookyourslot`**.
+No. The environment stays up between releases, so every release needs only **`kinobula`**.
 
-| Situation | Run `bookyourslot-environment` (`up`) first? |
+| Situation | Run `kinobula-environment` (`up`) first? |
 |---|---|
 | A normal commit to deploy | no |
 | The first time, or after `ACTION=down` | yes |
@@ -105,7 +105,7 @@ No. The environment stays up between releases, so every release needs only **`bo
 | After changing the secret values in Jenkins credentials | yes |
 | The cluster or registry is gone | yes |
 
-If unsure, just run `bookyourslot`: its first stage checks the environment and, if something is missing or
+If unsure, just run `kinobula`: its first stage checks the environment and, if something is missing or
 stopped, stops at once and says what to run.
 
 ### What do I do after a Mac or Docker restart?
@@ -113,7 +113,7 @@ stopped, stops at once and says what to run.
 No container restarts by itself (on purpose), so MySQL, the registry and the kind cluster stay stopped:
 
 1. `docker compose up -d mysql` (from the project folder);
-2. Jenkins `bookyourslot-environment` with `ACTION=up`: starts the registry and the cluster again (nothing is
+2. Jenkins `kinobula-environment` with `ACTION=up`: starts the registry and the cluster again (nothing is
    lost); the app inside the cluster starts with them and becomes ready.
 
 Jenkins itself is a Homebrew service and does start at login.
@@ -144,12 +144,12 @@ the pods by their labels). `.helmignore` keeps junk files out of a packaged char
 
 The template is the form; the values files hold the answers. Each environment gets its own, filled-in ConfigMap in
 its own namespace (`values-local.yaml` → local URL, `values-prod.yaml` → prod URL). See it on a running cluster:
-`kubectl --context kind-bookyourslot -n bookyourslot-local get configmap bookyourslot -o yaml`.
+`kubectl --context kind-kinobula -n kinobula-local get configmap kinobula -o yaml`.
 
 ### Why is the Secret name in the values file?
 
 Only the **name** is there, not the passwords. The Deployment refers to the Secret by that name; the values live
-only in the cluster. Each environment runs in its own namespace, so all use the same name, `bookyourslot`.
+only in the cluster. Each environment runs in its own namespace, so all use the same name, `kinobula`.
 
 ### Why `values-local.yaml` and not `values-dev.yaml`?
 
@@ -212,17 +212,17 @@ volume, deleted with the cluster, so none of that applies.
 kind ("Kubernetes in Docker") makes a pretend server inside Docker and turns it into Kubernetes.
 `kind create cluster --config deploy/kind/cluster.yaml` downloads a ready-made image with Kubernetes inside, starts
 it as one container, starts the Kubernetes parts in it (memory, API server, scheduler, controller, kubelet), sets
-up networking, and writes the address and key into `~/.kube/config` (context `kind-bookyourslot`). In our setup
+up networking, and writes the address and key into `~/.kube/config` (context `kind-kinobula`). In our setup
 `local-env-up.sh` runs that command when the cluster does not exist yet. `cluster.yaml` pins the name and the
 Kubernetes version.
 
-### What is `bookyourslot-control-plane`?
+### What is `kinobula-control-plane`?
 
 The local cluster's only node: one Docker container that is a whole Kubernetes (kind names it `<cluster>-control-
 plane`). Inside it run Kubernetes itself (the API server that `kubectl` and `helm` talk to, its database etcd, the
-scheduler and controllers), a container runtime that runs the pods, and the app's pod in `bookyourslot-local`. Port
+scheduler and controllers), a container runtime that runs the pods, and the app's pod in `kinobula-local`. Port
 9081 on the Mac leads into it. Next to it run two more containers: `kind-registry` (images) and `mysql_db` (the
-database, outside the cluster). A throwaway e2e cluster is a second such container, `bys-e2e-<build>-control-plane`,
+database, outside the cluster). A throwaway e2e cluster is a second such container, `kinobula-e2e-<build>-control-plane`,
 which is where its extra memory goes. Diagram: [deployment-notes.md](deployment-notes.md#what-kind-is).
 
 ### Are Helm, kubectl or the cluster in docker compose?
@@ -246,7 +246,7 @@ work of starting the pod and switching traffic.
 ### How do Helm and kubectl talk to the cluster?
 
 Over HTTPS to the cluster's API server, which kind publishes on your Mac at `127.0.0.1:<port>`. The address and the
-certificates are in `~/.kube/config` under the context `kind-bookyourslot`. Jenkins runs as your user, so it uses
+certificates are in `~/.kube/config` under the context `kind-kinobula`. Jenkins runs as your user, so it uses
 the same file.
 
 ### What happens if Helm or kubectl are not installed?
@@ -264,8 +264,8 @@ told "`localhost:5001` really means `kind-registry:5000`".
 
 ### Are the passwords in the cluster? Does Helm put them into the Deployment?
 
-The environment script stores them in the cluster as the Secret `bookyourslot`. Helm only writes the Secret's
-**name** into the Deployment (`envFrom: secretRef: bookyourslot`). When the pod starts, Kubernetes fetches the Secret
+The environment script stores them in the cluster as the Secret `kinobula`. Helm only writes the Secret's
+**name** into the Deployment (`envFrom: secretRef: kinobula`). When the pod starts, Kubernetes fetches the Secret
 and sets its values (`DB_PASSWORD`, `JWT_SECRET`, the `MAIL_` login and sender, `ADMIN_PASSWORD`) as environment
 variables in the container; Spring fills `${DB_PASSWORD}`, `${JWT_SECRET}` and the others from them. The values never pass through Helm, its history or git, so the
 Secret must exist before the deploy (the pipeline checks).
@@ -289,7 +289,7 @@ happen only in the `Jenkinsfile`, as separate stages.
 
 ### Who runs the environment script?
 
-The Jenkins job `bookyourslot-environment`, so the secrets come from Jenkins' credential store instead of `.env`
+The Jenkins job `kinobula-environment`, so the secrets come from Jenkins' credential store instead of `.env`
 (Jenkins works on its own copy of the repository, which has no `.env`). You can also run it by hand; it then reads
 `.env`.
 
@@ -301,7 +301,7 @@ The Jenkins job `bookyourslot-environment`, so the secrets come from Jenkins' cr
 4. Get the secret values (`DB_PASSWORD`, `JWT_SECRET`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`,
    `ADMIN_PASSWORD`) from the environment (Jenkins), or else from `.env`; stop if any is empty.
 5. Registry: if `kind-registry` is not running, start it, or create it (`registry:3.1.4`, `localhost:5001`).
-6. Cluster: if `bookyourslot` does not exist, remember your kubectl default, `kind create cluster`, restore the
+6. Cluster: if `kinobula` does not exist, remember your kubectl default, `kind create cluster`, restore the
    default. Turn off kind's automatic restart of the node and start it if it is stopped, wait until it is ready, and
    check that the fixed app port (9081) exists.
 7. Inside the node, write the note that `localhost:5001` means `kind-registry:5000`; attach the registry to the
@@ -348,7 +348,7 @@ by the build, end-to-end and smoke-test stages, so those settings exist once. Fo
 smoke-test stage.)
 
 **Question:** "Why does it need the `kind` network?" The throwaway cluster publishes no port on the Mac, so a
-container on the same Docker network reaches it directly at `http://bys-e2e-<build>-control-plane:30081` (the app)
+container on the same Docker network reaches it directly at `http://kinobula-e2e-<build>-control-plane:30081` (the app)
 and `:30825` (Mailpit's API, for the verification emails).
 Alternatives not taken: a second fixed port would mean recreating the local cluster and allow one run at a time;
 `kubectl port-forward` is meant for debugging and can drop during a long run; running the tests as a pod in the
@@ -516,7 +516,7 @@ and dev, UAT and prod only get a short smoke test after each deploy.
 
 ### What happens in the "End-to-end tests" stage?
 
-`deploy/scripts/e2e-env.sh up bys-e2e-<build number> <image>`: a new kind cluster (same Kubernetes version as the
+`deploy/scripts/e2e-env.sh up kinobula-e2e-<build number> <image>`: a new kind cluster (same Kubernetes version as the
 local one, no port on the Mac), the image loaded straight into its node, random secrets, MySQL and Mailpit
 (`deploy/e2e/`), and the app from the same chart with `values-e2e.yaml`, which creates the tests' admin at startup.
 Then the full suite runs from the build container on the `kind` network. Afterwards, also when the tests fail or
@@ -527,7 +527,7 @@ Mailpit, and for a container that restarted, why and its log before the restart)
 
 The app creates it at startup, before it reports itself ready: `ADMIN_EMAIL` (values file) names the account and
 `ADMIN_PASSWORD` (Secret) is its first password. In the throwaway cluster that is the tests' known password; locally
-it is the Jenkins credential `bookyourslot-admin-password`, which the Smoke test stage also passes to the tests.
+it is the Jenkins credential `kinobula-admin-password`, which the Smoke test stage also passes to the tests.
 `ADMIN_PASSWORD` is used only when the account does not exist yet, so a later password change or reset stays. Before,
 the pipeline registered the account over HTTP and restarted the app to promote it, in three places.
 
@@ -581,7 +581,7 @@ passes.
 ### How do I run it by hand?
 
 See "End-to-end tests" in the README: `e2e-env.sh up`, the tests with `MAVEN_NETWORK=kind`, `e2e-env.sh down`.
-Names must start with `bys-e2e-`, so the script can never touch the local cluster, and kubectl and helm use a
+Names must start with `kinobula-e2e-`, so the script can never touch the local cluster, and kubectl and helm use a
 kubeconfig of their own, so your current context does not change.
 
 ### Where will this run in the cloud?
@@ -644,7 +644,7 @@ kind: Service
 spec:
   type: NodePort                                   # also open a port on the cluster's node
   selector:
-    app.kubernetes.io/name: bookyourslot           # send traffic to the app's pods
+    app.kubernetes.io/name: kinobula           # send traffic to the app's pods
   ports:
     - nodePort: 30081                              # port on the node (values-local.yaml)
       port: 80                                     # the Service's own port (values.yaml)
@@ -653,8 +653,8 @@ spec:
 
 Kubernetes keeps a live list of the ready pods matching the selector. On every node, kube-proxy turns the Service
 into forwarding rules: anything arriving at the node on 30081, or at the Service on 80, goes to a ready pod on 8080.
-So 30081 and 80 are two entrances to the same Service. `kubectl --context kind-bookyourslot -n bookyourslot-local
-get service bookyourslot` shows `80:30081/TCP`. NodePorts must be in 30000-32767 (the schema checks it).
+So 30081 and 80 are two entrances to the same Service. `kubectl --context kind-kinobula -n kinobula-local
+get service kinobula` shows `80:30081/TCP`. NodePorts must be in 30000-32767 (the schema checks it).
 
 ### Can other computers reach the app?
 
@@ -695,8 +695,8 @@ pages may use it: `CORS_ALLOWED_ORIGINS` (locally `http://localhost:4200,http://
 Before a call, the browser asks with an `OPTIONS` request (no token needed); pages from other addresses get 403.
 
 It is not access control for the API: Postman, curl and other servers are never affected, and the login still
-protects every call. When the front end is served from the same address as the API (e.g. `bookyourslot.ch` and
-`bookyourslot.ch/api`), browsers never ask and the setting stays empty.
+protects every call. When the front end is served from the same address as the API (e.g. `kinobula.com` and
+`kinobula.com/api`), browsers never ask and the setting stays empty.
 
 ## Emails
 
@@ -704,7 +704,7 @@ protects every call. When the front end is served from the same address as the A
 
 Through Mailjet's SMTP server (`MAIL_HOST`/`MAIL_PORT` in the ConfigMap), logged in with the API key and secret key
 (`MAIL_USERNAME`/`MAIL_PASSWORD`), from the sender verified at Mailjet (`MAIL_FROM`). The three come from Jenkins
-credentials into the `bookyourslot` Secret (`local-env-up.sh`; by hand, from `.env`), so the public repository has no
+credentials into the `kinobula` Secret (`local-env-up.sh`; by hand, from `.env`), so the public repository has no
 login and no personal address. The app sends three emails: the verification link after registration, the password
 reset link, and the notice that an account was deleted. The automated tests never send real emails: the integration tests use a throwaway Mailpit container, and
 the e2e tests the throwaway cluster's Mailpit. So registering on the local cluster sends a real verification email,
@@ -722,7 +722,7 @@ the link (`RESET_LINK_URL`) points to the API's check; set the new password with
 ### Why do the emails land in spam?
 
 The sender is a Gmail address sent through Mailjet's servers: that fails Gmail's sender checks (DMARC). Fine for local
-testing; for real users send from your own domain (e.g. `no-reply@bookyourslot.ch`) with the DNS records Mailjet gives
+testing; for real users send from your own domain (e.g. `no-reply@kinobula.com`) with the DNS records Mailjet gives
 you. Only `MAIL_FROM` changes.
 
 ## Testing endpoints
@@ -730,6 +730,6 @@ you. Only `MAIL_FROM` changes.
 ### How do I test an endpoint from Postman?
 
 After a deploy the app is always at `http://localhost:9081` (no tunnel needed), e.g. `GET /api/v1/movies`. Log in with `POST /api/v1/auth/login` (the e2e
-admin: `e2e-admin@bookyourslot.local` / `E2e-admin-password1`, a test account for this local environment), copy
+admin: `e2e-admin@kinobula.local` / `E2e-admin-password1`, a test account for this local environment), copy
 `access_token`, and use it as a *Bearer Token* in the Authorization tab. A Postman post-response script can save
 it: `pm.environment.set("token", pm.response.json().access_token);`.
