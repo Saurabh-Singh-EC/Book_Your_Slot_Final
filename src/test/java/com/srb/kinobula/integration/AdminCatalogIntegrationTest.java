@@ -101,6 +101,43 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
                 .assertStatus(400).text()).contains("Price is required");
     }
 
+    @Test
+    void theBannerIsShownWhereverTheMovieIs() throws Exception {
+        String admin = registerAdminAndLogin();
+        Map<String, Object> request = movie(uniqueTitle());
+        request.put("bannerUrl", "/banners/film.jpg");
+        JsonNode movie = adminPost(admin, "/movies", request).assertStatus(201).json();
+        long movieId = movie.path("id").asLong();
+        assertThat(movie.path("bannerUrl").asString()).isEqualTo("/banners/film.jpg");
+        long screenId = adminPost(admin, "/screens", screen(uniqueName(), 2, 2)).assertStatus(201).json().at("/id").asLong();
+        LocalDateTime start = inTenDays(10);
+        adminPost(admin, "/showtimes", show(movieId, screenId, start)).assertStatus(201);
+
+        assertThat(getUrl(null, "/api/v1/movies/" + movieId).assertStatus(200).json().at("/movie/bannerUrl").asString())
+                .isEqualTo("/banners/film.jpg");
+        assertThat(bannerOf(allPages(null, "/api/v1/movies"), "", movieId)).isEqualTo("/banners/film.jpg");
+        assertThat(bannerOf(allPages(null, "/api/v1/movies/upcoming"), "/movie", movieId)).isEqualTo("/banners/film.jpg");
+        JsonNode programme = getUrl(null, "/api/v1/showtimes?date=" + start.toLocalDate()).assertStatus(200).json();
+        assertThat(bannerOf(programme, "/movie", movieId)).isEqualTo("/banners/film.jpg");
+    }
+
+    @Test
+    void aBannerAddressIsAtMost500Characters() throws Exception {
+        String admin = registerAdminAndLogin();
+        Map<String, Object> request = movie(uniqueTitle());
+        request.put("bannerUrl", "/banners/" + "a".repeat(492));
+
+        assertThat(adminPost(admin, "/movies", request).assertStatus(400).text()).isEqualTo("Banner URL must be at most 500 characters");
+    }
+
+    private static String bannerOf(JsonNode items, String moviePath, long movieId) {
+        for (JsonNode item : items) {
+            JsonNode movie = item.at(moviePath);
+            if (movie.path("id").asLong() == movieId) return movie.path("bannerUrl").asString();
+        }
+        throw new AssertionError("Movie " + movieId + " not listed in " + items);
+    }
+
     private ApiResponse adminPost(String token, String path, Object body) throws Exception {
         return postUrl(token, ADMIN + path, body);
     }

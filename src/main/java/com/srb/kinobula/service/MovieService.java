@@ -35,6 +35,7 @@ public class MovieService {
         movie.setLanguage(request.language());
         movie.setCertificate(request.certificate());
         movie.setPosterUrl(request.posterUrl());
+        movie.setBannerUrl(request.bannerUrl());
         movie.setActive(true);
 
         Movie saved = movieRepository.save(movie);

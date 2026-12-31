@@ -275,7 +275,7 @@ order; there is no `sort` parameter. The answer carries the items in `content` a
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/movies` | `title`, `durationMinutes`, optional `description`, `language`, `certificate`, `posterUrl` (201) |
+| POST | `/movies` | `title`, `durationMinutes`, optional `description`, `language`, `certificate`, `posterUrl`, `bannerUrl` (201) |
 | POST | `/screens` | `name`, `rows` (1–26), `seatsPerRow` (1–50); seats A1, A2, … are created (201) |
 | GET | `/screens` | Screens with their layout |
 | POST | `/showtimes` | `movieId`, `screenId`, `startTime`, `price` (201) |

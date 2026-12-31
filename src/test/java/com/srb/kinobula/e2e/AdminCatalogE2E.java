@@ -32,6 +32,18 @@ class AdminCatalogE2E extends E2ESupport {
     }
 
     @Test
+    void createsAMovieWithABannerThatUsersSee() {
+        long id = asAdmin().body(Map.of("title", unique("E2E Banner Movie"), "durationMinutes", 95,
+                        "bannerUrl", "/banners/e2e.jpg"))
+                .post("/api/v1/admin/movies").then().statusCode(201)
+                .body("bannerUrl", equalTo("/banners/e2e.jpg"))
+                .extract().jsonPath().getLong("id");
+
+        anonymous().get("/api/v1/movies/{id}", id).then().statusCode(200)
+                .body("movie.bannerUrl", equalTo("/banners/e2e.jpg"));
+    }
+
+    @Test
     void refusesADuplicateMovieTitle() {
         String title = unique("E2E Duplicate Movie");
         createMovie(title, 90);

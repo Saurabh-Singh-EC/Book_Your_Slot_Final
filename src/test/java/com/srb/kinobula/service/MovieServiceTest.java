@@ -43,6 +43,20 @@ class MovieServiceTest {
     }
 
     @Test
+    void keepsThePosterAndBannerAddresses() {
+        when(movieRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        MovieResponseDTO created = service.createMovie(CreateMovieRequestDTO.builder().title("Kite Season").durationMinutes(110)
+                .posterUrl("/posters/kite.jpg").bannerUrl("/banners/kite.jpg").build());
+        MovieResponseDTO withoutPictures = service.createMovie(CreateMovieRequestDTO.builder()
+                .title("Lantern Bay").durationMinutes(90).build());
+
+        assertThat(created.posterUrl()).isEqualTo("/posters/kite.jpg");
+        assertThat(created.bannerUrl()).isEqualTo("/banners/kite.jpg");
+        assertThat(withoutPictures.bannerUrl()).isNull();
+    }
+
+    @Test
     void rejectsDuplicateTitle() {
         when(movieRepository.existsByTitle("Kite Season")).thenReturn(true);
 

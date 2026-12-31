@@ -34,6 +34,9 @@ public class Movie {
     @Column(name = "poster_url", length = 500)
     private String posterUrl;
 
+    @Column(name = "banner_url", length = 500)
+    private String bannerUrl;
+
     /** Inactive movies are hidden from users and cannot be booked. */
     @Column(nullable = false)
     private boolean active = true;

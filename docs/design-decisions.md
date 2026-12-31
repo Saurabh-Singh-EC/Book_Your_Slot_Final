@@ -236,7 +236,15 @@ start with the screen or the movie, so without it the query reads every show eve
 future shows uses it too.
 
 **Left out for now:** a release date for movies announced before any show is scheduled (only movies with a show are
-public), genres, and a wide picture for the slider (only `posterUrl` exists).
+public), and genres.
+
+**A banner picture** (2026-12-31, V12): the slider fills the full width with the movie's picture, and the upright
+poster would be cropped badly. So a movie has an optional `bannerUrl`, handled exactly like `posterUrl`: given when the
+admin creates the movie, at most 500 characters, returned wherever a movie is. Without one the front end shows the
+poster. The backend stores only the address, never the picture, and has no upload: the pictures live in the front
+end's `public/banners/` for now (so a path like `/banners/film.jpg` is accepted, as for the poster); object storage
+with a CDN is the proposal for production. There is no endpoint to change a movie yet, so a banner can only be given
+at creation; an admin "edit movie" is a separate step.
 
 ### Scheduling locks the screen
 
@@ -1050,6 +1058,9 @@ its own 2-minute limit.
 **Search and filter for films** (by language, genre, text), for the front end's browsing page. Left out of the first
 version on purpose. By date is done: [a day's programme](#browsing-for-the-front-end-a-days-programme-and-upcoming-movies)
 (2026-12-30).
+
+**Edit a movie** (admin), *2026-12-31.* A movie cannot be changed after it is created, so a banner, poster or
+description can only be given at creation. Needed once real movies are entered.
 
 **Email change**, with verification of the new address. (Delete my account, also on this list before, was built
 on 2026-12-29: [Delete my account](#delete-my-account-erase-the-person-keep-the-anonymous-history).)

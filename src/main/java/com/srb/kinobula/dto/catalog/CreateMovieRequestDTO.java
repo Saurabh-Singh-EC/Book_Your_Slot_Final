@@ -26,5 +26,8 @@ public record CreateMovieRequestDTO(
         String certificate,
 
         @Size(max = 500, message = "Poster URL must be at most 500 characters")
-        String posterUrl) {
+        String posterUrl,
+
+        @Size(max = 500, message = "Banner URL must be at most 500 characters")
+        String bannerUrl) {
 }
